@@ -1,0 +1,807 @@
+// Stealth level engine: Mini Fergs sneaks around at night looking for the Christmas
+// tree while bear security guards patrol. Shared by all four present-giving scenes.
+import * as THREE from 'three';
+import { makeFergs, animateFergs, makeBearGuard, makeChristmasTree, makePresent, mat } from './models.js';
+import { Weather } from './weather.js';
+import { mergeStatic } from './merge.js';
+import { input } from './input.js';
+import { ui } from './ui.js';
+import { audio } from './audio.js';
+
+const UP = new THREE.Vector3(0, 1, 0);
+const tmp = new THREE.Vector3();
+
+const P = {
+  radius: 0.3, height: 0.9, walk: 4.6, sneak: 2.1, jump: 7.4, gravity: 20, stepUp: 0.45,
+};
+const BEAR = {
+  radius: 0.35, eye: 1.45, patrol: 1.6, chase: 4.0, search: 2.2, fov: THREE.MathUtils.degToRad(46),
+};
+
+// --------------------------------------------------------------- collision helpers
+function rayBox(o, d, maxT, b) {
+  let tmin = 0, tmax = maxT;
+  for (const ax of ['x', 'y', 'z']) {
+    if (Math.abs(d[ax]) < 1e-8) {
+      if (o[ax] < b.min[ax] || o[ax] > b.max[ax]) return null;
+    } else {
+      let t1 = (b.min[ax] - o[ax]) / d[ax], t2 = (b.max[ax] - o[ax]) / d[ax];
+      if (t1 > t2) [t1, t2] = [t2, t1];
+      tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2);
+      if (tmin > tmax) return null;
+    }
+  }
+  return tmin;
+}
+
+export class Level {
+  constructor(renderer, game, def) {
+    this.renderer = renderer;
+    this.game = game;
+    this.def = def;
+    this.camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.05, 600);
+    this.arrests = 0;
+    this.load();
+  }
+
+  load() {
+    const B = this.def.build();
+    this.B = B;
+    this.scene = B.scene;
+    this.colliders = B.colliders;
+    this.ground = B.terrainFn || (() => 0);
+    this.cfg = Object.assign({ vision: 11, killY: -20, sky: '#070d24', fog: ['#0b1430', 25, 90], weather: 'snow', moon: 1.0, ambient: 0.55 }, B.config || {});
+    const s = this.scene;
+    s.background = new THREE.Color(this.cfg.sky);
+    s.fog = new THREE.Fog(...this.cfg.fog);
+
+    // night lighting: moonlight with shadows following the player
+    const hemi = this.cfg.hemi || ['#4a66b0', '#151020'];
+    s.add(new THREE.HemisphereLight(hemi[0], hemi[1], this.cfg.ambient));
+    this.moon = new THREE.DirectionalLight('#b9ccff', this.cfg.moon);
+    this.moon.castShadow = true;
+    this.moon.shadow.mapSize.set(2048, 2048);
+    const sc = this.moon.shadow.camera;
+    sc.left = -30; sc.right = 30; sc.top = 30; sc.bottom = -30; sc.near = 1; sc.far = 150;
+    this.moon.shadow.bias = -0.0008;
+    s.add(this.moon, this.moon.target);
+    // stars dome
+    const sg = new THREE.BufferGeometry();
+    const sp = [];
+    for (let i = 0; i < 1500; i++) {
+      const v = new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.9 + 0.05, Math.random() - 0.5).normalize().multiplyScalar(400);
+      sp.push(v.x, v.y, v.z);
+    }
+    sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
+    this.stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: '#fff', size: 1.4, fog: false }));
+    s.add(this.stars);
+    const moonBall = new THREE.Mesh(new THREE.SphereGeometry(12, 24, 16), new THREE.MeshBasicMaterial({ color: '#fff8e0', fog: false }));
+    moonBall.position.set(-160, 170, -260);
+    s.add(moonBall);
+
+    this.initLightPool();
+    mergeStatic(s, B.animated);
+
+    this.weather = new Weather(s, 36);
+    this.weather.set(this.cfg.weather, 1);
+
+    // player
+    this.fergs = makeFergs(P.height);
+    s.add(this.fergs);
+    this.carry = makePresent(0.32, 0);
+    this.carry.position.set(0, 0.32, 0.3);
+    this.fergs.add(this.carry);
+
+    // bears
+    this.bears = B.patrols.map((path, i) => {
+      const mesh = makeBearGuard();
+      s.add(mesh);
+      const cone = new THREE.Mesh(
+        new THREE.CircleGeometry(1, 28, Math.PI / 2 - BEAR.fov, BEAR.fov * 2),
+        new THREE.MeshBasicMaterial({ color: '#ffee58', transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }),
+      );
+      cone.rotation.x = -Math.PI / 2;
+      cone.position.y = 0.12;
+      cone.renderOrder = 2;
+      mesh.add(cone);
+      return { mesh, cone, path, i, phase: Math.random() * 10 };
+    });
+
+    // nav grid for chasing bears
+    this.buildNav();
+
+    // the goal: one hidden Christmas tree at a random candidate spot (kept for retries)
+    this.treeSpot = B.treeSpots[Math.floor(Math.random() * B.treeSpots.length)];
+    this.reset();
+  }
+
+  reset() {
+    const B = this.B;
+    const sp = this.def.spawn;
+    this.pos = new THREE.Vector3(sp[0], 0, sp[1]);
+    this.pos.y = this.supportAt(this.pos.x, this.pos.z, this.ground(this.pos.x, this.pos.z) + 0.3);
+    this.vel = new THREE.Vector3();
+    this.velY = 0;
+    this.onGround = true;
+    this.respawn = this.pos.clone();
+    this.yaw = sp[2] ?? Math.PI;
+    this.camYaw = this.yaw + Math.PI;
+    this.camPitch = 0.35;
+    this.camDist = 4.2;
+    this.camCur = null;
+    this.time = 0;
+    this.state = 'play';
+    this.hurtTimer = 0;
+    this.placed = false;
+    this.alertLevel = 0;
+
+    if (this.tree) this.scene.remove(this.tree);
+    const t = this.treeSpot;
+    this.tree = makeChristmasTree(2.6, true);
+    const ty = t.y ?? this.supportAt(t.x, t.z, this.ground(t.x, t.z) + 0.3);
+    this.tree.position.set(t.x, ty, t.z);
+    this.tree.rotation.y = t.rot || 0;
+    this.scene.add(this.tree);
+    this.treePos = new THREE.Vector3(t.x, ty, t.z);
+    this.colliders = this.colliders.filter((c) => !c.tree);
+    this.colliders.push({ min: new THREE.Vector3(t.x - 0.35, ty, t.z - 0.35), max: new THREE.Vector3(t.x + 0.35, ty + 2.4, t.z + 0.35), occlude: false, tree: true });
+    this.carry.visible = true;
+    if (this.underTree) { this.scene.remove(this.underTree); this.underTree = null; }
+
+    for (const b of this.bears) {
+      const p0 = b.path[0].p;
+      b.pos = new THREE.Vector3(p0.x, 0, p0.z);
+      b.pos.y = this.navHeight(p0.x, p0.z);
+      b.wp = 1 % b.path.length;
+      b.state = 'patrol';
+      b.sus = 0;
+      b.wait = 0;
+      b.yaw = 0;
+      b.lost = 0;
+      b.path2 = null;
+      b.repath = 0;
+      b.stuck = 0;
+      b.lastPos = b.pos.clone();
+      b.mesh.userData.icon.visible = false;
+      if (b.path.length > 1) {
+        const d = b.path[1].p.clone().sub(b.path[0].p);
+        b.yaw = Math.atan2(d.x, d.z);
+      }
+    }
+  }
+
+  // ------------------------------------------------------------ lights
+  // Levels place lots of point lights (lamps, lava glow, fireplaces). Rendering them all is
+  // slow, so a fixed pool of real lights follows the ones nearest to Fergs.
+  initLightPool(n = 8) {
+    this.scene.updateMatrixWorld(true);
+    this.lightSpecs = [];
+    const found = [];
+    this.scene.traverse((o) => { if (o.isPointLight) found.push(o); });
+    for (const l of found) {
+      this.lightSpecs.push({ src: l, pos: l.getWorldPosition(new THREE.Vector3()) });
+      l.parent.remove(l);
+    }
+    this.lightPool = [];
+    for (let i = 0; i < n; i++) {
+      const l = new THREE.PointLight('#ffffff', 0, 1, 1.5);
+      this.scene.add(l);
+      this.lightPool.push(l);
+    }
+    this.poolT = 0;
+  }
+  updateLightPool(dt) {
+    this.poolT -= dt;
+    if (this.poolT <= 0) {
+      this.poolT = 0.25;
+      const p = this.pos;
+      this.lightSpecs.sort((a, b) => (a.pos.distanceToSquared(p) - a.src.distance * a.src.distance * 0.3) - (b.pos.distanceToSquared(p) - b.src.distance * b.src.distance * 0.3));
+    }
+    this.lightPool.forEach((l, i) => {
+      const s = this.lightSpecs[i];
+      if (!s) { l.intensity = 0; return; }
+      l.position.copy(s.pos);
+      l.color.copy(s.src.color);
+      l.intensity = s.src.intensity;
+      l.distance = s.src.distance;
+      l.decay = s.src.decay;
+    });
+  }
+
+  // ------------------------------------------------------------ world queries
+  // height Fergs (or a bear) would stand on at (x,z) given current feet height y
+  supportAt(x, z, y, r = P.radius * 0.6) {
+    let h = this.ground(x, z);
+    for (const c of this.colliders) {
+      if (x + r < c.min.x || x - r > c.max.x || z + r < c.min.z || z - r > c.max.z) continue;
+      if (c.max.y <= y + P.stepUp && c.max.y > h) h = c.max.y;
+    }
+    return h;
+  }
+
+  // push a circle out of blocking boxes (those taller than a step)
+  collide(pos, r, height) {
+    for (const c of this.colliders) {
+      if (c.max.y <= pos.y + P.stepUp || c.min.y >= pos.y + height) continue;
+      const cx = THREE.MathUtils.clamp(pos.x, c.min.x, c.max.x);
+      const cz = THREE.MathUtils.clamp(pos.z, c.min.z, c.max.z);
+      const dx = pos.x - cx, dz = pos.z - cz;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < r * r) {
+        if (d2 > 1e-9) {
+          const d = Math.sqrt(d2);
+          pos.x = cx + (dx / d) * r;
+          pos.z = cz + (dz / d) * r;
+        } else {
+          // center inside the box: push out along the smallest axis
+          const pens = [
+            [pos.x - c.min.x + r, -1, 'x'], [c.max.x - pos.x + r, 1, 'x'],
+            [pos.z - c.min.z + r, -1, 'z'], [c.max.z - pos.z + r, 1, 'z'],
+          ].sort((a, b) => a[0] - b[0]);
+          pos[pens[0][2]] += pens[0][0] * pens[0][1];
+        }
+      }
+    }
+  }
+
+  // true if nothing blocks the segment a->b
+  lineOfSight(a, b) {
+    const d = tmp.subVectors(b, a);
+    const len = d.length();
+    const dir = d.clone().divideScalar(len);
+    for (const c of this.colliders) {
+      if (!c.occlude) continue;
+      const t = rayBox(a, dir, len, c);
+      if (t !== null && t < len - 0.05) return false;
+    }
+    if (this.B.terrainFn) {
+      for (let t = 0.1; t < 0.95; t += 0.08) {
+        const x = a.x + dir.x * len * t, z = a.z + dir.z * len * t, y = a.y + dir.y * len * t;
+        if (this.ground(x, z) > y) return false;
+      }
+    }
+    return true;
+  }
+
+  hidden() {
+    if (!this.sneaking) return false;
+    for (const h of this.B.hiding) {
+      if (Math.hypot(this.pos.x - h.x, this.pos.z - h.z) < h.r && Math.abs(this.pos.y - h.y) < 1.2) return true;
+    }
+    return false;
+  }
+
+  hazard() {
+    return this.def.hazard ? this.def.hazard(this.pos.x, this.pos.z, this.pos.y, this) : null;
+  }
+
+  // ------------------------------------------------------------ navigation grid
+  buildNav() {
+    const b = this.def.bounds; // [minX, minZ, maxX, maxZ]
+    const cs = 0.5;
+    const nx = Math.ceil((b[2] - b[0]) / cs), nz = Math.ceil((b[3] - b[1]) / cs);
+    const H = new Float32Array(nx * nz);
+    const ok = new Uint8Array(nx * nz).fill(1);
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const x = b[0] + (i + 0.5) * cs, z = b[1] + (j + 0.5) * cs;
+      const g = this.ground(x, z);
+      H[j * nx + i] = g;
+      if (this.def.hazard && this.def.hazard(x, z, g, this, true)) ok[j * nx + i] = 0;
+    }
+    const r = BEAR.radius;
+    for (const c of this.colliders) {
+      const i0 = Math.max(0, Math.floor((c.min.x - r - b[0]) / cs)), i1 = Math.min(nx - 1, Math.floor((c.max.x + r - b[0]) / cs));
+      const j0 = Math.max(0, Math.floor((c.min.z - r - b[1]) / cs)), j1 = Math.min(nz - 1, Math.floor((c.max.z + r - b[1]) / cs));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const k = j * nx + i;
+        const g = H[k];
+        if (c.max.y > g + P.stepUp && c.min.y < g + 1.8) ok[k] = 0;
+        else if (c.max.y <= g + P.stepUp && c.max.y > g) H[k] = c.max.y; // low steps
+      }
+    }
+    this.nav = { b, cs, nx, nz, H, ok };
+  }
+  navCell(x, z) {
+    const n = this.nav;
+    const i = Math.floor((x - n.b[0]) / n.cs), j = Math.floor((z - n.b[1]) / n.cs);
+    if (i < 0 || j < 0 || i >= n.nx || j >= n.nz) return -1;
+    return j * n.nx + i;
+  }
+  navHeight(x, z) {
+    const k = this.navCell(x, z);
+    return k < 0 ? this.ground(x, z) : this.nav.H[k];
+  }
+  // BFS path from a to b over walkable cells; returns array of Vector3 or null
+  findPath(a, b, maxNodes = 30000) {
+    const n = this.nav;
+    let s = this.navCell(a.x, a.z), g = this.navCell(b.x, b.z);
+    if (s < 0 || g < 0) return null;
+    // if the goal is unwalkable (e.g. Fergs on a ledge), aim for the nearest walkable cell
+    if (!n.ok[g]) {
+      let best = -1, bd = 1e9;
+      const gi = g % n.nx, gj = Math.floor(g / n.nx);
+      for (let dj = -4; dj <= 4; dj++) for (let di = -4; di <= 4; di++) {
+        const i = gi + di, j = gj + dj;
+        if (i < 0 || j < 0 || i >= n.nx || j >= n.nz) continue;
+        const k = j * n.nx + i;
+        if (n.ok[k] && di * di + dj * dj < bd) { bd = di * di + dj * dj; best = k; }
+      }
+      if (best < 0) return null;
+      g = best;
+    }
+    const prev = new Int32Array(n.nx * n.nz).fill(-1);
+    const q = new Int32Array(n.nx * n.nz);
+    let qh = 0, qt = 0;
+    q[qt++] = s; prev[s] = s;
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+    let found = false, count = 0;
+    while (qh < qt && count++ < maxNodes) {
+      const c = q[qh++];
+      if (c === g) { found = true; break; }
+      const ci = c % n.nx, cj = (c - ci) / n.nx;
+      for (const [di, dj] of dirs) {
+        const i = ci + di, j = cj + dj;
+        if (i < 0 || j < 0 || i >= n.nx || j >= n.nz) continue;
+        const k = j * n.nx + i;
+        if (prev[k] !== -1 || !n.ok[k]) continue;
+        if (di && dj && (!n.ok[cj * n.nx + i] || !n.ok[j * n.nx + ci])) continue;
+        if (Math.abs(n.H[k] - n.H[c]) > 0.4) continue;
+        prev[k] = c;
+        q[qt++] = k;
+      }
+    }
+    if (!found) return null;
+    const path = [];
+    let c = g;
+    while (c !== s) {
+      const i = c % n.nx, j = (c - i) / n.nx;
+      path.push(new THREE.Vector3(n.b[0] + (i + 0.5) * n.cs, n.H[c], n.b[1] + (j + 0.5) * n.cs));
+      c = prev[c];
+    }
+    path.reverse();
+    return path;
+  }
+
+  // ------------------------------------------------------------ lifecycle
+  enter() {
+    ui.showHUD(true);
+    audio.startMusic('sneak');
+    this.time = 0;
+  }
+  exit() {
+    audio.stopMusic();
+    ui.setPrompt(null);
+    ui.setAlert(0);
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
+
+  update(dt) {
+    dt = Math.min(dt, 0.05);
+    this.time += dt;
+    if (this.state === 'play') {
+      this.updatePlayer(dt);
+      this.updateBears(dt);
+    } else {
+      // idle anims during overlays
+      for (const b of this.bears) this.animateBear(b, 0, dt);
+    }
+    this.updateCamera(dt);
+    this.weather.update(dt, this.camera.position);
+    for (const a of this.B.animated) a.userData.update?.(this.time, dt);
+    // the tree twinkles
+    if (this.tree) {
+      this.tree.userData.star.rotation.y += dt * 1.5;
+      this.tree.userData.light.intensity = 5 + Math.sin(this.time * 6) * 1.5;
+    }
+    this.updateLightPool(dt);
+    this.moon.position.set(this.pos.x - 20, this.pos.y + 40, this.pos.z + 10);
+    this.moon.target.position.copy(this.pos);
+    if (this.state === 'play') this.updateHUD();
+  }
+
+  updatePlayer(dt) {
+    const k = input;
+    if (k.justPressed('KeyM')) ui.toast(audio.toggleMute() ? '🔇 Muted' : '🔊 Sound on', 1000);
+    if (k.justPressed('KeyQ')) { this.game.confirmLeave(); return; }
+    // camera look
+    const sens = 0.0035;
+    this.camYaw -= k.mouseDX * sens;
+    this.camPitch = THREE.MathUtils.clamp(this.camPitch + k.mouseDY * sens, -0.5, 1.35);
+    this.camDist = THREE.MathUtils.clamp(this.camDist + k.wheel * 0.5, 2, 9);
+
+    // movement input relative to the camera
+    let ix = 0, iz = 0;
+    if (k.down('KeyW') || k.down('ArrowUp')) iz += 1;
+    if (k.down('KeyS') || k.down('ArrowDown')) iz -= 1;
+    if (k.down('KeyA') || k.down('ArrowLeft')) ix -= 1;
+    if (k.down('KeyD') || k.down('ArrowRight')) ix += 1;
+    this.sneaking = k.down('ShiftLeft') || k.down('ShiftRight') || k.down('KeyC');
+    const fwd = new THREE.Vector3(-Math.sin(this.camYaw), 0, -Math.cos(this.camYaw));
+    const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
+    const want = fwd.multiplyScalar(iz).add(right.multiplyScalar(ix));
+    if (want.lengthSq() > 1) want.normalize();
+    want.multiplyScalar(this.sneaking ? P.sneak : P.walk);
+
+    const onIce = this.def.ice ? this.def.ice(this.pos.x, this.pos.z, this.pos.y) : false;
+    const accel = onIce ? 1.6 : this.onGround ? 14 : 5;
+    this.vel.x += (want.x - this.vel.x) * Math.min(1, accel * dt);
+    this.vel.z += (want.z - this.vel.z) * Math.min(1, accel * dt);
+    this.iceNow = onIce;
+
+    if (want.lengthSq() > 0.01) {
+      const targetYaw = Math.atan2(want.x, want.z);
+      let d = targetYaw - this.yaw;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      this.yaw += d * Math.min(1, dt * 12);
+    }
+
+    // horizontal move with terrain step limits (try each axis separately)
+    const tryMove = (dx, dz) => {
+      const nx = this.pos.x + dx, nz = this.pos.z + dz;
+      const g = this.ground(nx, nz);
+      if (g > this.pos.y + P.stepUp + 0.1) return false; // cliff
+      if (g > this.pos.y + 0.02) {
+        // walking uphill on terrain: refuse slopes steeper than ~55°
+        const len = Math.hypot(dx, dz) || 1e-6;
+        const ahead = this.ground(nx + (dx / len) * 0.4, nz + (dz / len) * 0.4);
+        if ((ahead - g) / 0.4 > 1.4) return false;
+      }
+      this.pos.x = nx; this.pos.z = nz;
+      return true;
+    };
+    const mx = this.vel.x * dt, mz = this.vel.z * dt;
+    if (!tryMove(mx, mz)) {
+      if (!tryMove(mx, 0)) this.vel.x *= 0.2;
+      if (!tryMove(0, mz)) this.vel.z *= 0.2;
+    }
+    this.collide(this.pos, P.radius, P.height);
+    const b = this.def.bounds;
+    this.pos.x = THREE.MathUtils.clamp(this.pos.x, b[0] + 0.5, b[2] - 0.5);
+    this.pos.z = THREE.MathUtils.clamp(this.pos.z, b[1] + 0.5, b[3] - 0.5);
+
+    // vertical
+    if ((k.justPressed('Space')) && this.onGround) {
+      this.velY = P.jump;
+      this.onGround = false;
+      audio.jump();
+    }
+    this.velY -= P.gravity * dt;
+    const support = this.supportAt(this.pos.x, this.pos.z, this.pos.y);
+    let ny = this.pos.y + this.velY * dt;
+    const wasGround = this.onGround;
+    if (ny <= support || (this.onGround && this.velY <= 0 && this.pos.y - support < 0.3)) {
+      ny = support;
+      this.velY = 0;
+      this.onGround = true;
+      if (!wasGround && this.fallFrom - ny > 7 && this.hurtTimer <= 0) this.pendingHurt = 'ouch';
+    } else this.onGround = false;
+    if (this.onGround || this.fallFrom === undefined) this.fallFrom = ny;
+    else this.fallFrom = Math.max(this.fallFrom, ny);
+    // bump head on ceilings
+    if (this.velY > 0) {
+      for (const c of this.colliders) {
+        if (this.pos.x < c.min.x || this.pos.x > c.max.x || this.pos.z < c.min.z || this.pos.z > c.max.z) continue;
+        if (c.min.y > this.pos.y + P.height - 0.05 && c.min.y < ny + P.height) { ny = c.min.y - P.height; this.velY = 0; }
+      }
+    }
+    this.pos.y = ny;
+
+    // checkpoints
+    for (const c of this.B.checkpoints) {
+      if (Math.hypot(this.pos.x - c.x, this.pos.z - c.z) < c.r && this.onGround) {
+        if (!this.respawn.equals(this.pos) && this.respawn.distanceTo(new THREE.Vector3(c.x, this.pos.y, c.z)) > 1) {
+          this.respawn.set(c.x, this.supportAt(c.x, c.z, this.pos.y + 1), c.z);
+          if (!c.reached) { c.reached = true; ui.toast('🚩 Checkpoint!', 1200); }
+        }
+      }
+    }
+
+    // automatic checkpoints (levels with a `safe` test)
+    this.safeT = (this.safeT || 0) - dt;
+    if (this.def.safe && this.onGround && this.hurtTimer <= 0 && this.safeT <= 0 && !this.pendingHurt) {
+      this.safeT = 0.5;
+      if (this.def.safe(this.pos.x, this.pos.z, this.pos.y, this)) this.respawn.copy(this.pos);
+    }
+
+    // hazards: lava / falling
+    this.hurtTimer -= dt;
+    const hz = this.pos.y < this.cfg.killY ? 'fall' : this.pendingHurt || this.hazard();
+    this.pendingHurt = null;
+    if (hz && this.hurtTimer <= 0) {
+      audio.hurt();
+      ui.toast(hz === 'lava' ? '🔥 Ouch! Hot lava! Back to the checkpoint…' : hz === 'fall' ? '😵 Whoops! Fergs slipped and fell… Back to the checkpoint.' : '🤕 Ouch! That was a long fall. Careful climbing!', 2200);
+      this.pos.copy(this.respawn);
+      this.fallFrom = this.pos.y;
+      this.vel.set(0, 0, 0);
+      this.velY = 0;
+      this.hurtTimer = 1.2;
+      this.camCur = null;
+    }
+
+    // model
+    this.fergs.position.copy(this.pos);
+    this.fergs.rotation.y = this.yaw;
+    const sp = Math.hypot(this.vel.x, this.vel.z);
+    animateFergs(this.fergs, this.time, sp / P.walk * (this.onGround ? 1 : 0.2));
+    const squash = this.sneaking ? 0.78 : 1;
+    this.fergs.scale.set(1, THREE.MathUtils.lerp(this.fergs.scale.y, squash, dt * 10), 1);
+    this.fergs.position.y += this.onGround ? Math.abs(Math.sin(this.time * 11)) * 0.05 * Math.min(1, sp / 2) : 0;
+    this.fergs.visible = this.hurtTimer <= 0 || Math.floor(this.time * 15) % 2 === 0;
+
+    // place the present
+    const dTree = Math.hypot(this.pos.x - this.treePos.x, this.pos.z - this.treePos.z);
+    if (dTree < 2.3 && Math.abs(this.pos.y - this.treePos.y) < 1.5) {
+      ui.setPrompt('🎄 Press <kbd>E</kbd> to place the present under the tree!');
+      if (k.justPressed('KeyE') || k.clicks.length) this.placePresent();
+    } else ui.setPrompt(null);
+    if (k.clicks.length && !document.pointerLockElement && this.state === 'play') {
+      this.renderer.domElement.requestPointerLock?.();
+    }
+  }
+
+  placePresent() {
+    this.state = 'won';
+    ui.setPrompt(null);
+    this.carry.visible = false;
+    const g = new THREE.Group();
+    for (let i = 0; i < 4; i++) {
+      const p = makePresent(0.3 + (i % 2) * 0.1, i + 1);
+      const a = i * 1.6 + 0.4;
+      p.position.set(Math.cos(a) * 0.75, 0, Math.sin(a) * 0.75);
+      p.rotation.y = a;
+      g.add(p);
+    }
+    g.position.copy(this.treePos);
+    this.scene.add(g);
+    this.underTree = g;
+    audio.success();
+    this.fergs.rotation.y = Math.atan2(this.treePos.x - this.pos.x, this.treePos.z - this.pos.z);
+    if (document.pointerLockElement) document.exitPointerLock();
+    setTimeout(() => this.game.levelComplete(this.def.id, this.arrests), 1400);
+  }
+
+  // ------------------------------------------------------------ bears
+  updateBears(dt) {
+    const hidden = this.hidden();
+    const playerCenter = this.pos.clone().add(new THREE.Vector3(0, this.sneaking ? 0.35 : 0.55, 0));
+    let maxAlert = 0;
+    for (const b of this.bears) {
+      const eye = b.pos.clone().add(new THREE.Vector3(0, BEAR.eye, 0));
+      const toP = playerCenter.clone().sub(eye);
+      const dist = Math.hypot(toP.x, toP.z);
+      const range = this.cfg.vision * (this.sneaking ? 0.65 : 1);
+      let sees = false;
+      if (!hidden && this.hurtTimer <= 0) {
+        const ang = Math.atan2(toP.x, toP.z);
+        let da = ang - b.yaw;
+        da = Math.abs(Math.atan2(Math.sin(da), Math.cos(da)));
+        const inCone = da < BEAR.fov && dist < range;
+        const chasing = b.state === 'chase' && dist < range * 1.6;
+        const close = dist < (this.sneaking ? 1.0 : 2.2) && Math.abs(toP.y) < 2;
+        if ((inCone || chasing || close) && Math.abs(toP.y) < 7 && this.lineOfSight(eye, playerCenter)) sees = true;
+      }
+
+      if (sees) {
+        b.lastSeen = this.pos.clone();
+        b.lost = 0;
+        if (b.state !== 'chase') {
+          const rate = 1.4 * (1 - dist / range) + 0.7;
+          const prev = b.sus;
+          b.sus += rate * dt * (this.sneaking ? 0.7 : 1);
+          if (prev === 0) audio.suspicious();
+          if (b.state === 'patrol' || b.state === 'return') b.state = 'suspicious';
+          if (b.sus >= 1) {
+            b.state = 'chase';
+            b.sus = 1;
+            audio.alarm();
+            ui.toast('🚨 SPOTTED! Run and hide!', 1600);
+          }
+        }
+      } else {
+        if (b.state === 'chase') {
+          b.lost += dt;
+          if (b.lost > 3.5) { b.state = 'search'; b.searchT = 4; b.path2 = null; }
+        } else {
+          b.sus = Math.max(0, b.sus - dt * 0.35);
+          if (b.state === 'suspicious' && b.sus === 0) b.state = 'return';
+        }
+      }
+
+      let speed = 0;
+      if (b.state === 'patrol' || b.state === 'return') speed = this.patrolBear(b, dt);
+      else if (b.state === 'suspicious') {
+        // stop and turn toward the noise
+        if (b.lastSeen) this.turnToward(b, b.lastSeen, dt, 3);
+        if (b.sus > 0.5 && b.lastSeen) speed = this.walkTo(b, b.lastSeen, BEAR.patrol * 0.7, dt);
+      } else if (b.state === 'chase') {
+        speed = this.chaseTo(b, sees ? this.pos : b.lastSeen, BEAR.chase, dt);
+        // caught?
+        if (Math.hypot(this.pos.x - b.pos.x, this.pos.z - b.pos.z) < 0.85 && Math.abs(this.pos.y - b.pos.y) < 1.2) {
+          this.arrest();
+          return;
+        }
+        // stuck chasing (e.g. Fergs is on a ledge the bear can't reach)
+        if (b.pos.distanceTo(b.lastPos) < 0.05 * dt * 60) { b.stuck += dt; if (b.stuck > 2.5 && !sees) b.lost += 4; }
+        else b.stuck = 0;
+      } else if (b.state === 'search') {
+        b.searchT -= dt;
+        if (b.lastSeen && b.pos.distanceTo(b.lastSeen) > 1) speed = this.chaseTo(b, b.lastSeen, BEAR.search, dt);
+        else b.yaw += dt * 1.6;
+        if (b.searchT <= 0) { b.state = 'return'; b.sus = 0; b.path2 = null; }
+      }
+      b.lastPos.copy(b.pos);
+      this.animateBear(b, speed, dt);
+      const lvl = b.state === 'chase' ? 1 : b.state === 'search' ? 0.6 : b.sus;
+      maxAlert = Math.max(maxAlert, lvl);
+    }
+    this.alertLevel = maxAlert;
+    this.anyChasing = this.bears.some((b) => b.state === 'chase');
+    this.anySearching = this.bears.some((b) => b.state === 'search' || b.state === 'suspicious');
+  }
+
+  patrolBear(b, dt) {
+    if (b.path.length === 1) {
+      // stationary guard: look around
+      if (b.state === 'return') {
+        const sp = this.chaseTo(b, b.path[0].p, BEAR.patrol, dt);
+        if (Math.hypot(b.pos.x - b.path[0].p.x, b.pos.z - b.path[0].p.z) < 0.6) { b.state = 'patrol'; b.path2 = null; }
+        return sp;
+      }
+      b.yaw = (b.path[0].wait || 0) + Math.sin(this.time * 0.5 + b.phase) * 1.4;
+      return 0;
+    }
+    if (b.state === 'return') {
+      // find the nearest waypoint and path back to it
+      if (!b.returnTo) {
+        let bi = 0, bd = 1e9;
+        b.path.forEach((w, i) => { const d = w.p.distanceToSquared(b.pos); if (d < bd) { bd = d; bi = i; } });
+        b.returnTo = bi;
+      }
+      const w = b.path[b.returnTo].p;
+      const sp = this.chaseTo(b, w, BEAR.patrol, dt);
+      if (Math.hypot(b.pos.x - w.x, b.pos.z - w.z) < 0.6) { b.state = 'patrol'; b.wp = b.returnTo; b.returnTo = null; b.path2 = null; }
+      return sp;
+    }
+    if (b.wait > 0) {
+      b.wait -= dt;
+      b.yaw += Math.sin(this.time * 1.2 + b.phase) * dt * 1.2;
+      return 0;
+    }
+    const w = b.path[b.wp];
+    const sp = b.usePath ? this.chaseTo(b, w.p, BEAR.patrol, dt) : this.walkTo(b, w.p, BEAR.patrol, dt);
+    // stuck on something? switch to path-finding, and eventually skip the waypoint
+    if (Math.hypot(b.pos.x - b.lastPos.x, b.pos.z - b.lastPos.z) < 0.3 * dt) {
+      b.pstuck = (b.pstuck || 0) + dt;
+      if (b.pstuck > 1.2 && !b.usePath) { b.usePath = true; b.path2 = null; }
+      if (b.pstuck > 8) { b.wp = (b.wp + 1) % b.path.length; b.pstuck = 0; b.usePath = false; }
+    } else b.pstuck = Math.max(0, (b.pstuck || 0) - dt);
+    if (Math.hypot(b.pos.x - w.p.x, b.pos.z - w.p.z) < 0.5) {
+      b.wait = w.wait;
+      b.wp = (b.wp + 1) % b.path.length;
+      b.usePath = false; b.pstuck = 0; b.path2 = null;
+    }
+    return sp;
+  }
+
+  turnToward(b, target, dt, rate = 6) {
+    const a = Math.atan2(target.x - b.pos.x, target.z - b.pos.z);
+    let d = a - b.yaw;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    b.yaw += d * Math.min(1, dt * rate);
+  }
+
+  // straight-line walk with collision sliding
+  walkTo(b, target, speed, dt) {
+    const dx = target.x - b.pos.x, dz = target.z - b.pos.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 0.05) return 0;
+    this.turnToward(b, target, dt);
+    const step = Math.min(d, speed * dt);
+    const nx = b.pos.x + (dx / d) * step, nz = b.pos.z + (dz / d) * step;
+    const ny = this.navHeight(nx, nz);
+    const k = this.navCell(nx, nz);
+    if (k >= 0 && !this.nav.ok[k] && this.def.hazard && this.def.hazard(nx, nz, ny, this, true)) return 0; // never walks into lava
+    if (Math.abs(ny - b.pos.y) > 0.6) return 0;
+    b.pos.x = nx; b.pos.z = nz;
+    this.collide(b.pos, BEAR.radius, 1.7);
+    b.pos.y += (this.navHeight(b.pos.x, b.pos.z) - b.pos.y) * Math.min(1, dt * 12);
+    return speed;
+  }
+
+  // path-finding pursuit
+  chaseTo(b, target, speed, dt) {
+    b.repath -= dt;
+    if (b.repath <= 0 || !b.path2) {
+      b.repath = 0.4;
+      b.path2 = this.findPath(b.pos, target);
+      b.pathI = 0;
+    }
+    if (!b.path2 || !b.path2.length) return this.walkTo(b, target, speed, dt);
+    // skip ahead along the path while it's close
+    while (b.pathI < b.path2.length - 1 && Math.hypot(b.path2[b.pathI].x - b.pos.x, b.path2[b.pathI].z - b.pos.z) < 0.45) b.pathI++;
+    const wp = b.pathI >= b.path2.length - 1 ? target : b.path2[Math.min(b.pathI + 1, b.path2.length - 1)];
+    return this.walkTo(b, wp, speed, dt);
+  }
+
+  animateBear(b, speed, dt) {
+    const m = b.mesh;
+    m.position.copy(b.pos);
+    m.rotation.y = b.yaw;
+    const legs = m.userData.legs;
+    const s = Math.sin(this.time * (speed > 2.5 ? 13 : 7) + b.phase) * Math.min(1, speed / 1.5) * 0.6;
+    legs[0].rotation.x = s; legs[1].rotation.x = -s;
+    m.userData.body.position.y = Math.abs(s) * 0.06;
+    m.userData.body.rotation.z = s * 0.08;
+    m.userData.head.rotation.y = speed === 0 ? Math.sin(this.time * 1.5 + b.phase) * 0.5 : 0;
+    // vision cone
+    const range = this.cfg.vision * (this.sneaking ? 0.65 : 1);
+    b.cone.scale.setScalar(range);
+    const col = b.state === 'chase' ? '#ff1744' : b.state === 'search' || b.sus > 0.5 ? '#ff9100' : b.sus > 0 ? '#ffd740' : '#fff59d';
+    b.cone.material.color.set(col);
+    b.cone.material.opacity = b.state === 'chase' ? 0.32 : 0.2;
+    const icon = m.userData.icon;
+    if (b.state === 'chase') { icon.visible = true; icon.userData.setText('!', '#ff1744'); }
+    else if (b.state === 'search' || b.sus > 0) { icon.visible = true; icon.userData.setText('?', '#ffd740'); }
+    else icon.visible = false;
+    icon.position.y = 2.25 + Math.sin(this.time * 6) * 0.05;
+  }
+
+  arrest() {
+    this.state = 'arrested';
+    this.arrests++;
+    audio.arrested();
+    ui.setPrompt(null);
+    ui.setAlert(0.8);
+    if (document.pointerLockElement) document.exitPointerLock();
+    // bears face Fergs
+    for (const b of this.bears) if (b.pos.distanceTo(this.pos) < 8) this.turnToward(b, this.pos, 1, 100);
+    setTimeout(() => this.game.arrested(this), 900);
+  }
+
+  // ------------------------------------------------------------ camera
+  updateCamera(dt) {
+    const target = this.pos.clone().add(new THREE.Vector3(0, 0.95, 0));
+    const dir = new THREE.Vector3(
+      Math.sin(this.camYaw) * Math.cos(this.camPitch),
+      Math.sin(this.camPitch),
+      Math.cos(this.camYaw) * Math.cos(this.camPitch),
+    );
+    let dist = this.camDist;
+    for (const c of this.colliders) {
+      if (!c.occlude) continue;
+      const t = rayBox(target, dir, dist, c);
+      if (t !== null && t > 0) dist = Math.min(dist, Math.max(0.6, t - 0.25));
+    }
+    if (this.B.terrainFn) {
+      for (let t = 0.5; t < dist; t += 0.25) {
+        const p = target.clone().addScaledVector(dir, t);
+        if (this.ground(p.x, p.z) > p.y - 0.3) { dist = Math.max(0.6, t - 0.3); break; }
+      }
+    }
+    const want = target.clone().addScaledVector(dir, dist);
+    if (!this.camCur) this.camCur = want.clone();
+    this.camCur.lerp(want, Math.min(1, dt * 14));
+    // don't let smoothing pull the camera through a wall
+    if (this.camCur.distanceTo(target) > dist + 0.05) this.camCur.copy(want);
+    this.camera.position.copy(this.camCur);
+    this.camera.lookAt(target);
+  }
+
+  // ------------------------------------------------------------ HUD
+  updateHUD() {
+    const d = Math.hypot(this.pos.x - this.treePos.x, this.pos.z - this.treePos.z);
+    const heat = THREE.MathUtils.clamp(1 - d / 70, 0, 1);
+    const sense = heat > 0.9 ? '🔥 Burning hot!' : heat > 0.7 ? '♨️ Hot' : heat > 0.45 ? '🌤️ Warm' : heat > 0.2 ? '❄️ Cool' : '🧊 Freezing cold';
+    const status = this.anyChasing ? '<span class="status-seen">🚨 SPOTTED — run & hide!</span>'
+      : this.anySearching ? '<span class="status-sus">❓ A guard is suspicious…</span>'
+        : this.hidden() ? '<span class="status-hidden">🌿 Hidden in the bushes</span>'
+          : this.sneaking ? '<span class="status-hidden">🤫 Sneaking</span>' : '<span>👀 Stay out of the guards\' sight</span>';
+    if (this.time - (this._jt || 0) > Math.max(0.35, 3 - heat * 3)) { this._jt = this.time; if (heat > 0.2) audio.jingle(); }
+    ui.setTopLeft(`<h3>🎄 ${this.def.title}</h3>${this.def.objective}<br>
+      <div style="margin-top:6px">🔔 Jingle sense: <b>${sense}</b></div><div class="meter"><div style="width:${Math.round(heat * 100)}%"></div></div>
+      <div style="margin-top:6px">${status}</div>${this.iceNow ? '<div>🧊 Slippery ice!</div>' : ''}`);
+    ui.setTopRight(`<h3>🐻 Bear guards: ${this.bears.length}</h3>Times arrested: ${this.arrests}<br>Delivered: ${this.game.delivered.size}/4`);
+    ui.setBottom(`<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move &nbsp; mouse look (click to lock) &nbsp; <kbd>Shift</kbd> sneak / hide in bushes &nbsp; <kbd>Space</kbd> jump &nbsp; <kbd>E</kbd> place present &nbsp; <kbd>Q</kbd> back to sleigh`);
+    ui.setAlert(this.anyChasing ? 0.55 + Math.sin(this.time * 10) * 0.15 : this.alertLevel * 0.3);
+  }
+}

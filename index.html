@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mini Fergs' Christmas Adventure</title>
+  <link rel="stylesheet" href="./src/style.css" />
+</head>
+<body>
+  <div id="app"></div>
+
+  <!-- Heads-up display -->
+  <div id="hud" class="hidden">
+    <div id="hud-top-left" class="panel"></div>
+    <div id="hud-top-right" class="panel"></div>
+    <div id="hud-bottom" class="panel"></div>
+    <div id="prompt" class="hidden"></div>
+    <div id="alert-vignette"></div>
+    <div id="toast" class="hidden"></div>
+  </div>
+
+  <!-- Full screen overlays (title, briefing, arrested, delivered, ending) -->
+  <div id="overlay">
+    <div id="overlay-card">
+      <h1 id="overlay-title">Mini Fergs' Christmas Adventure</h1>
+      <div id="overlay-body">Loading…</div>
+      <div id="overlay-buttons"></div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

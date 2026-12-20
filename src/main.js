@@ -1,0 +1,162 @@
+import * as THREE from 'three';
+import { loadAssets } from './models.js';
+import { input, initInput } from './input.js';
+import { ui } from './ui.js';
+import { audio } from './audio.js';
+import { Overworld, DESTINATIONS } from './overworld.js';
+import { Level } from './level.js';
+import { LEVELS } from './levels/index.js';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+document.getElementById('app').appendChild(renderer.domElement);
+initInput(renderer.domElement);
+
+const game = {
+  mode: null,       // active Overworld or Level
+  overworld: null,
+  delivered: new Set(),
+  arrests: 0,
+  startTime: 0,
+  paused: true,
+
+  enterLevel(id) {
+    const def = LEVELS[id];
+    this.overworld.exit();
+    const lvl = new Level(renderer, this, def);
+    this.mode = lvl;
+    this.paused = true;
+    ui.setPrompt(null);
+    lvl.update(0.016);
+    ui.overlay(`🎁 ${def.title}`, def.briefing + `
+      <div class="controls">
+        <kbd>W A S D</kbd><span>Move (camera-relative)</span>
+        <kbd>Mouse</kbd><span>Look around — click the game to lock the mouse, <kbd>Esc</kbd> to free it</span>
+        <kbd>Shift</kbd><span>Sneak — quieter, harder to see. Sneak inside a bush to hide completely</span>
+        <kbd>Space</kbd><span>Jump</span>
+        <kbd>E</kbd><span>Place the present when you find the tree</span>
+      </div>
+      <p>🔔 Your <b>Jingle sense</b> rings faster the closer you are to the hidden tree.<br>
+      🔦 The glowing cones show where each bear guard is looking.</p>`, [
+      { label: 'Start sneaking!', onClick: () => { ui.hideOverlay(); this.paused = false; lvl.enter(); renderer.domElement.requestPointerLock?.(); } },
+      { label: 'Back to the sleigh', secondary: true, onClick: () => this.backToOverworld() },
+    ]);
+  },
+
+  backToOverworld(fromLevel = null) {
+    if (this.mode && this.mode !== this.overworld) this.mode.exit();
+    ui.hideOverlay();
+    ui.setAlert(0);
+    this.mode = this.overworld;
+    this.overworld.enter(this.delivered, fromLevel);
+    this.paused = false;
+  },
+
+  confirmLeave() {
+    const lvl = this.mode;
+    this.paused = true;
+    if (document.pointerLockElement) document.exitPointerLock();
+    ui.overlay('Leave this place?', '<p>Fly back to the sleigh? You can come back any time — the tree will be hidden somewhere new.</p>', [
+      { label: 'Keep sneaking', onClick: () => { ui.hideOverlay(); this.paused = false; } },
+      { label: 'Back to the sleigh', secondary: true, onClick: () => this.backToOverworld() },
+    ]);
+  },
+
+  arrested(lvl) {
+    this.arrests++;
+    this.paused = true;
+    ui.overlay('🚨 ARRESTED! 🚨', `<p>A bear security guard caught Mini Fergs sneaking around ${lvl.def.title}!</p>
+      <p>"Hey! Who goes there? Nobody is allowed in here at night!"</p>
+      <p>Tip: watch the glowing vision cones, sneak with <kbd>Shift</kbd>, and hide in bushes.</p>`, [
+      { label: 'Try again', onClick: () => { ui.hideOverlay(); ui.setAlert(0); lvl.reset(); lvl.state = 'play'; this.paused = false; renderer.domElement.requestPointerLock?.(); } },
+      { label: 'Back to the sleigh', secondary: true, onClick: () => this.backToOverworld() },
+    ]);
+  },
+
+  levelComplete(id, arrests) {
+    this.delivered.add(id);
+    this.paused = true;
+    const all = this.delivered.size === DESTINATIONS.length;
+    const left = DESTINATIONS.filter((d) => !this.delivered.has(d.level)).map((d) => d.title);
+    ui.overlay('🎄 Present delivered! 🎁', `<p>${LEVELS[id].success}</p>
+      <p>${all ? '<b>That was the last present!</b>' : `Still to visit: <b>${left.join(', ')}</b>`}</p>`, [
+      { label: all ? 'See the ending ✨' : 'Back to the sleigh 🛷', onClick: () => (all ? this.ending() : this.backToOverworld(id)) },
+    ]);
+  },
+
+  ending() {
+    if (this.mode && this.mode !== this.overworld) this.mode.exit();
+    this.mode = this.overworld;
+    this.overworld.enter(this.delivered);
+    this.paused = false;
+    const mins = Math.round((performance.now() - this.startTime) / 60000);
+    audio.success();
+    ui.overlay('🎅 Merry Christmas, Animal Land! 🎄', `
+      <p>Every present has been delivered! Mew Mew City, Lion University, the volcano observatory and the
+      snowy mountain lodge will all wake up to a surprise under their Christmas trees.</p>
+      <p>The bear security guards never figured out who did it… 🐻🎅</p>
+      <p>Mini Fergs flies the Mew Mew sleigh home across the starry sky.</p>
+      <p style="margin-top:14px">⏱️ Time: <b>${mins} min</b> &nbsp; 🚨 Times arrested: <b>${this.arrests}</b></p>`, [
+      { label: 'Keep flying around 🛷', onClick: () => ui.hideOverlay() },
+      { label: 'Play again', secondary: true, onClick: () => location.reload() },
+    ]);
+  },
+};
+
+// ------------------------------------------------------------------ boot
+async function boot() {
+  ui.overlay("Mini Fergs' Christmas Adventure", '<p>Loading Animal Land…</p><div class="bar"><div id="loadbar"></div></div>');
+  await loadAssets((p) => { const b = document.getElementById('loadbar'); if (b) b.style.width = `${p * 100}%`; });
+  game.overworld = new Overworld(renderer, game);
+  game.mode = game.overworld;
+  game.overworld.enter(game.delivered);
+  game.paused = true;
+  game.overworld.update(0.016);
+  ui.overlay("Mini Fergs' Christmas Adventure", `
+    <p>It's Christmas Eve in <b>Animal Land</b>, and Mini Fergs the frog has a sleigh full of presents!</p>
+    <p>Fly the Mew Mew sleigh across the night sky and click the glowing red buttons on the ground to land.
+    At each place, sneak past the <b>bear security guards</b>, find the hidden <b>Christmas tree</b> and leave a present under it.</p>
+    <p>🏙️ Mew Mew City &nbsp; 🏰 Lion University &nbsp; 🌋 Volcano Observatory &nbsp; 🏔️ Mountain Lodge</p>
+    <div class="controls">
+      <kbd>W / S</kbd><span>Speed up / slow down</span>
+      <kbd>A / D</kbd><span>Steer the sleigh</span>
+      <kbd>Drag</kbd><span>Look around 360° (scroll to zoom)</span>
+      <kbd>V</kbd><span>Look through Fergs' own eyes</span>
+      <kbd>F</kbd><span>Autopilot to the nearest delivery</span>
+      <kbd>M</kbd><span>Mute / unmute</span>
+    </div>`, [
+    { label: '🛷 Start the adventure!', onClick: () => { audio.unlock(); audio.startMusic('sleigh'); ui.hideOverlay(); game.paused = false; game.startTime = performance.now(); } },
+  ]);
+}
+
+// mouse position for hover effects in the overworld
+window.addEventListener('mousemove', (e) => {
+  game.overworld?.setMouse({ x: (e.clientX / innerWidth) * 2 - 1, y: -(e.clientY / innerHeight) * 2 + 1 });
+});
+window.addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight);
+  for (const m of [game.overworld, game.mode]) if (m) { m.camera.aspect = innerWidth / innerHeight; m.camera.updateProjectionMatrix(); }
+});
+
+const clock = new THREE.Clock();
+function frame() {
+  requestAnimationFrame(frame);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const m = game.mode;
+  if (m) {
+    if (m.camera.aspect !== innerWidth / innerHeight) { m.camera.aspect = innerWidth / innerHeight; m.camera.updateProjectionMatrix(); }
+    if (!game.paused && !ui.overlayOpen) m.update(dt);
+    renderer.render(m.scene, m.camera);
+  }
+  input.endFrame();
+}
+frame();
+boot();
+
+// handy for debugging / testing
+window.__game = game;

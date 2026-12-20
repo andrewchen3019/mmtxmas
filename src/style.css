@@ -1,0 +1,78 @@
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden; background: #050816;
+  font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif; color: #fff;
+  user-select: none;
+}
+#app, #app canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+.hidden { display: none !important; }
+
+#hud { position: fixed; inset: 0; pointer-events: none; }
+.panel {
+  position: absolute; background: rgba(10, 18, 40, 0.72); border: 2px solid rgba(255, 255, 255, 0.18);
+  border-radius: 14px; padding: 10px 14px; font-size: 14px; line-height: 1.45;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35); backdrop-filter: blur(4px);
+}
+.panel:empty { display: none; }
+#hud-top-left { top: 14px; left: 14px; max-width: 330px; }
+#hud-top-right { top: 14px; right: 14px; max-width: 320px; text-align: right; }
+#hud-bottom { bottom: 14px; left: 50%; transform: translateX(-50%); text-align: center; font-size: 13px; opacity: 0.92; white-space: nowrap; }
+.panel h3 { margin: 0 0 6px; font-size: 15px; color: #ffd76a; letter-spacing: 0.5px; }
+.delivery { display: flex; gap: 8px; align-items: center; }
+.delivery .dot { width: 12px; height: 12px; border-radius: 50%; background: #e53935; box-shadow: 0 0 6px #e53935; flex: none; }
+.delivery.done .dot { background: #43a047; box-shadow: 0 0 6px #43a047; }
+.delivery.done span { text-decoration: line-through; opacity: 0.7; }
+kbd {
+  display: inline-block; padding: 1px 6px; border-radius: 5px; background: #fff; color: #182040;
+  font-weight: bold; font-size: 12px; font-family: inherit; box-shadow: 0 2px 0 #8a93b8;
+}
+.meter { height: 9px; border-radius: 5px; background: rgba(255,255,255,0.15); overflow: hidden; margin-top: 4px; }
+.meter > div { height: 100%; background: linear-gradient(90deg, #4fc3f7, #ffd54f, #ff5252); transition: width 0.2s; }
+.status-hidden { color: #81c784; font-weight: bold; }
+.status-seen { color: #ff5252; font-weight: bold; }
+.status-sus { color: #ffb74d; font-weight: bold; }
+
+#prompt {
+  position: absolute; bottom: 90px; left: 50%; transform: translateX(-50%);
+  background: rgba(198, 40, 40, 0.92); border: 3px solid #fff; border-radius: 30px;
+  padding: 10px 22px; font-size: 18px; font-weight: bold; box-shadow: 0 0 22px rgba(255, 82, 82, 0.6);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+@keyframes pulse { 50% { transform: translateX(-50%) scale(1.05); } }
+#toast {
+  position: absolute; top: 22%; left: 50%; transform: translateX(-50%);
+  font-size: 28px; font-weight: bold; text-shadow: 0 3px 10px #000; text-align: center;
+}
+#alert-vignette {
+  position: absolute; inset: 0; opacity: 0; transition: opacity 0.25s;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(255, 0, 0, 0.55) 100%);
+}
+
+#overlay {
+  position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(ellipse at center, rgba(8, 16, 48, 0.78), rgba(2, 4, 14, 0.94));
+  z-index: 10;
+}
+#overlay.hidden { display: none; }
+#overlay-card {
+  width: min(680px, 94vw); max-height: 94vh; display: flex; flex-direction: column; text-align: center; padding: 22px 30px;
+  background: linear-gradient(160deg, #13224f, #0b1330); border-radius: 24px;
+  border: 4px solid #c62828; box-shadow: 0 0 0 4px #fff inset, 0 0 0 8px #2e7d32 inset, 0 20px 60px rgba(0, 0, 0, 0.6);
+}
+#overlay-title { margin: 0 0 10px; font-size: 30px; color: #ffd76a; text-shadow: 0 3px 0 #8e1b1b, 0 0 18px rgba(255, 215, 106, 0.4); }
+#overlay-body { font-size: 15px; line-height: 1.5; color: #e6ecff; overflow-y: auto; flex: 1 1 auto; min-height: 0; }
+#overlay-body p { margin: 6px 0; }
+#overlay-body .controls { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; text-align: left; margin: 10px auto; width: fit-content; align-items: center; }
+#overlay-body .controls kbd { justify-self: end; }
+#overlay-buttons { margin-top: 14px; flex: none; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+#overlay-buttons button {
+  font: inherit; font-size: 18px; font-weight: bold; color: #fff; cursor: pointer;
+  padding: 12px 28px; border-radius: 40px; border: 3px solid #fff;
+  background: linear-gradient(180deg, #e53935, #b71c1c); box-shadow: 0 5px 0 #6d1010;
+}
+#overlay-buttons button.secondary { background: linear-gradient(180deg, #43a047, #1b5e20); box-shadow: 0 5px 0 #0d3010; }
+#overlay-buttons button:hover { filter: brightness(1.12); }
+#overlay-buttons button:active { transform: translateY(3px); box-shadow: 0 2px 0 #6d1010; }
+.bar { width: 100%; height: 10px; background: rgba(255,255,255,0.15); border-radius: 6px; overflow: hidden; margin-top: 12px; }
+.bar > div { height: 100%; width: 0; background: linear-gradient(90deg, #e53935, #fff, #43a047); }
