@@ -2,11 +2,17 @@
 // at night. The planet rotates beneath the sleigh; the camera can look around 360°.
 import * as THREE from 'three';
 import { mergeStatic } from './merge.js';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { makeFergs, makeSleigh, makeSantaHat, makePresent, makeTextSprite, mat, glow, makeChristmasTree } from './models.js';
 import { Weather, WEATHER } from './weather.js';
 import { input } from './input.js';
 import { ui } from './ui.js';
 import { audio } from './audio.js';
+import { surface, tex, lavaMaterial, smokeTexture } from './materials.js';
+import { makeSky, skyEnvironment } from './sky.js';
+import { Pipeline } from './render.js';
+import { makeConifer } from './flora.js';
+import { facadeTextures, wallsRoofBox } from './levels/common.js';
 
 const R = 50;          // planet radius
 const ALT = R + 9;     // sleigh altitude (world y)
@@ -140,9 +146,8 @@ export class Overworld {
     this.renderer = renderer;
     this.game = game;
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#050a1e');
-    this.scene.fog = new THREE.Fog('#0a1430', 70, 190);
-    this.camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 1000);
+    this.scene.fog = new THREE.FogExp2('#0c1630', 0.0065);
+    this.camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 1200);
     this.planet = new THREE.Group();
     this.scene.add(this.planet);
     this.speed = 0.09;  // angular speed rad/s
@@ -156,33 +161,24 @@ export class Overworld {
     this.currentBiome = null;
     this.raycaster = new THREE.Raycaster();
     this.build();
+    this.pipeline = new Pipeline(renderer, this.scene, this.camera, { exposure: 1.25, bloom: 0.55, aoRadius: 0.8, ao: 0.8 });
   }
 
   build() {
     const s = this.scene;
     // --- lighting (night)
-    s.add(new THREE.HemisphereLight('#3a5a9a', '#0b0d1a', 0.9));
-    const moon = new THREE.DirectionalLight('#c8d8ff', 1.6);
-    moon.position.set(-60, 90, -40);
+    s.add(new THREE.HemisphereLight('#4a62a0', '#10131c', 0.55));
+    const moonDir = new THREE.Vector3(-0.55, 0.5, -0.67).normalize();
+    const moon = new THREE.DirectionalLight('#b8c8ff', 1.9);
+    moon.position.copy(moonDir).multiplyScalar(120);
     s.add(moon);
-    const fill = new THREE.AmbientLight('#283a6a', 0.35);
+    const fill = new THREE.AmbientLight('#283a6a', 0.2);
     s.add(fill);
+    this.sky = makeSky({ horizon: '#132042', zenith: '#02040b', moonDir, moonSize: 0.05, moonBright: 3.2, ground: '#0c1630' });
+    s.add(this.sky);
+    s.environment = skyEnvironment(this.renderer, this.sky, '#0a1020');
+    s.environmentIntensity = 1.0;
 
-    // --- stars
-    const starGeo = new THREE.BufferGeometry();
-    const sp = [];
-    const r = rng(7);
-    for (let i = 0; i < 2500; i++) {
-      const v = new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).normalize().multiplyScalar(420 + r() * 60);
-      sp.push(v.x, v.y, v.z);
-    }
-    starGeo.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
-    this.stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: '#ffffff', size: 1.6, sizeAttenuation: true, fog: false }));
-    s.add(this.stars);
-    // moon
-    const moonMesh = new THREE.Mesh(new THREE.SphereGeometry(14, 32, 24), new THREE.MeshBasicMaterial({ color: '#fffbe6', fog: false }));
-    moonMesh.position.set(-150, 160, -250);
-    s.add(moonMesh);
     // aurora curtains
     this.aurora = new THREE.Group();
     const ac = document.createElement('canvas');
@@ -212,7 +208,7 @@ export class Overworld {
     s.add(this.aurora);
 
     // --- planet surface
-    const geo = new THREE.IcosahedronGeometry(1, 48);
+    let geo = new THREE.IcosahedronGeometry(1, 72);
     const pos = geo.attributes.position;
     const colors = new Float32Array(pos.count * 3);
     const v = new THREE.Vector3();
@@ -235,6 +231,10 @@ export class Overworld {
         }
         if (b.id === 'forest' || b.id === 'uni') col.lerp(new THREE.Color('#ffffff'), n * 0.35);
         if (b.id === 'ocean') col.set('#0d2238');
+        if (b.id === 'city') col.set('#5a5e66');
+        if (b.id === 'desert') col.set('#b08a58');
+        if (b.id === 'forest') col.set('#dfe8f0').lerp(new THREE.Color('#2a4a30'), n * 0.6);
+        if (b.id === 'uni') col.set('#cfd8de').lerp(new THREE.Color('#3a5a32'), n * 0.7);
         col.offsetHSL(0, 0, (n - 0.5) * 0.08);
         entry = { h, c: col.clone() };
         cache.set(key, entry);
@@ -243,33 +243,48 @@ export class Overworld {
       colors[i * 3] = entry.c.r; colors[i * 3 + 1] = entry.c.g; colors[i * 3 + 2] = entry.c.b;
     }
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    // weld shared corners so the terrain gets smooth, rolling normals instead of facets
+    geo.deleteAttribute('normal');
+    geo.deleteAttribute('uv');
+    geo = mergeVertices(geo, 1e-4);
     geo.computeVertexNormals();
-    const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true }));
+    const ground = new THREE.Mesh(geo, surface('snow', {
+      object: true, radial: true, vertexColors: true, scale: 1.4, normal: 1.3, variation: 0.3,
+      slope: { name: 'rock', scale: 2.2, range: [0.82, 0.95], tint: '#9a9aa0' },
+    }));
+    ground.receiveShadow = true;
     this.planet.add(ground);
     this.ground = ground;
     // lava glow in the crater (emissive)
     const volcano = BIOMES.find((b) => b.id === 'volcano');
-    const crater = new THREE.Mesh(new THREE.CircleGeometry(2.2, 24), glow('#ff6a00', 2.2));
+    this.lava = lavaMaterial();
+    const crater = new THREE.Mesh(new THREE.CircleGeometry(2.2, 32), this.lava);
     this.placeOnSurface(crater, volcano.dir, 0, 7.6);
     crater.rotateX(-Math.PI / 2);
     const lavaLight = new THREE.PointLight('#ff5a1a', 30, 24, 1.5);
     this.placeOnSurface(lavaLight, volcano.dir, 0, 11);
     // ocean
+    // ocean: dark, glassy water with rolling normal-mapped waves that mirror the moon
+    const wn = tex('water_n.jpg').clone();
+    wn.wrapS = wn.wrapT = THREE.RepeatWrapping;
+    wn.repeat.set(40, 20);
+    wn.needsUpdate = true;
+    this.waterNormal = wn;
     const water = new THREE.Mesh(
-      new THREE.SphereGeometry(R - 0.1, 96, 64),
-      new THREE.MeshStandardMaterial({ color: '#16406a', roughness: 0.25, metalness: 0.3, transparent: true, opacity: 0.92 }),
+      new THREE.SphereGeometry(R - 0.1, 160, 96),
+      new THREE.MeshPhysicalMaterial({ color: '#06182a', roughness: 0.06, metalness: 0.0, normalMap: wn, normalScale: new THREE.Vector2(0.35, 0.35), clearcoat: 0.6, clearcoatRoughness: 0.15, ior: 1.33, specularIntensity: 1 }),
     );
     this.planet.add(water);
     this.water = water;
     // atmosphere glow
     const atmo = new THREE.Mesh(
       new THREE.SphereGeometry(R + 14, 64, 48),
-      new THREE.MeshBasicMaterial({ color: '#2a4a9a', transparent: true, opacity: 0.08, side: THREE.BackSide, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ color: '#2a4a9a', transparent: true, opacity: 0.04, side: THREE.BackSide, depthWrite: false }),
     );
     this.planet.add(atmo);
 
     this.decorate();
-    mergeStatic(this.planet, [ground, water, atmo, this.clouds]);
+    mergeStatic(this.planet, [ground, water, atmo, this.clouds, ...(this.noMerge || [])]);
     this.makeButtons();
 
     // --- the sleigh with Mini Fergs on board
@@ -286,7 +301,7 @@ export class Overworld {
     this.bank.add(fergs);
     this.fergs = fergs;
     // presents in the back of the sleigh
-    const sack = new THREE.Mesh(new THREE.SphereGeometry(0.4, 16, 12), mat('#c62828', { roughness: 1 }));
+    const sack = new THREE.Mesh(new THREE.SphereGeometry(0.4, 24, 16), surface('fabric', { object: true, scale: 0.12, color: '#9e1b1b', physical: { sheen: 1, sheenColor: new THREE.Color('#ff7070'), sheenRoughness: 0.6 } }));
     sack.scale.set(1, 1.1, 1);
     sack.position.set(0.45, 1.25, -1.6);
     this.bank.add(sack);
@@ -297,7 +312,10 @@ export class Overworld {
       this.bank.add(p);
     }
     // little lantern + magic sparkle trail
-    const lamp = new THREE.PointLight('#ffd27a', 6, 10, 1.4);
+    const lamp = new THREE.PointLight('#ffd27a', 10, 12, 1.4);
+    const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), new THREE.MeshStandardMaterial({ color: '#fff0d0', emissive: '#ffc060', emissiveIntensity: 6 }));
+    lantern.position.set(0, 1.9, 1.75);
+    this.bank.add(lantern);
     lamp.position.set(0, 2.2, 1.5);
     this.bank.add(lamp);
     const trailGeo = new THREE.BufferGeometry();
@@ -334,18 +352,20 @@ export class Overworld {
     const inBiome = (d, id) => biomeAt(d).id === id;
 
     // Mew Mew City skyscrapers
-    const texes = [windowTexture(0.5), windowTexture(0.65, false), windowTexture(0.4)];
+    // three shared glass-and-steel facades, repeated per floor
+    const facades = [facadeTextures(4, 4, 0.5, 'office'), facadeTextures(4, 4, 0.6, 'resi'), facadeTextures(4, 4, 0.4, 'office')];
+    const roofM = surface('pavers', { object: true, color: '#6a6e76', scale: 1 });
     for (let i = 0; i < 70; i++) {
       const d = this.scatter(B.city.dir, 0.36, r);
       if (!inBiome(d, 'city')) continue;
       const hgt = 1 + r() * r() * 6;
       const w = 0.5 + r() * 0.6;
-      const tex = texes[i % 3].clone();
-      tex.needsUpdate = true;
-      tex.repeat.set(1, Math.max(1, Math.round(hgt)));
-      tex.wrapT = THREE.RepeatWrapping;
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, hgt, w), new THREE.MeshStandardMaterial({ color: '#4a5468', map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.9, roughness: 0.6 }));
+      const T = facades[i % 3];
+      const rep = (t) => { const c = t.clone(); c.repeat.set(Math.max(1, Math.round(w * 2)) / 4, Math.max(1, Math.round(hgt * 2.5)) / 4); c.needsUpdate = true; return c; };
+      const fm = new THREE.MeshPhysicalMaterial({ map: rep(T.map), emissive: '#ffffff', emissiveMap: rep(T.emissiveMap), emissiveIntensity: 1.4, roughnessMap: rep(T.roughnessMap), roughness: 1, metalness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.08 });
+      const m = new THREE.Mesh(wallsRoofBox(w, hgt, w), [fm, roofM]);
       m.geometry.translate(0, hgt / 2, 0);
+      m.castShadow = true;
       this.placeOnSurface(m, d, -0.05);
       m.rotateY(r() * Math.PI);
       if (r() < 0.35) {
@@ -356,12 +376,13 @@ export class Overworld {
     }
     // A giant city Christmas tree in the central plaza
     const cityTree = makeChristmasTree(3, false);
+    (this.noMerge ??= []).push(cityTree);
     this.placeOnSurface(cityTree, this.scatter(B.city.dir, 0.02, r));
 
     // Lion University: gothic halls + a chapel spire
-    const stone = mat('#a99a7a', { roughness: 0.95 });
-    const roof = mat('#4b5052');
-    const winGlow = glow('#ffcf70', 1.2);
+    const stone = surface('ashlar', { object: true, scale: 0.9 });
+    const roof = surface('slate', { object: true, scale: 0.7 });
+    const winGlow = glow('#ffcf70', 2.2);
     for (let i = 0; i < 14; i++) {
       const d = this.scatter(B.uni.dir, 0.2, r);
       const g = new THREE.Group();
@@ -406,10 +427,10 @@ export class Overworld {
 
     // Observatory on the volcano flank
     const obs = new THREE.Group();
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.9, 0.8, 16), mat('#e0e0e0'));
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.9, 0.8, 24), surface('metal', { object: true, color: '#e6e6e2', metalness: 0.2, scale: 0.6 }));
     base.position.y = 0.4;
     obs.add(base);
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.8, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat('#cfd8dc', { metalness: 0.6, roughness: 0.3 }));
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.8, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), surface('metal', { object: true, color: '#dfe3e6', metalness: 1, roughness: 0.7, scale: 0.5 }));
     dome.position.y = 0.8;
     obs.add(dome);
     const slit = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.3, 1.62), glow('#ffd27a', 1));
@@ -429,7 +450,7 @@ export class Overworld {
         const a = 0.05 + j * 0.016;
         const d = B.volcano.dir.clone().multiplyScalar(Math.cos(a)).add(side.clone().multiplyScalar(Math.sin(a))).normalize();
         d.add(side.clone().cross(B.volcano.dir).multiplyScalar(Math.sin(j * 0.5) * 0.01)).normalize();
-        const blob = new THREE.Mesh(new THREE.SphereGeometry(0.35 - j * 0.008, 6, 4), glow('#ff4d00', 1.8));
+        const blob = new THREE.Mesh(new THREE.SphereGeometry(0.35 - j * 0.008, 10, 6), this.lava);
         blob.scale.y = 0.3;
         this.placeOnSurface(blob, d, -0.05);
       }
@@ -437,10 +458,10 @@ export class Overworld {
 
     // Frostpaw Peaks: lodge, pines
     const lodge = new THREE.Group();
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.8, 1), mat('#6d4c41'));
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.8, 1), surface('logs', { object: true, scale: 0.6, color: '#c8a888' }));
     cabin.position.y = 0.4;
     lodge.add(cabin);
-    const lroof = new THREE.Mesh(new THREE.ConeGeometry(1.1, 0.7, 4), mat('#f5f5f5'));
+    const lroof = new THREE.Mesh(new THREE.ConeGeometry(1.1, 0.7, 4), surface('snow', { object: true, scale: 0.8, sparkle: 0.5 }));
     lroof.position.y = 1.15; lroof.rotation.y = Math.PI / 4; lroof.scale.set(1.2, 1, 0.9);
     lodge.add(lroof);
     for (const x of [-0.35, 0.35]) {
@@ -452,31 +473,20 @@ export class Overworld {
     this.placeOnSurface(lodge, lodgeDir, -0.1);
 
     // forests (Whisker Woods + scattered elsewhere)
-    const pine = mat('#1e4d2b', { roughness: 0.9 });
-    const snowCap = mat('#f2f6ff');
-    const trunk = mat('#4e342e');
     const lightCols = ['#ff1744', '#ffd600', '#00e5ff', '#76ff03'];
-    const tree = (d, scale) => {
-      const g = new THREE.Group();
-      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.3, 5), trunk);
-      tr.position.y = 0.15;
-      g.add(tr);
-      const c = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.9, 7), pine);
-      c.position.y = 0.7;
-      g.add(c);
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.3, 7), snowCap);
-      cap.position.y = 1.05;
-      g.add(cap);
-      if (r() < 0.15) {
-        for (let k = 0; k < 5; k++) {
-          const b = new THREE.Mesh(new THREE.SphereGeometry(0.045, 5, 4), glow(lightCols[k % 4], 2));
-          const a = k * 1.3;
-          b.position.set(Math.cos(a) * 0.25, 0.45 + k * 0.08, Math.sin(a) * 0.25);
-          g.add(b);
+    let tv = 0;
+    const tree = (d, scale, snowy = true) => {
+      const g = makeConifer(1.6 * scale, { snow: snowy, variant: tv++, density: 0.55, width: 1.1 });
+      if (r() < 0.12) {
+        for (let k = 0; k < 6; k++) {
+          const bl = new THREE.Mesh(new THREE.SphereGeometry(0.03, 5, 4), glow(lightCols[k % 4], 6));
+          const ang = k * 1.3;
+          bl.position.set(Math.cos(ang) * 0.4, 0.35 + k * 0.12, Math.sin(ang) * 0.4).divide(g.scale);
+          g.add(bl);
         }
       }
-      g.scale.setScalar(scale);
-      this.placeOnSurface(g, d, -0.05);
+      this.placeOnSurface(g, d, -0.08);
+      g.rotateY(r() * 6.28);
     };
     for (let i = 0; i < 260; i++) {
       const d = this.scatter(B.forest.dir, 0.55, r);
@@ -489,7 +499,7 @@ export class Overworld {
     }
 
     // Purrsian Dunes: cacti with fairy lights + glowing pyramid
-    const cactus = mat('#3f7d3a');
+    const cactus = surface('bark', { object: true, color: '#7a9a6a', scale: 0.3 });
     for (let i = 0; i < 40; i++) {
       const d = this.scatter(B.desert.dir, 0.4, r);
       if (!inBiome(d, 'desert')) continue;
@@ -506,7 +516,7 @@ export class Overworld {
       this.placeOnSurface(g, d, -0.05);
     }
     for (let i = 0; i < 3; i++) {
-      const p = new THREE.Mesh(new THREE.ConeGeometry(1.4 - i * 0.3, 1.6 - i * 0.3, 4), mat('#d8b878'));
+      const p = new THREE.Mesh(new THREE.ConeGeometry(1.4 - i * 0.3, 1.6 - i * 0.3, 4), surface('ashlar', { object: true, color: '#e8d0a0', scale: 0.5 }));
       p.geometry.translate(0, (1.6 - i * 0.3) / 2, 0);
       this.placeOnSurface(p, this.scatter(B.desert.dir, 0.12, r), -0.1);
       const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.15), glow('#ffd600', 2.5));
@@ -515,8 +525,8 @@ export class Overworld {
     }
 
     // little villages with lit cottages everywhere on land
-    const wall = mat('#8d6e63');
-    const snowRoof = mat('#eef3fb');
+    const wall = surface('logs', { object: true, scale: 0.3, color: '#c0a080' });
+    const snowRoof = surface('snow', { object: true, scale: 0.6, sparkle: 0.4 });
     for (let i = 0; i < 140; i++) {
       const d = new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).normalize();
       const b = biomeAt(d).id;
@@ -528,7 +538,7 @@ export class Overworld {
       const rf = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.3, 4), snowRoof);
       rf.position.y = 0.5; rf.rotation.y = Math.PI / 4;
       g.add(rf);
-      const w = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.12), glow('#ffc966', 1.6));
+      const w = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.12), glow('#ffc966', 3.5));
       w.position.set(0, 0.2, 0.201);
       g.add(w);
       this.placeOnSurface(g, d, -0.05);
@@ -539,7 +549,7 @@ export class Overworld {
     for (let i = 0; i < 50; i++) {
       const d = new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).normalize();
       if (biomeAt(d).id !== 'ocean') continue;
-      const berg = new THREE.Mesh(new THREE.IcosahedronGeometry(0.4 + r() * 0.5, 0), mat('#dff3ff', { roughness: 0.3 }));
+      const berg = new THREE.Mesh(new THREE.IcosahedronGeometry(0.4 + r() * 0.5, 1), surface('ice', { object: true, color: '#e6f6ff', scale: 0.8, physical: { roughness: 0.4, clearcoat: 1 } }));
       berg.scale.y = 0.6;
       this.placeOnSurface(berg, d, 0, -0.1);
     }
@@ -547,14 +557,16 @@ export class Overworld {
     // drifting clouds
     this.clouds = new THREE.Group();
     this.planet.add(this.clouds);
-    const cloudMat = new THREE.MeshStandardMaterial({ color: '#3d4b6e', transparent: true, opacity: 0.55, roughness: 1, depthWrite: false });
+    // soft, moonlit cumulus made of overlapping billboards
+    const cloudMats = [0, 1, 2].map((k) => new THREE.SpriteMaterial({ map: smokeTexture(), color: new THREE.Color('#9aa8c4').multiplyScalar(0.8 + k * 0.15), transparent: true, opacity: 0.55, depthWrite: false }));
     for (let i = 0; i < 45; i++) {
       const d = new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).normalize();
       const c = new THREE.Group();
-      for (let k = 0; k < 4; k++) {
-        const puff = new THREE.Mesh(new THREE.SphereGeometry(0.8 + r() * 0.8, 8, 6), cloudMat);
-        puff.position.set((r() - 0.5) * 2.5, 0, (r() - 0.5) * 1.5);
-        puff.scale.y = 0.45;
+      for (let k = 0; k < 9; k++) {
+        const puff = new THREE.Sprite(cloudMats[k % 3]);
+        puff.position.set((r() - 0.5) * 3.2, (r() - 0.3) * 0.6, (r() - 0.5) * 2);
+        const sz = 1.8 + r() * 2.2;
+        puff.scale.set(sz, sz * 0.75, 1);
         c.add(puff);
       }
       c.position.copy(d).multiplyScalar(R + 6 + r() * 2);
@@ -693,6 +705,9 @@ export class Overworld {
     if (L.armL) L.armL.rotation.z = Math.sin(this.time * 3) * 0.15;
     if (L.armR) L.armR.rotation.z = -Math.sin(this.time * 3 + 1) * 0.15;
     this.clouds.rotation.y += dt * 0.004;
+    this.sky.userData.update(this.time);
+    this.lava.userData.update(this.time);
+    this.waterNormal.offset.set(this.time * 0.004, this.time * 0.0025);
     this.aurora.children.forEach((a, i) => { a.material.opacity = 0.35 + Math.sin(this.time * 0.5 + i) * 0.15; });
 
     // trail sparkles

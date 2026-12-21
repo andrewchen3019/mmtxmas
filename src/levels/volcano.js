@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { Builder } from '../builder.js';
 import { mat, glow } from '../models.js';
+import { surface, lavaMaterial, rockGeometry, smokeTexture } from '../materials.js';
+import { M } from './common.js';
 
 const PEAK = 34;     // summit height
 const RAD = 80;      // base radius of the cone
@@ -72,24 +74,6 @@ function lavaAt(x, z) {
   return false;
 }
 
-function lavaTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const g = c.getContext('2d');
-  g.fillStyle = '#ff5a00';
-  g.fillRect(0, 0, 128, 128);
-  for (let i = 0; i < 160; i++) {
-    g.fillStyle = Math.random() < 0.5 ? 'rgba(255,220,60,0.55)' : 'rgba(120,20,0,0.5)';
-    g.beginPath();
-    g.arc(Math.random() * 128, Math.random() * 128, 2 + Math.random() * 9, 0, Math.PI * 2);
-    g.fill();
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
 export default {
   id: 'volcano',
   title: 'Mount Roarfire Observatory',
@@ -104,9 +88,15 @@ export default {
   bounds: [-84, -84, 84, 84],
   build() {
     const B = new Builder();
-    B.config = { vision: 12, sky: '#1e0c0a', fog: ['#3a1810', 30, 120], weather: 'embers', ambient: 1.2, moon: 1.0, killY: -30, hemi: ['#9a7aa0', '#6a2810'] };
+    B.config = {
+      vision: 12, sky: '#050208', fog: ['#2a120c', 30, 150], weather: 'embers', ambient: 1.15, moon: 1.4, killY: -30,
+      hemi: ['#a090c0', '#a04a20'], env: 1.25, exposure: 1.6, moonColor: '#b0b8ff',
+      skyOpts: { glow: '#ff4a10', glowAmt: 0.55, milky: 0.8, stars: 0.9 },
+      post: { bloom: 0.5, bloomThreshold: 1.0 },
+    };
+    B.snowy = false;
 
-    const cRock = new THREE.Color('#5e4c45'), cAsh = new THREE.Color('#857368'), cHot = new THREE.Color('#a83a14'), cPlat = new THREE.Color('#9a9088');
+    const cRock = new THREE.Color(1.7, 1.6, 1.55), cAsh = new THREE.Color(2.0, 1.85, 1.75), cHot = new THREE.Color(2.2, 1.0, 0.7), cPlat = new THREE.Color(2.0, 1.95, 1.9);
     B.terrain(height, 180, 180, 1, (x, z, h, sl) => {
       const c = cRock.clone().lerp(cAsh, THREE.MathUtils.clamp(Math.sin(x * 0.3) * Math.cos(z * 0.25) * 0.5 + 0.5, 0, 1) * 0.6);
       if (Math.hypot(x - OBS.x, z - OBS.z) < OBS.r + 1) c.copy(cPlat);
@@ -117,14 +107,13 @@ export default {
       near = Math.min(near, Math.hypot(x, z) - CRATER_R);
       if (near < 2) c.lerp(cHot, 1 - Math.max(0, near) / 2);
       return c;
-    });
+    }, 0, 0, surface('scoria', { vertexColors: true, slope: { name: 'basalt', range: [0.62, 0.86] } }));
 
     // ------------------------------------------- lava surfaces
-    const tex = lavaTexture();
-    const lavaMat = new THREE.MeshStandardMaterial({ color: '#ff6a00', emissive: '#ff4500', emissiveIntensity: 1.6, map: tex, emissiveMap: tex, roughness: 0.6 });
+    const lavaMat = lavaMaterial();
     B.lavaMat = lavaMat;
     const anim = new THREE.Object3D();
-    anim.userData.update = (t) => { tex.offset.set(t * 0.03, t * 0.05); lavaMat.emissiveIntensity = 1.5 + Math.sin(t * 2) * 0.25; };
+    anim.userData.update = (t) => lavaMat.userData.update(t);
     B.animated.push(anim);
     // ring ribbons following the terrain
     for (const ring of RINGS) {
@@ -159,7 +148,7 @@ export default {
         if (c.type === 'bridge') {
           // stone bridge with rails, spans the ring radially
           const len = ring.w * 2 + 3;
-          const plank = mat('#6d5f55'), railM = mat('#4e4038');
+          const plank = surface('planks', { color: '#a08a78', scale: 2.0 }), railM = M.iron();
           for (let t = -len / 2; t <= len / 2 + 0.01; t += 0.6) {
             const bx = x + Math.cos(c.a) * t, bz = z + Math.sin(c.a) * t;
             const top = rawHeight(bx, bz) + 0.3;
@@ -183,8 +172,9 @@ export default {
             const t = -ring.w + ((i + 0.5) / n) * ring.w * 2;
             const sx = Math.cos(c.a) * (ring.r + t), sz = Math.sin(c.a) * (ring.r + t);
             const sy = rawHeight(sx, sz) + 0.5;
-            const stone = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.95, 1.2, 8), mat('#2d2724'));
-            stone.position.set(sx, sy - 0.6, sz); stone.castShadow = true;
+            const stone = new THREE.Mesh(rockGeometry(i + 3), surface('basalt', { scale: 1.6 }));
+            stone.scale.set(0.95, 1.0, 0.95);
+            stone.position.set(sx, sy - 0.32, sz); stone.castShadow = true; stone.receiveShadow = true;
             B.scene.add(stone);
             B.block(sx - 0.6, sy - 5, sz - 0.6, sx + 0.6, sy, sz + 0.6, false);
           }
@@ -221,24 +211,41 @@ export default {
     };
     for (const p of POOLS) lavaDisc(p.x, p.z, p.r, 0.2);
     lavaDisc(0, 0, CRATER_R, 0.4);
-    const cl = new THREE.PointLight('#ff4400', 60, 60, 1.4);
+    const cl = new THREE.PointLight('#ff4400', 30, 50, 1.5);
     cl.position.set(0, height(0, 0) + 8, 0);
     B.scene.add(cl);
-    // smoke plume
-    const smokeMat = new THREE.MeshStandardMaterial({ color: '#6a5652', emissive: '#3a1408', transparent: true, opacity: 0.3, depthWrite: false });
+    // billowing smoke plume, lit orange from the crater below
     const plume = new THREE.Group();
-    for (let i = 0; i < 14; i++) {
-      const s = new THREE.Mesh(new THREE.SphereGeometry(3 + i * 0.6, 10, 8), smokeMat);
-      s.position.set(Math.sin(i) * 2, PEAK + 2 + i * 3.2, Math.cos(i * 1.3) * 2);
-      plume.add(s);
+    const puffs = [];
+    for (let i = 0; i < 46; i++) {
+      const sm = new THREE.SpriteMaterial({ map: smokeTexture(), color: '#8a7068', transparent: true, depthWrite: false, opacity: 0.9, fog: true });
+      const sp = new THREE.Sprite(sm);
+      sp.userData.t = i / 46;
+      sp.userData.a = Math.random() * 6.28;
+      sp.userData.s = 0.8 + Math.random() * 0.5;
+      sm.rotation = Math.random() * 6.28;
+      plume.add(sp);
+      puffs.push(sp);
     }
-    plume.userData.update = (t) => { plume.rotation.y = t * 0.05; };
+    plume.userData.update = (t) => {
+      for (const sp of puffs) {
+        const k = (sp.userData.t + t * 0.012) % 1;
+        const h = PEAK - 4 + k * 70;
+        sp.position.set(Math.sin(sp.userData.a + k * 3) * (2 + k * 14) + k * 18, h, Math.cos(sp.userData.a) * (2 + k * 10));
+        const sz = (6 + k * 30) * sp.userData.s;
+        sp.scale.set(sz, sz, 1);
+        sp.material.opacity = Math.sin(k * Math.PI) * 0.75;
+        // glow from the lava at the bottom of the plume, grey smoke above
+        sp.material.color.setRGB(0.5 + (1 - k) * 1.6, 0.4 + (1 - k) * 0.45, 0.38 + (1 - k) * 0.1);
+        sp.material.rotation += 0.0006;
+      }
+    };
     B.scene.add(plume);
     B.animated.push(plume);
 
     // ------------------------------------------- the observatory (hollow, door facing south)
     const ox = OBS.x, oz = OBS.z, oy = OBS_H;
-    const white = mat('#e6e6e6', { roughness: 0.5 });
+    const white = surface('metal', { color: '#e9e9e6', metalness: 0.15, roughness: 1.2, scale: 2 });
     const n = 16, R0 = 6.5;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;
@@ -247,19 +254,29 @@ export default {
       B.box(x, oy, z, 2.65, 4.2, 0.5, white, { rotY: -a + Math.PI / 2 });
     }
     // ceiling ring + dome
-    B.box(ox, oy + 4.2, oz, 13.6, 0.3, 13.6, mat('#cfd8dc'), { shadow: false });
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(7, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), mat('#cfd8dc', { metalness: 0.7, roughness: 0.25 }));
+    B.box(ox, oy + 4.2, oz, 13.6, 0.3, 13.6, M.plaster('#d8d8d4'), { shadow: false });
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(7, 64, 24, 0, Math.PI * 2, 0, Math.PI / 2), surface('metal', { object: true, color: '#dfe3e6', metalness: 1, roughness: 0.75, scale: 2.5 }));
+    // panel seams on the dome
+    for (let i = 0; i < 12; i++) {
+      const seam = new THREE.Mesh(new THREE.TorusGeometry(7.02, 0.04, 4, 48, Math.PI / 2), M.iron());
+      seam.rotation.y = (i / 12) * Math.PI * 2;
+      seam.position.set(ox, oy + 4.4, oz);
+      B.scene.add(seam);
+    }
     dome.position.set(ox, oy + 4.4, oz); dome.castShadow = true;
     B.scene.add(dome);
     const slit = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1, 14.2), glow('#ffd27a', 0.8));
     slit.position.set(ox, oy + 10.4, oz); B.scene.add(slit);
-    const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.9, 6, 16), mat('#90a4ae', { metalness: 0.8, roughness: 0.3 }));
+    const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.9, 6, 32), new THREE.MeshPhysicalMaterial({ color: '#f2f2f2', metalness: 0.3, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.1 }));
     scope.position.set(ox, oy + 3.2, oz - 1); scope.rotation.x = 0.7; B.scene.add(scope);
-    B.box(ox, oy, oz - 1.5, 1.6, 1.4, 1.6, mat('#455a64'));
+    B.box(ox, oy, oz - 1.5, 1.6, 1.4, 1.6, M.iron());
+    const labFloor = new THREE.Mesh(new THREE.CircleGeometry(6.4, 48), surface('pavers', { color: '#9aa0a6', scale: 3, physical: { clearcoat: 0.4 } }));
+    labFloor.rotation.x = -Math.PI / 2; labFloor.position.set(ox, oy + 0.02, oz); labFloor.receiveShadow = true;
+    B.scene.add(labFloor);
     // lab equipment, desks with glowing monitors
     for (const [dx, dz, r] of [[-4, -2, 0.5], [4, -2, -0.5], [-3.5, 3, 2.4], [3.8, 2.6, -2.4]]) {
-      B.box(ox + dx, oy, oz + dz, 1.8, 0.8, 0.8, mat('#5d4037'), { rotY: r, occlude: false });
-      const mon = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.45, 0.05), glow('#4dd0e1', 1.2));
+      B.box(ox + dx, oy, oz + dz, 1.8, 0.8, 0.8, M.darkWood(), { rotY: r, occlude: false });
+      const mon = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.45, 0.05), new THREE.MeshPhysicalMaterial({ color: '#05080a', emissive: '#3fc2d6', emissiveIntensity: 1.4, roughness: 0.1, clearcoat: 1 }));
       mon.position.set(ox + dx, oy + 1.1, oz + dz); mon.rotation.y = r; B.scene.add(mon);
     }
     for (const [dx, dz] of [[0, 4], [-4.5, 0.5], [4.5, 0.5]]) {
@@ -269,16 +286,17 @@ export default {
     // sign + lights over the door
     B.lights(new THREE.Vector3(ox - 2, oy + 3.8, oz + R0 + 0.3), new THREE.Vector3(ox + 2, oy + 3.8, oz + R0 + 0.3), 10, 0.3);
     // outbuildings: seismograph shed, weather mast, satellite dish
-    B.box(ox + 12, height(ox + 12, oz + 2), oz + 2, 4, 2.6, 3, mat('#b0bec5'));
-    B.box(ox - 12, height(ox - 12, oz - 1), oz - 1, 3, 2.4, 4, mat('#b0bec5'));
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 8, 6), mat('#cfd8dc'));
+    const shedM = surface('metal', { color: '#9aa6ab', metalness: 0.6, roughness: 1.3, scale: 1.5 });
+    B.box(ox + 12, height(ox + 12, oz + 2), oz + 2, 4, 2.6, 3, shedM);
+    B.box(ox - 12, height(ox - 12, oz - 1), oz - 1, 3, 2.4, 4, shedM);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 8, 8), M.steel());
     mast.position.set(ox + 7, height(ox + 7, oz + 9) + 4, oz + 9); B.scene.add(mast);
     const blink = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), glow('#ff1744', 3));
     blink.position.set(ox + 7, height(ox + 7, oz + 9) + 8.1, oz + 9); B.scene.add(blink);
-    const dish = new THREE.Mesh(new THREE.SphereGeometry(1.6, 16, 8, 0, Math.PI * 2, 0, 1.0), mat('#eceff1', { side: THREE.DoubleSide }));
+    const dish = new THREE.Mesh(new THREE.SphereGeometry(1.6, 32, 12, 0, Math.PI * 2, 0, 1.0), new THREE.MeshPhysicalMaterial({ color: '#eef0f0', roughness: 0.5, clearcoat: 0.5, side: THREE.DoubleSide }));
     const dy = height(ox - 8, oz + 8);
     dish.position.set(ox - 8, dy + 2.4, oz + 8); dish.rotation.x = -0.9; B.scene.add(dish);
-    B.box(ox - 8, dy, oz + 8, 0.4, 1.6, 0.4, mat('#90a4ae'));
+    B.box(ox - 8, dy, oz + 8, 0.4, 1.6, 0.4, M.steel());
 
     // ------------------------------------------- bear guards
     B.patrol([[ox - 8, oz + 10, 1.5], [ox + 8, oz + 10, 1.5]]);          // in front of the observatory
@@ -291,7 +309,7 @@ export default {
     B.patrol([[30, 40, 1], [44, 24, 1]]);
 
     // ------------------------------------------- rocks (cover) and ash shrubs (hiding)
-    const rockM = mat('#76625a', { roughness: 1 });
+    const rockM = surface('basalt', { scale: 2.4 });
     const rng = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647;
     const r = rng(1234);
     let placed = 0;
@@ -312,9 +330,10 @@ export default {
       }
       if (!ok) continue;
       const s = 1 + r() * 1.8;
-      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), rockM);
+      const rock = new THREE.Mesh(rockGeometry(placed % 6), rockM);
       const y = height(x, z);
-      rock.position.set(x, y + s * 0.5, z); rock.rotation.set(r() * 3, r() * 3, r() * 3);
+      rock.scale.set(s * (0.9 + r() * 0.4), s * (0.8 + r() * 0.5), s * (0.9 + r() * 0.4));
+      rock.position.set(x, y + s * 0.35, z); rock.rotation.set((r() - 0.5) * 0.4, r() * 6, (r() - 0.5) * 0.4);
       rock.castShadow = rock.receiveShadow = true;
       B.scene.add(rock);
       B.block(x - s * 0.75, y - 2, z - s * 0.75, x + s * 0.75, y + s * 1.3, z + s * 0.75, true);

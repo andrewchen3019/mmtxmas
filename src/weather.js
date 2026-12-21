@@ -57,13 +57,58 @@ export class Weather {
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const m = new THREE.PointsMaterial({
-      color: w.color, size: w.size * scale, map: dot, transparent: true, depthWrite: false,
-      blending: w.additive ? THREE.AdditiveBlending : THREE.NormalBlending, opacity: 0.9,
+    geo.setAttribute('seed', new THREE.BufferAttribute(this.seed, 1));
+    const kind = type === 'rain' ? 1 : w.additive ? 2 : 0;
+    const col = new THREE.Color(w.color);
+    if (w.additive) col.multiplyScalar(type === 'embers' ? 4 : 2);
+    const m = new THREE.ShaderMaterial({
+      uniforms: { color: { value: col }, size: { value: w.size * scale }, scale: { value: 400 }, kind: { value: kind }, time: { value: 0 } },
+      vertexShader: /* glsl */`
+        attribute float seed; uniform float size; uniform float scale; uniform float time;
+        varying float vA; varying float vSeed;
+        void main() {
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          float d = -mv.z;
+          float s = size * (0.55 + fract(seed * 7.13) * 0.9);
+          gl_PointSize = clamp(s * scale / d, 1.0, 64.0);
+          // fade flakes right in front of the lens and far away
+          vA = smoothstep(0.6, 2.2, d) * (1.0 - smoothstep(14.0, 22.0, d));
+          vSeed = seed;
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: /* glsl */`
+        uniform vec3 color; uniform int kind; uniform float time;
+        varying float vA; varying float vSeed;
+        void main() {
+          vec2 p = gl_PointCoord - 0.5;
+          float a;
+          if (kind == 1) {
+            // rain: a thin, slightly slanted streak
+            float x = p.x + p.y * 0.12;
+            a = (1.0 - smoothstep(0.0, 0.05, abs(x))) * (1.0 - smoothstep(0.3, 0.5, abs(p.y))) * 0.55;
+          } else if (kind == 2) {
+            float r = length(p);
+            a = exp(-r * r * 40.0) + exp(-r * r * 8.0) * 0.25;
+            a *= 0.6 + 0.4 * sin(time * 6.0 + vSeed * 10.0);
+          } else {
+            float r = length(p);
+            a = smoothstep(0.5, 0.22, r) * (0.75 + 0.25 * fract(vSeed * 3.7));
+          }
+          if (a * vA < 0.01) discard;
+          gl_FragColor = vec4(color, a * vA);
+        }`,
+      transparent: true, depthWrite: false,
+      blending: w.additive ? THREE.AdditiveBlending : THREE.NormalBlending,
     });
     this.points = new THREE.Points(geo, m);
     this.points.frustumCulled = false;
     this.points.renderOrder = 5;
+    const tmpV = new THREE.Vector2();
+    this.points.onBeforeRender = (r) => {
+      r.getDrawingBufferSize(tmpV);
+      m.uniforms.scale.value = tmpV.y / 2;
+      m.uniforms.time.value = this.t;
+    };
     this.scene.add(this.points);
     this.scale = scale;
   }

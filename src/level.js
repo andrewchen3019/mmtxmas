@@ -7,6 +7,8 @@ import { mergeStatic } from './merge.js';
 import { input } from './input.js';
 import { ui } from './ui.js';
 import { audio } from './audio.js';
+import { makeSky, skyEnvironment } from './sky.js';
+import { Pipeline } from './render.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const tmp = new THREE.Vector3();
@@ -42,9 +44,11 @@ export class Level {
     this.renderer = renderer;
     this.game = game;
     this.def = def;
-    this.camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.05, 600);
+    this.camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.05, 900);
     this.arrests = 0;
     this.load();
+    const pp = this.cfg.post || {};
+    this.pipeline = new Pipeline(renderer, this.scene, this.camera, { exposure: this.cfg.exposure ?? 1.0, ...pp });
   }
 
   load() {
@@ -55,35 +59,33 @@ export class Level {
     this.ground = B.terrainFn || (() => 0);
     this.cfg = Object.assign({ vision: 11, killY: -20, sky: '#070d24', fog: ['#0b1430', 25, 90], weather: 'snow', moon: 1.0, ambient: 0.55 }, B.config || {});
     const s = this.scene;
-    s.background = new THREE.Color(this.cfg.sky);
-    s.fog = new THREE.Fog(...this.cfg.fog);
+    // physically based night sky, used for both the backdrop and reflections
+    const md = new THREE.Vector3(...(this.cfg.moonDir || [-0.5, 0.42, -0.75])).normalize();
+    this.moonDir = md;
+    const sk = this.cfg.skyOpts || {};
+    this.sky = makeSky({ horizon: this.cfg.fog[0], zenith: this.cfg.sky, moonDir: md, ...sk });
+    s.add(this.sky);
+    s.environment = skyEnvironment(this.renderer, this.sky, this.cfg.envGround || '#0b0d14');
+    s.environmentIntensity = this.cfg.env ?? 1.0;
+    // exponential fog that thickens with distance like real night haze
+    s.fog = new THREE.FogExp2(this.cfg.fog[0], this.cfg.fogDensity ?? 1.25 / this.cfg.fog[2]);
 
-    // night lighting: moonlight with shadows following the player
+    // night lighting: moonlight with soft shadows following the player
     const hemi = this.cfg.hemi || ['#4a66b0', '#151020'];
-    s.add(new THREE.HemisphereLight(hemi[0], hemi[1], this.cfg.ambient));
-    this.moon = new THREE.DirectionalLight('#b9ccff', this.cfg.moon);
+    this.hemi = new THREE.HemisphereLight(hemi[0], hemi[1], this.cfg.ambient);
+    s.add(this.hemi);
+    this.moon = new THREE.DirectionalLight(this.cfg.moonColor || '#a9c0ff', this.cfg.moon);
     this.moon.castShadow = true;
-    this.moon.shadow.mapSize.set(2048, 2048);
+    this.moon.shadow.mapSize.set(4096, 4096);
     const sc = this.moon.shadow.camera;
-    sc.left = -30; sc.right = 30; sc.top = 30; sc.bottom = -30; sc.near = 1; sc.far = 150;
-    this.moon.shadow.bias = -0.0008;
+    sc.left = -34; sc.right = 34; sc.top = 34; sc.bottom = -34; sc.near = 1; sc.far = 200;
+    this.moon.shadow.bias = -0.0004;
+    this.moon.shadow.normalBias = 0.03;
+    this.moon.shadow.radius = 3;
     s.add(this.moon, this.moon.target);
-    // stars dome
-    const sg = new THREE.BufferGeometry();
-    const sp = [];
-    for (let i = 0; i < 1500; i++) {
-      const v = new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.9 + 0.05, Math.random() - 0.5).normalize().multiplyScalar(400);
-      sp.push(v.x, v.y, v.z);
-    }
-    sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
-    this.stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: '#fff', size: 1.4, fog: false }));
-    s.add(this.stars);
-    const moonBall = new THREE.Mesh(new THREE.SphereGeometry(12, 24, 16), new THREE.MeshBasicMaterial({ color: '#fff8e0', fog: false }));
-    moonBall.position.set(-160, 170, -260);
-    s.add(moonBall);
 
     this.initLightPool();
-    mergeStatic(s, B.animated);
+    mergeStatic(s, [...B.animated, this.sky]);
 
     this.weather = new Weather(s, 36);
     this.weather.set(this.cfg.weather, 1);
@@ -372,6 +374,9 @@ export class Level {
     this.time = 0;
   }
   exit() {
+    this.pipeline?.destroy();
+    this.pipeline = null;
+    this.scene.environment?.dispose();
     audio.stopMusic();
     ui.setPrompt(null);
     ui.setAlert(0);
@@ -397,8 +402,12 @@ export class Level {
       this.tree.userData.light.intensity = 5 + Math.sin(this.time * 6) * 1.5;
     }
     this.updateLightPool(dt);
-    this.moon.position.set(this.pos.x - 20, this.pos.y + 40, this.pos.z + 10);
-    this.moon.target.position.copy(this.pos);
+    // keep the shadow camera centred on Fergs, texel-snapped so shadows don't shimmer
+    const snap = 68 / 4096;
+    const cx = Math.round(this.pos.x / snap) * snap, cz = Math.round(this.pos.z / snap) * snap;
+    this.moon.target.position.set(cx, this.pos.y, cz);
+    this.moon.position.set(cx, this.pos.y, cz).addScaledVector(this.moonDir, 90);
+    this.sky.userData.update(this.time);
     if (this.state === 'play') this.updateHUD();
   }
 

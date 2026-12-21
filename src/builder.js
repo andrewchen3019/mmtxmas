@@ -1,6 +1,36 @@
 // Helpers the level files use to lay out geometry + gameplay data.
 import * as THREE from 'three';
 import { mat, glow, makeChristmasTree, makeSantaHat } from './models.js';
+import { surface } from './materials.js';
+import { makeShrub, makeConifer } from './flora.js';
+
+// Soft additive cone of light under a lamp: makes the light visible in the night haze.
+const beamMat = new THREE.ShaderMaterial({
+  uniforms: { color: { value: new THREE.Color('#ffd9a0') }, strength: { value: 0.12 } },
+  vertexShader: /* glsl */`
+    varying vec3 vN; varying vec3 vV; varying float vH;
+    void main() {
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); vH = uv.y;
+      gl_Position = projectionMatrix * mv;
+    }`,
+  fragmentShader: /* glsl */`
+    uniform vec3 color; uniform float strength;
+    varying vec3 vN; varying vec3 vV; varying float vH;
+    void main() {
+      float edge = pow(abs(dot(normalize(vN), normalize(vV))), 1.6);
+      float a = edge * pow(vH, 1.4) * strength;
+      gl_FragColor = vec4(color * a, 1.0);
+    }`,
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+});
+export function lightBeam(color, h, r) {
+  const m = beamMat.clone();
+  m.uniforms.color.value = new THREE.Color(color);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.12, r, h, 24, 1, true), m);
+  beam.renderOrder = 5;
+  return beam;
+}
 
 export class Builder {
   constructor() {
@@ -79,32 +109,22 @@ export class Builder {
   // A bush / hiding spot. Fergs is invisible while sneaking inside one.
   bush(x, z, r = 1.0, y = null, color = '#2e5e34', withLights = true) {
     const yy = y ?? this.groundAt(x, z);
-    const g = new THREE.Group();
-    const m = mat(color, { roughness: 1 });
-    const n = 4;
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2;
-      const s = new THREE.Mesh(new THREE.IcosahedronGeometry(r * (0.55 + (i % 2) * 0.15), 1), m);
-      s.position.set(Math.cos(a) * r * 0.4, r * 0.55, Math.sin(a) * r * 0.4);
-      s.castShadow = true;
-      g.add(s);
-    }
-    const top = new THREE.Mesh(new THREE.IcosahedronGeometry(r * 0.6, 1), m);
-    top.position.y = r * 0.9;
-    g.add(top);
-    const snow = new THREE.Mesh(new THREE.SphereGeometry(r * 0.45, 10, 6, 0, Math.PI * 2, 0, 1.1), mat('#f4f8ff'));
-    snow.position.y = r * 1.2;
-    g.add(snow);
+    const g = makeShrub(r, { variant: Math.abs(Math.round(x * 3 + z * 7)), snow: this.snowy !== false });
     if (withLights) {
-      const cols = ['#ff1744', '#ffd600', '#00e5ff', '#76ff03'];
-      for (let i = 0; i < 6; i++) {
-        const a = i * 1.1;
-        const b = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), glow(cols[i % 4], 2));
-        b.position.set(Math.cos(a) * r * 0.75, r * (0.6 + (i % 3) * 0.2), Math.sin(a) * r * 0.75);
-        g.add(b);
+      const cols = ['#ff3040', '#ffc030', '#40d0ff', '#80ff40'];
+      const bulbs = new THREE.Group();
+      for (let i = 0; i < 14; i++) {
+        const a = i * 0.9;
+        const h = 0.35 + (i % 4) * 0.17;
+        const rr = r * 0.78 * Math.sqrt(1 - Math.pow((h - 0.5) / 0.6, 2));
+        const b = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 4), glow(cols[i % 4], 5));
+        b.position.set(Math.cos(a) * rr, r * h, Math.sin(a) * rr);
+        bulbs.add(b);
       }
+      g.add(bulbs);
     }
     g.position.set(x, yy, z);
+    g.rotation.y = (x * 13 + z * 7) % 6.28;
     this.scene.add(g);
     this.hiding.push({ x, z, r: r * 0.95, y: yy });
     return g;
@@ -119,7 +139,7 @@ export class Builder {
   groundAt(x, z) { return this.terrainFn ? this.terrainFn(x, z) : 0; }
 
   // Heightfield terrain mesh. fn(x,z)->height, colorFn(x,z,h,slope)->THREE.Color
-  terrain(fn, sizeX, sizeZ, res, colorFn, cx = 0, cz = 0) {
+  terrain(fn, sizeX, sizeZ, res, colorFn, cx = 0, cz = 0, material = null) {
     this.terrainFn = fn;
     const geo = new THREE.PlaneGeometry(sizeX, sizeZ, Math.round(sizeX / res), Math.round(sizeZ / res));
     geo.rotateX(-Math.PI / 2);
@@ -135,8 +155,9 @@ export class Builder {
     }
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
-    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
+    const m = new THREE.Mesh(geo, material || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
     m.receiveShadow = true;
+    m.castShadow = !!material;
     this.scene.add(m);
     return m;
   }
@@ -158,7 +179,7 @@ export class Builder {
       const t = i / n;
       const p = new THREE.Vector3().lerpVectors(a, b, t);
       p.y -= Math.sin(t * Math.PI) * sag;
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), glow(cols[i % cols.length], 2.2));
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), glow(cols[i % cols.length], 6));
       bulb.position.copy(p);
       this.scene.add(bulb);
     }
@@ -166,24 +187,38 @@ export class Builder {
 
   lamp(x, z, h = 4, color = '#ffd27a', y = null, intensity = 10) {
     const yy = y ?? this.groundAt(x, z);
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, h, 8), mat('#263238', { metalness: 0.6 }));
-    pole.position.set(x, yy + h / 2, z);
-    pole.castShadow = true;
-    this.scene.add(pole);
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.25, 10, 8), glow(color, 2));
-    bulb.position.set(x, yy + h + 0.1, z);
-    this.scene.add(bulb);
-    const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.08, 6, 14), mat('#1b5e20'));
-    wreath.position.set(x, yy + h * 0.7, z + 0.1);
-    this.scene.add(wreath);
-    const bow = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), glow('#e53935', 1));
-    bow.position.set(x, yy + h * 0.7 + 0.25, z + 0.15);
-    this.scene.add(bow);
-    const l = new THREE.PointLight(color, intensity, 14, 1.5);
-    l.position.set(x, yy + h - 0.3, z);
+    const iron = surface('metal', { object: true, color: '#1c2024', roughness: 0.6, metalness: 0.7 });
+    const add = (geo, m, px, py, pz) => { const o = new THREE.Mesh(geo, m); o.position.set(x + px, yy + py, z + pz); o.castShadow = true; this.scene.add(o); return o; };
+    add(new THREE.CylinderGeometry(0.16, 0.22, 0.5, 12), iron, 0, 0.25, 0);
+    add(new THREE.CylinderGeometry(0.06, 0.09, h - 0.5, 10), iron, 0, 0.5 + (h - 0.5) / 2, 0);
+    add(new THREE.CylinderGeometry(0.12, 0.12, 0.08, 12), iron, 0, h - 0.05, 0);
+    // lantern: glowing frosted glass under a little roof
+    const glass = new THREE.MeshStandardMaterial({ color: '#fff3d6', emissive: color, emissiveIntensity: 5, roughness: 0.2 });
+    add(new THREE.CylinderGeometry(0.17, 0.12, 0.42, 6), glass, 0, h + 0.2, 0);
+    add(new THREE.ConeGeometry(0.27, 0.22, 6), iron, 0, h + 0.52, 0);
+    add(new THREE.SphereGeometry(0.04, 8, 6), iron, 0, h + 0.66, 0);
+    const wreath = add(new THREE.TorusGeometry(0.24, 0.08, 8, 18), surface('bark', { object: true, color: '#3f6b35', scale: 0.1 }), 0, h * 0.68, 0.1);
+    wreath.castShadow = false;
+    add(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshPhysicalMaterial({ color: '#b71c1c', sheen: 1, sheenColor: new THREE.Color('#ff7070'), roughness: 0.6 }), 0, h * 0.68 + 0.24, 0.15);
+    const beam = lightBeam(color, h, 2.4);
+    beam.position.set(x, yy + h / 2, z);
+    this.scene.add(beam);
+    const l = new THREE.PointLight(color, intensity * 2.6, 18, 1.5);
+    l.position.set(x, yy + h - 0.1, z);
     this.scene.add(l);
     this.colliders.push({ min: new THREE.Vector3(x - 0.12, yy, z - 0.12), max: new THREE.Vector3(x + 0.12, yy + h, z + 0.12), occlude: false });
     return l;
+  }
+
+  // a snowy fir tree (forest / mountain decoration)
+  fir(x, z, h = 6, y = null, opts = {}) {
+    const t = makeConifer(h, { snow: this.snowy !== false, variant: Math.abs(Math.round(x * 5 + z * 3)), ...opts });
+    t.position.set(x, y ?? this.groundAt(x, z) - 0.1, z);
+    t.rotation.y = (x * 7 + z * 13) % 6.28;
+    this.scene.add(t);
+    const r = 0.25;
+    this.colliders.push({ min: new THREE.Vector3(x - r, t.position.y, z - r), max: new THREE.Vector3(x + r, t.position.y + h, z + r), occlude: true });
+    return t;
   }
 
   // decorative Christmas tree that isn't the goal (used sparingly so it isn't confusing)
@@ -197,15 +232,24 @@ export class Builder {
   snowman(x, z, y = null) {
     const yy = y ?? this.groundAt(x, z);
     const g = new THREE.Group();
-    const w = mat('#f5f8ff');
+    const w = surface('snow', { object: true, scale: 1.2, normal: 1.6, sparkle: 1 });
     [[0.45, 0.4], [0.33, 1.05], [0.24, 1.55]].forEach(([r, h]) => {
-      const s = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), w);
+      const s = new THREE.Mesh(new THREE.SphereGeometry(r, 28, 20), w);
       s.position.y = h; s.castShadow = true;
       g.add(s);
     });
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.25, 6), mat('#ff7043'));
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.25, 10), mat('#e8641e', { roughness: 0.6 }));
     nose.rotation.x = Math.PI / 2; nose.position.set(0, 1.55, 0.3);
     g.add(nose);
+    const coal = mat('#111111', { roughness: 0.9 });
+    for (const [px, py, pz, r] of [[-0.08, 1.63, 0.21, 0.03], [0.08, 1.63, 0.21, 0.03], [0, 1.15, 0.32, 0.035], [0, 1.0, 0.33, 0.035], [0, 0.85, 0.32, 0.035]]) {
+      const c = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), coal);
+      c.position.set(px, py, pz);
+      g.add(c);
+    }
+    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.06, 8, 20), surface('fabric', { object: true, scale: 0.08, color: '#b71c1c', physical: { sheen: 1, sheenColor: new THREE.Color('#ff7070') } }));
+    scarf.rotation.x = Math.PI / 2; scarf.position.y = 1.32;
+    g.add(scarf);
     const hat = makeSantaHat(0.35);
     hat.position.y = 1.72;
     g.add(hat);

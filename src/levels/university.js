@@ -2,10 +2,45 @@
 import * as THREE from 'three';
 import { Builder } from '../builder.js';
 import { mat, glow, makeSantaHat } from '../models.js';
-import { bench, wreath } from './common.js';
+import { bench, wreath, M } from './common.js';
+import { surface } from '../materials.js';
 
-const STONE = '#c2b291';
-const STONE_DARK = '#8b7b61';
+// Duke-style multi-coloured ashlar stone, with a dusting of snow on every ledge
+const stoneM = () => surface('ashlar', { snow: 0.9, sparkle: 0.6 });
+const stoneDarkM = () => surface('ashlar', { color: '#a89c8c', snow: 0.9, sparkle: 0.6 });
+const slateM = () => surface('slate', { snow: 0.75, sparkle: 0.8, physical: { clearcoat: 0.5, clearcoatRoughness: 0.2 } });
+const STONE = stoneM;
+const STONE_DARK = stoneDarkM;
+
+// leaded "diamond quarry" glass, glowing from inside
+const leadCache = new Map();
+function leadedGlass(color, stained = false) {
+  const key = color + stained;
+  if (leadCache.has(key)) return leadCache.get(key);
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 256;
+  const g = c.getContext('2d');
+  const cols = ['#9a1c1c', '#1c3f8a', '#b8901c', '#2a6a34', '#5a1f72', '#a85a12', '#123a6a'];
+  for (let y = -16; y < 272; y += 16) for (let x = -16; x < 144; x += 16) {
+    const ox = ((y / 16) % 2) * 8;
+    const base = new THREE.Color(stained ? cols[Math.floor(Math.random() * cols.length)] : color);
+    base.offsetHSL(0, 0, (Math.random() - 0.5) * 0.12);
+    g.fillStyle = base.getStyle();
+    g.beginPath(); g.moveTo(x + ox, y - 9); g.lineTo(x + ox + 8, y); g.lineTo(x + ox, y + 9); g.lineTo(x + ox - 8, y); g.closePath(); g.fill();
+  }
+  g.strokeStyle = '#1a1410'; g.lineWidth = 1.6;
+  for (let k = -300; k < 400; k += 11.3) {
+    g.beginPath(); g.moveTo(k, 0); g.lineTo(k + 256 * 0.9, 256); g.stroke();
+    g.beginPath(); g.moveTo(k, 256); g.lineTo(k + 256 * 0.9, 0); g.stroke();
+  }
+  g.lineWidth = 5; g.strokeRect(0, 0, 128, 256);
+  g.fillStyle = '#1a1410'; g.fillRect(62, 0, 4, 256); g.fillRect(0, 150, 128, 4);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.MeshStandardMaterial({ color: '#202020', emissive: '#ffffff', emissiveMap: t, emissiveIntensity: stained ? 0.9 : 1.1, roughness: 0.15, metalness: 0.2, side: THREE.DoubleSide });
+  leadCache.set(key, m);
+  return m;
+}
 
 function lancetShape(w, h) {
   const s = new THREE.Shape();
@@ -14,15 +49,22 @@ function lancetShape(w, h) {
   s.quadraticCurveTo(-w / 2, h - w * 0.15, 0, h);
   s.quadraticCurveTo(w / 2, h - w * 0.15, w / 2, h - w * 0.8);
   s.lineTo(w / 2, 0);
-  return new THREE.ShapeGeometry(s);
+  const geo = new THREE.ShapeGeometry(s);
+  // planar UVs so window textures map onto the pointed arch
+  const p = geo.attributes.position, uv = geo.attributes.uv;
+  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / w + 0.5, p.getY(i) / h);
+  return geo;
 }
 
 // A gothic hall: solid stone block, steep slate roof, pinnacles, buttresses, glowing lancet windows.
 function gothicHall(B, x1, z1, x2, z2, h, { windows = true, glowColor = '#ffcf70' } = {}) {
   const w = x2 - x1, d = z2 - z1;
   const cx = (x1 + x2) / 2, cz = (z1 + z2) / 2;
-  const stone = mat(STONE, { roughness: 0.95 });
+  const stone = STONE();
   B.box(cx, 0, cz, w, h, d, stone);
+  // moulded string course and plinth
+  B.box(cx, h - 0.35, cz, w + 0.3, 0.35, d + 0.3, STONE_DARK(), { collide: false });
+  B.box(cx, 0, cz, w + 0.2, 0.6, d + 0.2, STONE_DARK(), { collide: false, occlude: false });
   // roof prism along the long axis
   const alongX = w >= d;
   const span = alongX ? d : w, len = alongX ? w : d;
@@ -30,13 +72,13 @@ function gothicHall(B, x1, z1, x2, z2, h, { windows = true, glowColor = '#ffcf70
   shape.moveTo(-span / 2 - 0.2, 0); shape.lineTo(0, span * 0.6); shape.lineTo(span / 2 + 0.2, 0); shape.lineTo(-span / 2 - 0.2, 0);
   const roofGeo = new THREE.ExtrudeGeometry(shape, { depth: len + 0.4, bevelEnabled: false });
   roofGeo.translate(0, 0, -(len + 0.4) / 2);
-  const roof = new THREE.Mesh(roofGeo, mat('#3c4448', { roughness: 0.7 }));
+  const roof = new THREE.Mesh(roofGeo, slateM());
   roof.position.set(cx, h, cz);
   if (alongX) roof.rotation.y = Math.PI / 2;
   roof.castShadow = true;
   B.scene.add(roof);
   // pinnacles at corners + along the eaves
-  const pin = mat(STONE_DARK);
+  const pin = STONE_DARK();
   const pinGeo = new THREE.ConeGeometry(0.22, 1.4, 6);
   const n = Math.max(2, Math.round(len / 4));
   for (let i = 0; i <= n; i++) {
@@ -51,7 +93,7 @@ function gothicHall(B, x1, z1, x2, z2, h, { windows = true, glowColor = '#ffcf70
   if (!windows) return;
   // lancet windows + buttresses on the long faces
   const winGeo = lancetShape(0.9, 2.4);
-  const winMat = new THREE.MeshStandardMaterial({ color: glowColor, emissive: glowColor, emissiveIntensity: 1.1, side: THREE.DoubleSide });
+  const winMat = leadedGlass(glowColor);
   for (let i = 0; i < n; i++) {
     const t = -len / 2 + ((i + 0.5) / n) * len;
     for (const sgn of [-1, 1]) {
@@ -73,12 +115,12 @@ function gothicHall(B, x1, z1, x2, z2, h, { windows = true, glowColor = '#ffcf70
 }
 
 function lionStatue(B, x, z) {
-  B.box(x, 0, z, 2.4, 1.4, 3.2, mat(STONE_DARK));
+  B.box(x, 0, z, 2.4, 1.4, 3.2, STONE_DARK());
   const g = new THREE.Group();
-  const bronze = mat('#b08d57', { metalness: 0.7, roughness: 0.35 });
+  const bronze = surface('metal', { object: true, color: '#8a6a3e', metalness: 1, roughness: 0.9, scale: 0.6 });
   const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.55, 1.3, 6, 12), bronze);
   body.rotation.x = Math.PI / 2; body.position.y = 0.7; g.add(body);
-  const mane = new THREE.Mesh(new THREE.SphereGeometry(0.75, 16, 12), mat('#8d6e3f', { metalness: 0.6, roughness: 0.4 }));
+  const mane = new THREE.Mesh(new THREE.SphereGeometry(0.75, 24, 16), surface('metal', { object: true, color: '#5e6e4e', metalness: 0.7, roughness: 1, scale: 0.4 }));
   mane.position.set(0, 1.3, 0.85); g.add(mane);
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.48, 16, 12), bronze);
   head.position.set(0, 1.35, 1.25); g.add(head);
@@ -105,11 +147,15 @@ export default {
   bounds: [-62, -72, 62, 44],
   build() {
     const B = new Builder();
-    B.config = { vision: 11, fog: ['#1a2446', 30, 110], weather: 'rain', ambient: 1.15, moon: 1.2 };
+    B.config = {
+      vision: 11, fog: ['#1c2233', 30, 130], sky: '#04060d', weather: 'rain', ambient: 0.4, moon: 1.0,
+      hemi: ['#5d6f99', '#2a2a22'], env: 1.3, exposure: 1.35,
+      skyOpts: { glow: '#d08850', glowAmt: 0.18, milky: 0.4, stars: 0.6 },
+    };
 
-    // ground: lawns + stone paths
-    B.ground(400, 400, mat('#33502f', { roughness: 1 }));
-    const path = mat('#9a8f7f', { roughness: 0.95 });
+    // ground: frosty lawns with patches of old snow + rain-soaked stone paths that mirror the lamps
+    B.ground(400, 400, surface('lawn', { snow: 0.55, sparkle: 0.5 }));
+    const path = surface('pavers', { color: '#b8a890', scale: 3, physical: { clearcoat: 0.9, clearcoatRoughness: 0.12 } });
     const strip = (x, z, w, d) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), path); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.02, z); m.receiveShadow = true; B.scene.add(m); };
     strip(0, -4, 4, 70);   // main walk north-south
     strip(0, -33, 70, 4);  // cross walk
@@ -118,11 +164,11 @@ export default {
     strip(-40, -5, 22, 3); strip(40, -5, 22, 3);
 
     // ---------------------------------------------- outer wall with the main gate
-    const wallM = mat(STONE_DARK);
+    const wallM = STONE_DARK();
     B.wallX(30, -62, 62, 3.2, wallM, [[-4, 4], [-41, -38]], 0.8);
     // gate arch
-    for (const sx of [-5, 5]) { B.box(sx, 0, 30, 2, 7, 2, mat(STONE)); const p = new THREE.Mesh(new THREE.ConeGeometry(0.9, 2.5, 4), mat(STONE_DARK)); p.position.set(sx, 8.2, 30); B.scene.add(p); }
-    const archTop = new THREE.Mesh(new THREE.TorusGeometry(4, 0.45, 8, 24, Math.PI), mat(STONE));
+    for (const sx of [-5, 5]) { B.box(sx, 0, 30, 2, 7, 2, STONE()); const p = new THREE.Mesh(new THREE.ConeGeometry(0.9, 2.5, 4), STONE_DARK()); p.position.set(sx, 8.2, 30); B.scene.add(p); }
+    const archTop = new THREE.Mesh(new THREE.TorusGeometry(4, 0.45, 8, 24, Math.PI), STONE());
     archTop.position.set(0, 5.2, 30); B.scene.add(archTop);
     B.lights(new THREE.Vector3(-4, 6, 30.8), new THREE.Vector3(4, 6, 30.8), 14, 0.6);
     wreath(B, -5, 4.5, 31.05); wreath(B, 5, 4.5, 31.05);
@@ -145,9 +191,9 @@ export default {
     gothicHall(B, 22, -30, 34, -8, 7);
     // arches over the side passages
     for (const sx of [-28, 28]) {
-      const a = new THREE.Mesh(new THREE.TorusGeometry(3, 0.5, 8, 20, Math.PI), mat(STONE));
+      const a = new THREE.Mesh(new THREE.TorusGeometry(3, 0.5, 8, 20, Math.PI), STONE());
       a.rotation.y = Math.PI / 2; a.position.set(sx, 4, -1); B.scene.add(a);
-      B.box(sx, 5, -1, 12, 2, 6, mat(STONE));
+      B.box(sx, 5, -1, 12, 2, 6, STONE());
     }
     lionStatue(B, 0, -2);
     for (const [x, z] of [[-10, 14], [10, 14], [-10, -18], [10, -18]]) B.bush(x, z, 1.2);
@@ -159,8 +205,8 @@ export default {
     // ---------------------------------------------- west cloister (x -60..-36)
     gothicHall(B, -60, -30, -50, 24, 8);
     gothicHall(B, -48, 14, -36, 24, 6);
-    for (let z = -26; z <= 8; z += 6) { B.box(-36.5, 0, z, 0.8, 4, 0.8, mat(STONE)); }
-    B.box(-36.5, 4, -9, 0.8, 0.6, 36, mat(STONE), { collide: false });
+    for (let z = -26; z <= 8; z += 6) { B.box(-36.5, 0, z, 0.8, 4, 0.8, STONE()); }
+    B.box(-36.5, 4, -9, 0.8, 0.6, 36, STONE(), { collide: false });
     for (const [x, z] of [[-44, -18], [-42, 0], [-46, -28], [-40, 10]]) B.bush(x, z, 1.1);
     B.lamp(-41, -10, 3.5, '#ffd27a');
     // ---------------------------------------------- east: library (x 40..56, z -18..8)
@@ -171,72 +217,78 @@ export default {
     B.lamp(50, 16.5, 4, '#ffd27a');
 
     // ---------------------------------------------- the chapel (x -7..7, z -64..-38)
-    const chapelStone = mat(STONE, { roughness: 0.9 });
+    const chapelStone = STONE();
     const CH = 9;
     B.wallX(-38, -7, 7, CH, chapelStone, [[-1.8, 1.8]], 0.8);
     B.wallX(-64, -7, 7, CH, chapelStone, [], 0.8);
     B.wallZ(-7, -64, -38, CH, chapelStone, [[-48, -46.2]], 0.8); // small side door (west)
     B.wallZ(7, -64, -38, CH, chapelStone, [], 0.8);
-    B.box(0, CH, -51, 15, 0.5, 27, mat('#3c4448')); // roof slab
+    B.box(0, CH, -51, 15, 0.5, 27, M.plaster('#c9bda8')); // vaulted ceiling
     const roofShape = new THREE.Shape();
     roofShape.moveTo(-8, 0); roofShape.lineTo(0, 6); roofShape.lineTo(8, 0); roofShape.lineTo(-8, 0);
     const rg = new THREE.ExtrudeGeometry(roofShape, { depth: 27, bevelEnabled: false });
     rg.translate(0, 0, -27 / 2);
-    const chRoof = new THREE.Mesh(rg, mat('#3c4448'));
+    const chRoof = new THREE.Mesh(rg, slateM());
     chRoof.position.set(0, CH + 0.5, -51); B.scene.add(chRoof);
     // great tower above the entrance
     B.box(-3.2, 0, -37, 2.2, 3.5, 3, chapelStone);
     B.box(3.2, 0, -37, 2.2, 3.5, 3, chapelStone);
     B.box(0, 3.5, -37, 8.6, 22, 3.4, chapelStone);
     for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-      const p = new THREE.Mesh(new THREE.ConeGeometry(0.6, 4, 6), mat(STONE_DARK));
+      const p = new THREE.Mesh(new THREE.ConeGeometry(0.6, 4, 6), STONE_DARK());
       p.position.set(sx * 3.8, 27.5, -37 + sz * 1.4); B.scene.add(p);
     }
-    const spire = new THREE.Mesh(new THREE.ConeGeometry(2.4, 8, 4), mat(STONE_DARK));
+    const spire = new THREE.Mesh(new THREE.ConeGeometry(2.4, 8, 4), STONE_DARK());
     spire.position.set(0, 29.5, -37); spire.rotation.y = Math.PI / 4; B.scene.add(spire);
-    const bell = new THREE.Mesh(lancetShape(2, 5), glow('#ffcf70', 1.3));
+    const bell = new THREE.Mesh(lancetShape(2, 5), leadedGlass('#ffcf70'));
     bell.position.set(0, 16, -35.25); B.scene.add(bell);
-    const entranceArch = new THREE.Mesh(lancetShape(3.6, 4.4), mat('#2a2118'));
+    const entranceArch = new THREE.Mesh(lancetShape(3.6, 4.4), M.darkWood());
     entranceArch.position.set(0, 0, -35.2); B.scene.add(entranceArch);
     // stained glass
     const sg = ['#e53935', '#1e88e5', '#fdd835', '#43a047', '#8e24aa'];
     for (let i = 0; i < 5; i++) for (const sx of [-1, 1]) {
-      const w = new THREE.Mesh(lancetShape(1.4, 4.5), new THREE.MeshStandardMaterial({ color: sg[i], emissive: sg[i], emissiveIntensity: 0.9, side: THREE.DoubleSide }));
+      const w = new THREE.Mesh(lancetShape(1.4, 4.5), leadedGlass(sg[i], true));
       w.position.set(sx * 7.45, 2.5, -42 - i * 4.6); w.rotation.y = sx * Math.PI / 2;
       B.scene.add(w);
     }
-    const rose = new THREE.Mesh(new THREE.CircleGeometry(2.2, 24), glow('#7e57c2', 1));
+    const rose = new THREE.Mesh(new THREE.CircleGeometry(2.2, 32), leadedGlass('#7e57c2', true));
     rose.position.set(0, 6, -63.55); B.scene.add(rose);
     // inside: pews, altar, candles
-    const nave = new THREE.Mesh(new THREE.PlaneGeometry(14, 26), mat('#6d1b1b', { roughness: 1 }));
+    const floorStone = new THREE.Mesh(new THREE.PlaneGeometry(14, 26), surface('marble', { color: '#d8cfc0', scale: 2.4, physical: { clearcoat: 0.6, clearcoatRoughness: 0.2 } }));
+    floorStone.rotation.x = -Math.PI / 2; floorStone.position.set(0, 0.015, -51); floorStone.receiveShadow = true; B.scene.add(floorStone);
+    const nave = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 24), M.fabric('#5a1616'));
     nave.rotation.x = -Math.PI / 2; nave.position.set(0, 0.02, -51); B.scene.add(nave);
     for (let z = -43; z >= -55; z -= 2.2) {
-      B.box(-3.5, 0, z, 3.8, 0.9, 0.7, mat('#4e342e'), { occlude: false });
-      B.box(3.5, 0, z, 3.8, 0.9, 0.7, mat('#4e342e'), { occlude: false });
+      B.box(-3.5, 0, z, 3.8, 0.9, 0.7, M.darkWood(), { occlude: false });
+      B.box(3.5, 0, z, 3.8, 0.9, 0.7, M.darkWood(), { occlude: false });
     }
-    B.box(0, 0, -60.5, 5, 0.6, 3, mat('#5d4037'));
-    B.box(0, 0.6, -61.2, 3, 1, 0.9, mat('#eeeeee'));
+    B.box(0, 0, -60.5, 5, 0.6, 3, STONE());
+    B.box(0, 0.6, -61.2, 3, 1, 0.9, M.marble());
+    B.box(0, 1.6, -61.2, 3.1, 0.02, 0.95, M.fabric('#efe6cf'), { collide: false });
     for (const [x, z] of [[-5, -58], [5, -58], [-5, -44], [5, -44], [0, -50]]) {
-      const l = new THREE.PointLight('#ffb74d', 4, 12, 1.4);
+      const l = new THREE.PointLight('#ffb74d', 11, 14, 1.5);
       l.position.set(x, 3, z); B.scene.add(l);
-      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.4, 6), mat('#fafafa'));
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.4, 12), new THREE.MeshPhysicalMaterial({ color: '#f3ead8', roughness: 0.5, transmission: 0.15, thickness: 0.2 }));
       c.position.set(x, 0.7, z + (z < -55 ? 0 : 0)); B.scene.add(c);
-      const f = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 4), glow('#ffb300', 3));
+      const f = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), glow('#ffb347', 8));
+      f.scale.set(1, 2, 1);
       f.position.set(x, 1.45, z); B.scene.add(f);
     }
     B.bush(-5.6, -62.3, 0.7, 0, '#2e6b34', false);
     B.bush(5.6, -40, 0.7, 0, '#2e6b34', false);
 
     // ---------------------------------------------- gardens west of the chapel, with a frozen pond
-    const pond = new THREE.Mesh(new THREE.CircleGeometry(4, 32), mat('#bfe6ff', { roughness: 0.1, metalness: 0.3 }));
+    const pond = new THREE.Mesh(new THREE.CircleGeometry(4, 48), surface('ice', { color: '#9fc4d8', scale: 4, normal: 0.5, physical: { roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.03 } }));
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(4.1, 0.25, 8, 48), STONE());
+    rim.rotation.x = -Math.PI / 2; rim.position.set(-20, 0.05, -44); B.scene.add(rim);
     pond.rotation.x = -Math.PI / 2; pond.position.set(-20, 0.03, -44); B.scene.add(pond);
     B.pond = { x: -20, z: -44, r: 4 };
     // gazebo
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2;
-      B.box(-24 + Math.cos(a) * 3, 0, -56 + Math.sin(a) * 3, 0.3, 3, 0.3, mat('#eeeeee'), { occlude: false });
+      B.box(-24 + Math.cos(a) * 3, 0, -56 + Math.sin(a) * 3, 0.3, 3, 0.3, M.wood('#f4f1ea'), { occlude: false });
     }
-    const gzRoof = new THREE.Mesh(new THREE.ConeGeometry(3.8, 1.8, 6), mat('#2e7d32'));
+    const gzRoof = new THREE.Mesh(new THREE.ConeGeometry(3.8, 1.8, 6), surface('metal', { color: '#4f8a72', metalness: 0.6, roughness: 0.7, snow: 0.8 }));
     gzRoof.position.set(-24, 3.9, -56); B.scene.add(gzRoof);
     B.lights(new THREE.Vector3(-27, 3, -56), new THREE.Vector3(-21, 3, -56), 10, 0.3);
     for (const [x, z] of [[-14, -40], [-30, -46], [-14, -60], [-32, -62], [-12, -50]]) B.bush(x, z, 1.1);
@@ -245,6 +297,14 @@ export default {
     gothicHall(B, 14, -66, 34, -52, 8, { glowColor: '#bfe3ff' });
     for (const [x, z] of [[14, -44], [26, -42], [36, -60], [20, -70]]) B.bush(x, z, 1.1);
     B.lamp(22, -46, 3.5, '#ffd27a');
+
+    // ---------------------------------------------- old firs around the campus (outside the walls)
+    for (let i = 0; i < 46; i++) {
+      const side = i % 3;
+      const x = side === 0 ? -66 - Math.random() * 14 : side === 1 ? 66 + Math.random() * 14 : -60 + Math.random() * 120;
+      const z = side === 2 ? -76 - Math.random() * 14 : -70 + Math.random() * 110;
+      B.fir(x, z, 9 + Math.random() * 7);
+    }
 
     // ---------------------------------------------- tree candidates
     B.tree(0, -58.5);       // in front of the chapel altar

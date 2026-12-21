@@ -6,14 +6,21 @@ import { audio } from './audio.js';
 import { Overworld, DESTINATIONS } from './overworld.js';
 import { Level } from './level.js';
 import { LEVELS } from './levels/index.js';
+import { preloadTextures } from './materials.js';
+import { quality, AutoQuality } from './render.js';
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 1.0;
+const autoQ = new AutoQuality();
+quality.listeners.add((l) => {
+  renderer.setSize(innerWidth, innerHeight);
+  ui.toast(`🎨 Graphics quality: ${l}`, 1400);
+});
 document.getElementById('app').appendChild(renderer.domElement);
 initInput(renderer.domElement);
 
@@ -111,7 +118,12 @@ const game = {
 // ------------------------------------------------------------------ boot
 async function boot() {
   ui.overlay("Mini Fergs' Christmas Adventure", '<p>Loading Animal Land…</p><div class="bar"><div id="loadbar"></div></div>');
-  await loadAssets((p) => { const b = document.getElementById('loadbar'); if (b) b.style.width = `${p * 100}%`; });
+  const prog = [0, 0];
+  const bar = () => { const b = document.getElementById('loadbar'); if (b) b.style.width = `${(prog[0] * 0.4 + prog[1] * 0.6) * 100}%`; };
+  await Promise.all([
+    loadAssets((p) => { prog[0] = p; bar(); }),
+    preloadTextures((p) => { prog[1] = p; bar(); }),
+  ]);
   game.overworld = new Overworld(renderer, game);
   game.mode = game.overworld;
   game.overworld.enter(game.delivered);
@@ -129,6 +141,7 @@ async function boot() {
       <kbd>V</kbd><span>Look through Fergs' own eyes</span>
       <kbd>F</kbd><span>Autopilot to the nearest delivery</span>
       <kbd>M</kbd><span>Mute / unmute</span>
+      <kbd>G</kbd><span>Change graphics quality (high / medium / low)</span>
     </div>`, [
     { label: '🛷 Start the adventure!', onClick: () => { audio.unlock(); audio.startMusic('sleigh'); ui.hideOverlay(); game.paused = false; game.startTime = performance.now(); } },
   ]);
@@ -137,7 +150,7 @@ async function boot() {
 // Lock the mouse for looking around in the stealth scenes (only from a real click; may be refused)
 function lockPointer() {
   try {
-    const p = lockPointer();
+    const p = renderer.domElement.requestPointerLock();
     p?.catch?.(() => {});
   } catch { /* drag to look still works */ }
 }
@@ -151,7 +164,7 @@ window.addEventListener('mousemove', (e) => {
 });
 window.addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
-  for (const m of [game.overworld, game.mode]) if (m) { m.camera.aspect = innerWidth / innerHeight; m.camera.updateProjectionMatrix(); }
+  for (const m of [game.overworld, game.mode]) if (m) { m.camera.aspect = innerWidth / innerHeight; m.camera.updateProjectionMatrix(); m.pipeline?.resize(); }
 });
 
 const clock = new THREE.Clock();
@@ -161,8 +174,10 @@ function frame() {
   const m = game.mode;
   if (m) {
     if (m.camera.aspect !== innerWidth / innerHeight) { m.camera.aspect = innerWidth / innerHeight; m.camera.updateProjectionMatrix(); }
-    if (!game.paused && !ui.overlayOpen) m.update(dt);
-    renderer.render(m.scene, m.camera);
+    if (!game.paused && !ui.overlayOpen) { m.update(dt); autoQ.tick(dt); }
+    if (input.justPressed('KeyG')) quality.cycle();
+    if (m.pipeline) m.pipeline.render(dt);
+    else renderer.render(m.scene, m.camera);
   }
   input.endFrame();
 }

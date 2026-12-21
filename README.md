@@ -42,6 +42,7 @@ the oceans and the poles.
 | `Space` | Jump |
 | `E` | Place the present under the tree |
 | `Q` | Go back to the sleigh |
+| `G` | Change graphics quality (works on the sleigh too) |
 
 - The tree is hidden in a random spot from a set of candidates. The **Jingle sense** meter gets
   hotter, and the bells ring faster, as you get closer to it.
@@ -65,6 +66,18 @@ the oceans and the poles.
 
 Deliver all four presents to finish the game.
 
+> **Testing note:** the bear guards are currently switched off. Set `BEARS_ENABLED = true` near the
+> top of `src/level.js` to bring them back.
+
+## Graphics
+
+The scenes use physically based materials, tileable texture sets, a moonlit night sky with
+image-based lighting, soft shadows, ambient occlusion (N8AO), bloom, ACES tone mapping and SMAA.
+
+There are three quality levels: **high**, **medium** and **low**. The game lowers the level by itself
+if the frame rate drops. Press `G` to choose one yourself, or add `?quality=low` (or `medium`/`high`)
+to the URL.
+
 ## Project layout
 
 ```
@@ -78,7 +91,17 @@ src/models.js       Procedural models (bear guards, Santa hats, Christmas trees,
 src/weather.js      Snow, blizzard, rain, embers, sand and frost particles
 src/audio.js        Small WebAudio synth for bells, music and alerts
 src/merge.js        Merges static meshes to reduce draw calls
+src/materials.js    Triplanar PBR surfaces (snow, rock, brick, stone…), lava, foliage cards, rocks
+src/sky.js          Night sky shader (stars, Milky Way, moon) and the environment map built from it
+src/render.js       Post-processing pipeline, quality levels and automatic quality
+src/flora.js        Fir trees and shrubs made of needle and leaf cards
+public/textures/    Texture sets (colour, normal, AO/roughness/height)
+tools/gen_textures.py  Generates most of the texture sets (Python with numpy, scipy and Pillow)
 ```
+
+**Texture credits.** Most textures are generated procedurally by `tools/gen_textures.py`. The ice
+set is *Ice002* from ambientCG (CC0). The water normals, lava, cloud and moon textures come from the
+three.js examples (MIT).
 
 The `.glb` models were exported from the supplied Blender files with Blender's glTF exporter.
 Mini Fergs was decimated to 35% to keep the download small.

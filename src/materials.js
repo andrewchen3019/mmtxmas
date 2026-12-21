@@ -1,0 +1,423 @@
+// Physically based surface materials.
+//
+// Every surface uses tileable PBR textures (colour, normal, ambient-occlusion/roughness/height)
+// projected "triplanar" in world space, so boxes, terrain and merged geometry all get
+// correctly scaled, seam-free textures without needing UVs. Options add a second texture on
+// steep slopes (terrain), a layer of snow on everything facing up, and sparkling snow glints.
+import * as THREE from 'three';
+
+const base = import.meta.env.BASE_URL + 'textures/';
+const loader = new THREE.TextureLoader();
+const cache = new Map();
+
+export function tex(file, srgb = false, repeat = true) {
+  const key = file + srgb;
+  if (cache.has(key)) return cache.get(key);
+  const t = loader.load(base + file);
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  cache.set(key, t);
+  return t;
+}
+
+// name -> default physical scale (metres covered by one texture tile) and normal strength
+export const SURFACES = {
+  snow: { scale: 3.2, normal: 1.0 },
+  rock: { scale: 4.5, normal: 1.2 },
+  basalt: { scale: 3.5, normal: 1.3 },
+  scoria: { scale: 2.2, normal: 1.0 },
+  asphalt: { scale: 3.0, normal: 0.8 },
+  pavers: { scale: 4.0, normal: 1.0 },
+  ashlar: { scale: 3.2, normal: 1.2 },
+  brick: { scale: 2.2, normal: 1.1 },
+  plaster: { scale: 2.0, normal: 0.6 },
+  planks: { scale: 1.8, normal: 0.8 },
+  logs: { scale: 2.4, normal: 1.4 },
+  bark: { scale: 1.2, normal: 1.3 },
+  fabric: { scale: 0.5, normal: 0.7 },
+  metal: { scale: 1.2, normal: 0.4 },
+  slate: { scale: 2.2, normal: 1.2 },
+  lawn: { scale: 1.6, normal: 1.0 },
+  marble: { scale: 1.6, normal: 0.5 },
+  ice: { scale: 5.0, normal: 0.6 },
+  detail: { scale: 1.3, normal: 0.35 },
+};
+
+function setOf(name) {
+  return {
+    c: tex(`${name}_c.jpg`, true),
+    n: tex(`${name}_n.jpg`),
+    o: tex(`${name}_orm.jpg`),
+  };
+}
+
+// Load every texture up front (called while the loading screen shows).
+export async function preloadTextures(onProgress) {
+  const files = [];
+  for (const k of Object.keys(SURFACES)) files.push([`${k}_c.jpg`, true], [`${k}_n.jpg`, false], [`${k}_orm.jpg`, false]);
+  files.push(['needles.png', true], ['needles_snow.png', true], ['leaves.png', true], ['water_n.jpg', false],
+    ['lava_c.jpg', true], ['lava_noise.jpg', false], ['moon.jpg', true]);
+  let done = 0;
+  await Promise.all(files.map(([f, srgb]) => new Promise((res) => {
+    const t = tex(f, srgb);
+    const finish = () => { done++; onProgress?.(done / files.length); res(); };
+    if (t.image && t.image.complete) finish();
+    else {
+      // TextureLoader has already started; poll the image element it created
+      const check = () => (t.image && (t.image.complete || t.image.naturalWidth) ? finish() : setTimeout(check, 30));
+      check();
+    }
+  })));
+}
+
+// ------------------------------------------------------------------ shader code
+const VERT_PARS = /* glsl */`
+varying vec3 vTpPos;
+varying vec3 vTpNrm;
+#ifdef TP_OBJECT
+varying vec3 vTpAx; varying vec3 vTpAy; varying vec3 vTpAz;
+#endif
+`;
+const VERT_MAIN = /* glsl */`
+{
+  vec4 tpP = vec4(transformed, 1.0);
+  vec3 tpN = objectNormal;
+  #ifdef USE_INSTANCING
+    tpP = instanceMatrix * tpP;
+    tpN = mat3(instanceMatrix) * tpN;
+  #endif
+  #ifdef TP_OBJECT
+    vTpPos = tpP.xyz;
+    vTpNrm = tpN;
+    vTpAx = normalize(modelMatrix[0].xyz); vTpAy = normalize(modelMatrix[1].xyz); vTpAz = normalize(modelMatrix[2].xyz);
+  #else
+    vTpPos = (modelMatrix * tpP).xyz;
+    vTpNrm = normalize(mat3(modelMatrix) * tpN);
+  #endif
+}
+`;
+
+const FRAG_PARS = /* glsl */`
+varying vec3 vTpPos;
+varying vec3 vTpNrm;
+#ifdef TP_OBJECT
+varying vec3 vTpAx; varying vec3 vTpAy; varying vec3 vTpAz;
+#endif
+uniform sampler2D tpC; uniform sampler2D tpN; uniform sampler2D tpO;
+uniform float tpScale; uniform float tpNStr; uniform float tpVar;
+#ifdef TP_SLOPE
+uniform sampler2D tsC; uniform sampler2D tsN; uniform sampler2D tsO;
+uniform float tsScale; uniform float tsNStr; uniform vec2 tsRange; uniform vec3 tsTint;
+#endif
+#ifdef TP_SNOW
+uniform sampler2D snC; uniform sampler2D snN; uniform sampler2D snO;
+uniform float snAmt; uniform float snSpark;
+#endif
+#ifdef TP_SPARK
+uniform float snSparkOnly;
+#endif
+
+float tpHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float tpNoise(vec3 x) {
+  vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(tpHash(i), tpHash(i + vec3(1,0,0)), f.x), mix(tpHash(i + vec3(0,1,0)), tpHash(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(tpHash(i + vec3(0,0,1)), tpHash(i + vec3(1,0,1)), f.x), mix(tpHash(i + vec3(0,1,1)), tpHash(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+
+// Triplanar sample: colour, world-space normal (whiteout blend), orm.
+void tpSample(sampler2D C, sampler2D Nm, sampler2D O, vec3 p, vec3 n, float sc, float nstr, out vec3 col, out vec3 nrm, out vec3 orm) {
+  vec3 w = pow(abs(n), vec3(6.0));
+  w /= (w.x + w.y + w.z);
+  vec3 q = p / sc;
+  vec2 ux = vec2(q.z * sign(n.x), q.y), uy = vec2(q.x, q.z * sign(n.y)), uz = vec2(-q.x * sign(n.z), q.y);
+  col = vec3(0.0); orm = vec3(0.0);
+  vec3 tx = vec3(0.0, 0.0, 1.0), ty = tx, tz = tx;
+  if (w.x > 0.01) { col += texture2D(C, ux).rgb * w.x; orm += texture2D(O, ux).rgb * w.x; tx = texture2D(Nm, ux).xyz * 2.0 - 1.0; }
+  if (w.y > 0.01) { col += texture2D(C, uy).rgb * w.y; orm += texture2D(O, uy).rgb * w.y; ty = texture2D(Nm, uy).xyz * 2.0 - 1.0; }
+  if (w.z > 0.01) { col += texture2D(C, uz).rgb * w.z; orm += texture2D(O, uz).rgb * w.z; tz = texture2D(Nm, uz).xyz * 2.0 - 1.0; }
+  tx.xy *= nstr; ty.xy *= nstr; tz.xy *= nstr;
+  tx.x *= sign(n.x); ty.y *= sign(n.y); tz.x *= -sign(n.z);
+  // whiteout blend into world space
+  tx = vec3(tx.xy + n.zy, abs(tx.z) * n.x);
+  ty = vec3(ty.xy + n.xz, abs(ty.z) * n.y);
+  tz = vec3(tz.xy + n.xy, abs(tz.z) * n.z);
+  nrm = normalize(tx.zyx * w.x + ty.xzy * w.y + tz.xyz * w.z);
+}
+`;
+
+const FRAG_MAP = /* glsl */`
+float tpFace = gl_FrontFacing ? 1.0 : -1.0;
+#ifdef TP_OBJECT
+  mat3 tpToWorld = mat3(vTpAx, vTpAy, vTpAz);
+#endif
+vec3 tpGeoN = normalize(vTpNrm) * tpFace;
+vec3 tpCol, tpWN, tpOrm;
+tpSample(tpC, tpN, tpO, vTpPos, tpGeoN, tpScale, tpNStr, tpCol, tpWN, tpOrm);
+// break up visible tiling with a slow brightness variation
+tpCol *= 1.0 + tpVar * (tpNoise(vTpPos * 0.23) + tpNoise(vTpPos * 0.71) * 0.5 - 0.75);
+#ifdef TP_OBJECT
+  tpWN = tpToWorld * tpWN;
+  vec3 tpUpN = tpToWorld * tpGeoN;
+#else
+  vec3 tpUpN = tpGeoN;
+#endif
+#ifdef TP_RADIAL
+  float tpUp = dot(tpGeoN, normalize(vTpPos)); // "up" on a planet points away from its centre
+#else
+  float tpUp = tpUpN.y;
+#endif
+#ifdef TP_SLOPE
+{
+  vec3 sCol, sN, sO;
+  tpSample(tsC, tsN, tsO, vTpPos, tpGeoN, tsScale, tsNStr, sCol, sN, sO);
+  #ifdef TP_OBJECT
+    sN = tpToWorld * sN;
+  #endif
+  float steep = 1.0 - smoothstep(tsRange.x, tsRange.y, tpUp + (tpNoise(vTpPos * 0.6) - 0.5) * 0.25);
+  tpCol = mix(tpCol, sCol * tsTint, steep); tpWN = normalize(mix(tpWN, sN, steep)); tpOrm = mix(tpOrm, sO, steep);
+}
+#endif
+float tpSnow = 0.0;
+#ifdef TP_SNOW
+{
+  vec3 wp = vTpPos;
+  #ifdef TP_OBJECT
+    wp = tpToWorld * vTpPos;
+  #endif
+  vec2 su = wp.xz / 3.2;
+  float drift = tpNoise(wp * 0.9) * 0.6 + tpNoise(wp * 3.1) * 0.4;
+  tpSnow = smoothstep(0.42, 0.62, tpUpN.y * snAmt + (drift - 0.5) * 0.35 + snAmt * 0.25 - 0.25 + tpOrm.b * 0.12);
+  tpSnow *= step(0.15, tpUpN.y);
+  vec3 sc = texture2D(snC, su).rgb;
+  vec3 sn = texture2D(snN, su).xyz * 2.0 - 1.0;
+  vec3 so = texture2D(snO, su).rgb;
+  vec3 snw = normalize(vec3(sn.x, sn.z, -sn.y) * vec3(0.6, 1.0, 0.6) + vec3(tpUpN.x, 0.0, tpUpN.z) * 0.3);
+  tpCol = mix(tpCol, sc / max(diffuseColor.rgb, vec3(0.05)), tpSnow);
+  tpWN = normalize(mix(tpWN, snw, tpSnow));
+  tpOrm = mix(tpOrm, so, tpSnow);
+}
+#endif
+diffuseColor.rgb *= tpCol;
+`;
+
+const FRAG_ROUGH = /* glsl */`
+float roughnessFactor = roughness * tpOrm.g;
+`;
+
+const FRAG_NORMAL = /* glsl */`
+normal = normalize((viewMatrix * vec4(tpWN, 0.0)).xyz);
+`;
+
+const FRAG_AO = /* glsl */`
+{
+  float tpAO = mix(1.0, tpOrm.r, 0.8);
+  reflectedLight.indirectDiffuse *= tpAO;
+  reflectedLight.indirectSpecular *= tpAO;
+}
+#if defined(TP_SNOW) || defined(TP_SPARK)
+{
+  // sparkling snow crystals: tiny glints that twinkle as the camera moves
+  #ifdef TP_SPARK
+    float sAmt = snSparkOnly;
+    float sMask = 1.0;
+  #else
+    float sAmt = snSpark;
+    float sMask = tpSnow;
+  #endif
+  vec3 cell = floor(vTpPos * 55.0);
+  float g = tpHash(cell);
+  vec3 vdir = normalize(vViewPosition);
+  float tw = fract(g * 91.7 + dot(vdir, vec3(23.1, 17.3, 31.7)) * 2.5);
+  float glint = step(0.996, tpHash(cell + 7.1)) * smoothstep(0.82, 1.0, tw);
+  totalEmissiveRadiance += vec3(0.85, 0.92, 1.0) * glint * sAmt * sMask * 1.2;
+}
+#endif
+`;
+
+function patch(material, defines) {
+  material.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, material.userData.tpUniforms);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\n' + VERT_PARS)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT_MAIN);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\n' + FRAG_PARS)
+      .replace('#include <map_fragment>', '#include <map_fragment>\n' + FRAG_MAP)
+      .replace('#include <roughnessmap_fragment>', FRAG_ROUGH)
+      .replace('#include <normal_fragment_maps>', FRAG_NORMAL)
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + FRAG_AO);
+  };
+  material.defines = Object.assign(material.defines || {}, defines);
+  const key = 'tp' + Object.keys(defines).sort().join(',');
+  material.customProgramCacheKey = () => key;
+}
+
+const surfCache = new Map();
+
+/**
+ * surface('rock', { color, scale, normal, roughness, metalness, slope: {name, scale, range:[a,b], tint},
+ *                   snow: 0..1, sparkle, object: bool, physical: {...MeshPhysicalMaterial params} })
+ */
+export function surface(name, opts = {}) {
+  const key = name + JSON.stringify(opts);
+  if (surfCache.has(key)) return surfCache.get(key);
+  const def = SURFACES[name] || SURFACES.detail;
+  const S = setOf(name);
+  const params = {
+    color: opts.color ?? '#ffffff',
+    roughness: opts.roughness ?? 1,
+    metalness: opts.metalness ?? 0,
+    vertexColors: !!opts.vertexColors,
+    side: opts.side ?? THREE.FrontSide,
+  };
+  if (opts.emissive) Object.assign(params, { emissive: opts.emissive, emissiveIntensity: opts.emissiveIntensity ?? 1 });
+  const m = opts.physical ? new THREE.MeshPhysicalMaterial({ ...params, ...opts.physical }) : new THREE.MeshStandardMaterial(params);
+  const u = {
+    tpC: { value: S.c }, tpN: { value: S.n }, tpO: { value: S.o },
+    tpScale: { value: opts.scale ?? def.scale },
+    tpNStr: { value: (opts.normal ?? 1) * def.normal },
+    tpVar: { value: opts.variation ?? 0.18 },
+  };
+  const defines = {};
+  if (opts.object) defines.TP_OBJECT = '';
+  if (opts.radial) defines.TP_RADIAL = '';
+  if (opts.slope) {
+    const sl = opts.slope;
+    const T = setOf(sl.name);
+    defines.TP_SLOPE = '';
+    Object.assign(u, {
+      tsC: { value: T.c }, tsN: { value: T.n }, tsO: { value: T.o },
+      tsScale: { value: sl.scale ?? SURFACES[sl.name].scale },
+      tsNStr: { value: (sl.normal ?? 1) * SURFACES[sl.name].normal },
+      tsRange: { value: new THREE.Vector2(...(sl.range || [0.55, 0.8])) },
+      tsTint: { value: new THREE.Color(sl.tint || '#ffffff') },
+    });
+  }
+  if (opts.snow) {
+    const T = setOf('snow');
+    defines.TP_SNOW = '';
+    Object.assign(u, { snC: { value: T.c }, snN: { value: T.n }, snO: { value: T.o }, snAmt: { value: opts.snow }, snSpark: { value: opts.sparkle ?? 1 } });
+  } else if (opts.sparkle) {
+    defines.TP_SPARK = '';
+    u.snSparkOnly = { value: opts.sparkle };
+  }
+  m.userData.tpUniforms = u;
+  patch(m, defines);
+  surfCache.set(key, m);
+  return m;
+}
+
+// Fine surface detail for plain painted/plastic materials (object space so it doesn't swim on moving parts).
+export function addDetail(m, strength = 1, scale = 1.3) {
+  const S = setOf('detail');
+  m.userData.tpUniforms = {
+    tpC: { value: S.c }, tpN: { value: S.n }, tpO: { value: S.o },
+    tpScale: { value: scale }, tpNStr: { value: SURFACES.detail.normal * strength }, tpVar: { value: 0.0 },
+  };
+  patch(m, { TP_OBJECT: '' });
+  return m;
+}
+
+// Snow-covered evergreen branch cards (alpha tested)
+const cardCache = new Map();
+export function foliage(kind = 'needles', color = '#ffffff') {
+  const key = kind + color;
+  if (!cardCache.has(key)) {
+    const m = new THREE.MeshStandardMaterial({
+      map: tex(`${kind}.png`, true, false), color, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85,
+    });
+    // light passing through needles: soften the dark back faces a little
+    m.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>',
+        '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse += diffuseColor.rgb * 0.04;');
+    };
+    cardCache.set(key, m);
+  }
+  return cardCache.get(key);
+}
+
+// ------------------------------------------------------------------ molten lava
+// Flowing, self-lit lava with a dark cooling crust that cracks open to show the glow beneath.
+export function lavaMaterial() {
+  const u = {
+    lavaTime: { value: 0 },
+    lavaCol: { value: tex('lava_c.jpg', true) },
+    lavaNoise: { value: tex('lava_noise.jpg') },
+  };
+  const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.8, emissive: '#ffffff', side: THREE.DoubleSide });
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vLavaPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLavaPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 vLavaPos;
+        uniform float lavaTime; uniform sampler2D lavaCol; uniform sampler2D lavaNoise;
+        float lavaCrust; vec3 lavaHot;`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        {
+          vec2 uv = vLavaPos.xz * 0.07;
+          vec2 flow = vec2(lavaTime * 0.011, lavaTime * 0.017);
+          float n1 = texture2D(lavaNoise, uv * 0.6 + flow).r;
+          float n2 = texture2D(lavaNoise, uv * 1.7 - flow * 1.4 + n1 * 0.25).r;
+          float n3 = texture2D(lavaNoise, uv * 4.3 + flow * 2.0).r;
+          vec3 lc = texture2D(lavaCol, uv * 1.6 + flow * 0.6 + (n1 - 0.5) * 0.2).rgb;
+          float c = n2 * 0.65 + n1 * 0.35 + (n3 - 0.5) * 0.18;
+          lavaCrust = smoothstep(0.4, 0.48, c);
+          float pulse = 0.85 + 0.15 * sin(lavaTime * 1.3 + n1 * 6.0);
+          lavaHot = (lc * lc * vec3(2.6, 0.9, 0.25) + vec3(0.7, 0.12, 0.02)) * pulse;
+          // edges of crust plates glow orange
+          float rim = smoothstep(0.33, 0.4, c) * (1.0 - lavaCrust);
+          lavaHot += vec3(1.6, 0.45, 0.06) * rim;
+          diffuseColor.rgb = mix(vec3(0.35, 0.06, 0.01), vec3(0.05, 0.04, 0.04), lavaCrust);
+        }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.35, 0.95, lavaCrust);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance = mix(lavaHot, lavaHot * 0.02, lavaCrust);');
+  };
+  m.customProgramCacheKey = () => 'lava';
+  m.userData.update = (t) => { u.lavaTime.value = t; };
+  return m;
+}
+
+// Lumpy natural rock geometry (noise-displaced sphere), cached variants.
+const rockGeoCache = new Map();
+export function rockGeometry(variant = 0) {
+  if (rockGeoCache.has(variant)) return rockGeoCache.get(variant);
+  const g = new THREE.IcosahedronGeometry(1, 4);
+  const p = g.attributes.position;
+  const v = new THREE.Vector3();
+  const s = variant * 13.7;
+  const n = (x, y, z) => Math.sin(x * 1.7 + s) * Math.sin(y * 2.3 + s * 0.5) * Math.sin(z * 1.9 + s * 0.3);
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    let d = 1 + n(v.x * 1.3, v.y * 1.3, v.z * 1.3) * 0.28 + n(v.x * 3.1, v.y * 3.1, v.z * 3.1) * 0.12 + n(v.x * 7, v.y * 7, v.z * 7) * 0.04;
+    // flatten the bottom and make faceted planes like fractured stone
+    v.multiplyScalar(d);
+    if (v.y < -0.35) v.y = -0.35 + (v.y + 0.35) * 0.3;
+    p.setXYZ(i, v.x, v.y * 0.75, v.z);
+  }
+  g.computeVertexNormals();
+  rockGeoCache.set(variant, g);
+  return g;
+}
+
+// Soft, billowy smoke sprite texture (procedural)
+let smokeTex = null;
+export function smokeTexture() {
+  if (smokeTex) return smokeTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  for (let i = 0; i < 60; i++) {
+    const x = 64 + (Math.random() - 0.5) * 50, y = 64 + (Math.random() - 0.5) * 50, r = 12 + Math.random() * 26;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, 'rgba(255,255,255,0.12)');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 128, 128);
+  }
+  smokeTex = new THREE.CanvasTexture(c);
+  return smokeTex;
+}

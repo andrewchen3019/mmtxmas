@@ -2,12 +2,17 @@
 // plus loading / preparing the Blender models (Mini Fergs + the Mew Mew sleigh).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { addDetail, surface } from './materials.js';
+import { makeConifer } from './flora.js';
 
 const matCache = new Map();
 export function mat(color, opts = {}) {
   const key = color + JSON.stringify(opts);
   if (!matCache.has(key)) {
-    matCache.set(key, new THREE.MeshStandardMaterial({ color, roughness: 0.8, metalness: 0, ...opts }));
+    const m = new THREE.MeshStandardMaterial({ color, roughness: 0.8, metalness: 0, ...opts });
+    // every plain material gets a little real-world surface detail (no perfectly flat CG plastic)
+    if (!opts.emissive && !opts.transparent) addDetail(m, opts.metalness > 0.3 ? 0.4 : 1);
+    matCache.set(key, m);
   }
   return matCache.get(key);
 }
@@ -23,10 +28,25 @@ function mesh(geo, material, x = 0, y = 0, z = 0) {
 }
 
 // ---------------------------------------------------------------- Santa hat
+let velvet = null, fur = null;
+function hatVelvet() {
+  velvet ??= surface('fabric', {
+    object: true, scale: 0.06, color: '#b3121b', normal: 1.2,
+    physical: { sheen: 1, sheenColor: new THREE.Color('#ff5a5a'), sheenRoughness: 0.45, roughness: 0.75 },
+  });
+  return velvet;
+}
+function hatFur() {
+  fur ??= surface('snow', {
+    object: true, scale: 0.12, color: '#f2f0ea', normal: 2.5,
+    physical: { sheen: 1, sheenColor: new THREE.Color('#ffffff'), sheenRoughness: 0.8, roughness: 1 },
+  });
+  return fur;
+}
 export function makeSantaHat(size = 1) {
   const g = new THREE.Group();
-  const red = mat('#d32f2f', { roughness: 0.9 });
-  const white = mat('#f5f5f5', { roughness: 1 });
+  const red = hatVelvet();
+  const white = hatFur();
   // Cone made of 3 segments so it flops over to one side
   const seg = [
     { r0: 0.5, r1: 0.36, h: 0.42, tilt: 0.12 },
@@ -56,59 +76,144 @@ export function makeSantaHat(size = 1) {
 
 // ---------------------------------------------------------------- Present
 const presentPalettes = [
-  ['#c62828', '#ffd54f'], ['#2e7d32', '#e53935'], ['#1565c0', '#eeeeee'],
-  ['#6a1b9a', '#ffd54f'], ['#f9a825', '#c62828'], ['#eeeeee', '#2e7d32'],
+  ['#b71c1c', '#e8c25a', 'stripes'], ['#1b5e20', '#d32f2f', 'dots'], ['#0d47a1', '#e0e0e0', 'flakes'],
+  ['#4a148c', '#e8c25a', 'stars'], ['#e8c25a', '#b71c1c', 'dots'], ['#f2efe8', '#1b5e20', 'stripes'],
 ];
+const paperCache = new Map();
+function wrappingPaper(base, accent, pattern) {
+  const key = base + accent + pattern;
+  if (paperCache.has(key)) return paperCache.get(key);
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = base;
+  g.fillRect(0, 0, 256, 256);
+  g.fillStyle = accent;
+  g.strokeStyle = accent;
+  if (pattern === 'stripes') {
+    g.lineWidth = 14;
+    for (let i = -256; i < 512; i += 48) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 256, 256); g.stroke(); }
+  } else if (pattern === 'dots') {
+    for (let y = 16; y < 256; y += 32) for (let x = (y / 32) % 2 ? 32 : 16; x < 256; x += 32) { g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); }
+  } else if (pattern === 'flakes') {
+    g.lineWidth = 3;
+    for (let y = 32; y < 256; y += 64) for (let x = (y / 64) % 2 ? 64 : 32; x < 256; x += 64) {
+      for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3; g.beginPath(); g.moveTo(x - Math.cos(a) * 14, y - Math.sin(a) * 14); g.lineTo(x + Math.cos(a) * 14, y + Math.sin(a) * 14); g.stroke(); }
+    }
+  } else {
+    for (let y = 32; y < 256; y += 64) for (let x = (y / 64) % 2 ? 64 : 32; x < 256; x += 64) {
+      g.beginPath();
+      for (let i = 0; i < 10; i++) { const r = i % 2 ? 5 : 13, a = i * Math.PI / 5 - Math.PI / 2; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
+      g.fill();
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  const m = new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.38, clearcoat: 0.35, clearcoatRoughness: 0.4 });
+  paperCache.set(key, m);
+  return m;
+}
+const ribbonCache = new Map();
+function ribbonMat(color) {
+  if (!ribbonCache.has(color)) {
+    ribbonCache.set(color, new THREE.MeshPhysicalMaterial({
+      color, roughness: 0.3, metalness: 0.2, sheen: 1, sheenColor: new THREE.Color(color).multiplyScalar(1.4), sheenRoughness: 0.3,
+    }));
+  }
+  return ribbonCache.get(color);
+}
 export function makePresent(size = 0.5, paletteIndex = 0) {
-  const [box, ribbon] = presentPalettes[paletteIndex % presentPalettes.length];
+  const [box, ribbon, pattern] = presentPalettes[paletteIndex % presentPalettes.length];
   const g = new THREE.Group();
   const s = size;
-  g.add(mesh(new THREE.BoxGeometry(s, s * 0.8, s), mat(box, { roughness: 0.5 }), 0, s * 0.4, 0));
-  const rm = mat(ribbon, { roughness: 0.35, metalness: 0.3 });
-  g.add(mesh(new THREE.BoxGeometry(s * 1.02, s * 0.82, s * 0.16), rm, 0, s * 0.4, 0));
-  g.add(mesh(new THREE.BoxGeometry(s * 0.16, s * 0.82, s * 1.02), rm, 0, s * 0.4, 0));
+  const body = new THREE.Mesh(new RoundedBox(s, s * 0.8, s, s * 0.03), wrappingPaper(box, ribbon, pattern));
+  body.position.y = s * 0.4;
+  body.castShadow = true;
+  body.receiveShadow = true;
+  g.add(body);
+  const rm = ribbonMat(ribbon);
+  g.add(mesh(new THREE.BoxGeometry(s * 1.012, s * 0.812, s * 0.14), rm, 0, s * 0.4, 0));
+  g.add(mesh(new THREE.BoxGeometry(s * 0.14, s * 0.812, s * 1.012), rm, 0, s * 0.4, 0));
   for (const a of [0.7, -0.7]) {
-    const loop = mesh(new THREE.TorusGeometry(s * 0.16, s * 0.05, 8, 16), rm, a * s * 0.18, s * 0.86, 0);
+    const loop = mesh(new THREE.TorusGeometry(s * 0.15, s * 0.035, 8, 20), rm, a * s * 0.17, s * 0.85, 0);
     loop.rotation.y = Math.PI / 2;
     loop.rotation.x = a;
+    loop.scale.set(1, 1, 0.45);
     g.add(loop);
   }
+  const knot = mesh(new THREE.SphereGeometry(s * 0.06, 10, 8), rm, 0, s * 0.82, 0);
+  g.add(knot);
   return g;
+}
+
+// Box with softly rounded edges (cardboard corners catch the light)
+class RoundedBox extends THREE.BoxGeometry {
+  constructor(w, h, d, r) {
+    super(w, h, d, 6, 6, 6);
+    const p = this.attributes.position;
+    const v = new THREE.Vector3();
+    const hw = w / 2 - r, hh = h / 2 - r, hd = d / 2 - r;
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i);
+      const c = new THREE.Vector3(THREE.MathUtils.clamp(v.x, -hw, hw), THREE.MathUtils.clamp(v.y, -hh, hh), THREE.MathUtils.clamp(v.z, -hd, hd));
+      const dlt = v.clone().sub(c);
+      if (dlt.lengthSq() > 0) v.copy(c).add(dlt.normalize().multiplyScalar(r));
+      p.setXYZ(i, v.x, v.y, v.z);
+    }
+    this.computeVertexNormals();
+  }
 }
 
 // ---------------------------------------------------------------- Christmas tree
 export function makeChristmasTree(height = 3.2, withLight = true) {
   const g = new THREE.Group();
-  const trunk = mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.5, 10), mat('#5d4037'), 0, 0.25, 0);
-  g.add(trunk);
-  const pot = mesh(new THREE.CylinderGeometry(0.32, 0.26, 0.38, 14), mat('#b71c1c', { roughness: 0.4 }), 0, 0.19, 0);
-  g.add(pot);
-  const green = mat('#1b5e20', { roughness: 0.9 });
-  const layers = 4;
-  const ornColors = ['#ff1744', '#ffd600', '#2979ff', '#e040fb', '#ffffff', '#ff9100'];
-  for (let i = 0; i < layers; i++) {
-    const t = i / layers;
-    const r = (1 - t * 0.72) * height * 0.33;
-    const h = height * 0.36;
-    const y = 0.45 + t * height * 0.68;
-    const cone = mesh(new THREE.ConeGeometry(r, h, 18), green, 0, y + h / 2, 0);
-    g.add(cone);
-    // ornaments around the cone rim
-    const n = Math.round(9 - i * 1.6);
-    for (let k = 0; k < n; k++) {
-      const a = (k / n) * Math.PI * 2 + i;
-      const c = ornColors[(k + i) % ornColors.length];
-      const orn = mesh(new THREE.SphereGeometry(0.07 + 0.02 * (i === 0), 8, 6), glow(c, 0.9), Math.cos(a) * r * 0.9, y + 0.12, Math.sin(a) * r * 0.9);
-      g.add(orn);
-    }
+  // tree stand + skirt
+  const stand = mesh(new THREE.CylinderGeometry(0.3, 0.36, 0.22, 20), new THREE.MeshPhysicalMaterial({ color: '#7a0f12', roughness: 0.35, clearcoat: 0.6 }), 0, 0.11, 0);
+  g.add(stand);
+  const skirt = mesh(new THREE.CylinderGeometry(0.95, 1.05, 0.05, 32), surface('fabric', { object: true, scale: 0.12, color: '#9e1b20', physical: { sheen: 1, sheenColor: new THREE.Color('#ff8080'), sheenRoughness: 0.5 } }), 0, 0.025, 0);
+  skirt.receiveShadow = true;
+  g.add(skirt);
+  const trim = mesh(new THREE.TorusGeometry(1.0, 0.05, 8, 40), hatFur(), 0, 0.05, 0);
+  trim.rotation.x = Math.PI / 2;
+  g.add(trim);
+  const tree = makeConifer(height, { snow: false, variant: 3, density: 1.35, width: 0.95, tint: '#d8ecd0' });
+  tree.position.y = 0.12;
+  g.add(tree);
+  const H = height, base = 0.12;
+  const radiusAt = (y) => Math.max(0.05, (1 - (y - base) / H) * H * 0.36 + 0.02);
+  // glass baubles: shiny, reflective
+  const ornColors = ['#c62828', '#f9a825', '#1565c0', '#8e24aa', '#e0e0e0', '#ef6c00', '#2e7d32'];
+  const ornMats = ornColors.map((c) => new THREE.MeshPhysicalMaterial({ color: c, metalness: 0.85, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05 }));
+  const ornGeo = new THREE.SphereGeometry(1, 16, 12);
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < Math.round(26 * H / 3.2); i++) {
+    const t = 0.08 + rnd() * 0.8;
+    const y = base + t * H;
+    const r = radiusAt(y) * (0.8 + rnd() * 0.12);
+    const a = rnd() * Math.PI * 2;
+    const o = mesh(ornGeo, ornMats[i % ornMats.length], Math.cos(a) * r, y - 0.06, Math.sin(a) * r);
+    o.scale.setScalar(0.055 + rnd() * 0.035);
+    g.add(o);
   }
+  // spiral string of warm fairy lights (one instanced mesh)
+  const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.022, 6, 4), new THREE.MeshStandardMaterial({ color: '#ffd9a0', emissive: '#ffb347', emissiveIntensity: 6 }), 160);
+  for (let i = 0; i < 160; i++) {
+    const t = i / 160;
+    const y = base + 0.15 + t * H * 0.85;
+    const r = radiusAt(y) * 0.86;
+    const a = t * Math.PI * 2 * 7;
+    bulbs.setMatrixAt(i, new THREE.Matrix4().makeTranslation(Math.cos(a) * r, y - 0.05, Math.sin(a) * r));
+  }
+  g.add(bulbs);
   // star
-  const star = new THREE.Mesh(starGeometry(0.28, 0.12, 0.08), glow('#ffd600', 2.5));
-  star.position.y = 0.45 + height * 0.68 + height * 0.36 * 0.75 + 0.22;
+  const star = new THREE.Mesh(starGeometry(0.24, 0.1, 0.07), new THREE.MeshStandardMaterial({ color: '#ffe082', emissive: '#ffc400', emissiveIntensity: 4, metalness: 0.6, roughness: 0.3 }));
+  star.position.y = base + H + 0.18;
   g.add(star);
   g.userData.star = star;
   if (withLight) {
-    const light = new THREE.PointLight('#ffcc80', 6, 9, 1.6);
+    const light = new THREE.PointLight('#ffb870', 6, 9, 1.6);
     light.position.y = height * 0.6;
     g.add(light);
     g.userData.light = light;
@@ -135,8 +240,12 @@ export function starGeometry(outer, inner, depth) {
 // is Christmas, a Santa hat instead of the black beret. Origin at the feet, facing +Z.
 export function makeBearGuard() {
   const g = new THREE.Group();
-  const fur = mat('#9a5b2c', { roughness: 1 });
-  const furLight = mat('#c58a55', { roughness: 1 });
+  const plush = (c) => surface('fabric', {
+    object: true, scale: 0.05, color: c, normal: 2.2,
+    physical: { sheen: 1, sheenColor: new THREE.Color(c).offsetHSL(0, 0, 0.25), sheenRoughness: 0.55, roughness: 1 },
+  });
+  const fur = plush('#8a4f24');
+  const furLight = plush('#c08550');
   const black = mat('#141414', { roughness: 0.7 });
   const gunMat = mat('#4a4d52', { roughness: 0.45, metalness: 0.6 });
   const gunDark = mat('#2b2d31', { roughness: 0.5, metalness: 0.5 });
@@ -329,8 +438,15 @@ export function makeFergs(h = 1) {
   root.traverse((o) => {
     if (o.isMesh) {
       o.castShadow = true;
-      o.material = o.material.clone();
-      o.material.roughness = Math.max(0.55, o.material.roughness);
+      o.receiveShadow = true;
+      const src = o.material;
+      const m = new THREE.MeshPhysicalMaterial({
+        color: src.color, map: src.map, normalMap: src.normalMap, vertexColors: src.vertexColors,
+        roughness: Math.max(0.45, src.roughness ?? 0.5), metalness: 0,
+        clearcoat: 0.55, clearcoatRoughness: 0.35, sheen: 0.3, sheenColor: new THREE.Color('#d8ffd0'), sheenRoughness: 0.6,
+      });
+      addDetail(m, 0.7, 0.25);
+      o.material = m;
     }
   });
   root.updateMatrixWorld(true);
