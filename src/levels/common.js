@@ -459,3 +459,19 @@ function place(B, g, x, z, rotY, w, d, h, occlude = false) {
 }
 
 export { makeSantaHat };
+
+// Build furniture with the y = 0 helpers into a scratch builder, then move it all to (ox, oy, oz).
+export function furnish(B, fn, ox = 0, oy = 0, oz = 0) {
+  const F = new (B.constructor)();
+  fn(F);
+  for (const c of F.scene.children.slice()) { c.position.x += ox; c.position.y += oy; c.position.z += oz; B.scene.add(c); }
+  for (const c of F.colliders) {
+    c.min.x += ox; c.max.x += ox; c.min.y += oy; c.max.y += oy; c.min.z += oz; c.max.z += oz;
+    if (c.obb) { c.obb.cx += ox; c.obb.cz += oz; }
+    if (c.cyl) { c.cyl.x += ox; c.cyl.z += oz; }
+    B.colliders.push(c);
+  }
+  for (const h of F.hiding) B.hiding.push({ ...h, x: h.x + ox, z: h.z + oz, y: (h.y ?? 0) + oy });
+  for (const t of F.treeSpots) B.treeSpots.push({ ...t, x: t.x + ox, z: t.z + oz, y: (t.y ?? 0) + oy });
+  for (const a of F.animated) B.animated.push(a);
+}

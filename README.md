@@ -33,7 +33,7 @@ The sleigh flies like a plane, about 7,500 ft above Animal Land, and the HUD sho
 airspeed and heading. Below is a satellite-style view of a snowy winter landscape at night: city
 and town lights, roads, forests, farmland, frozen lakes and seas with pack ice, the Frostpaw
 mountains and the glowing lava of Mount Roarfire, all stretching to a flat, hazy horizon. The
-weather changes with the region: snow over the city, freezing rain over Lion University, embers
+weather changes with the region: snow over the city and Lion University, embers
 around the volcano and a blizzard over the peaks. The world wraps around, so you can keep flying.
 
 Clicking a beacon plays a short **establishing shot** of the place, with an info card (time,
@@ -59,17 +59,26 @@ temperature, weather, guards and the briefing). Press **Start sneaking** when yo
 
 **The four scenes**
 
-1. **Mew Mew City Apartments.** A street surrounded by skyscrapers, and an apartment building with a
-   lobby, a hallway and five apartments. There is a front door and two side doors.
-2. **Lion University.** A gothic campus (inspired by Duke University's West Campus) with a guarded
-   gate, a quad, cloisters, a library, a chapel with a tall tower, and gardens with a frozen,
-   slippery pond.
-3. **Mount Roarfire Observatory.** Climb the volcano. Rivers of lava wrap around it, and you cross
-   them on bridges or by jumping across stepping stones. Lava sends you back to the last safe spot,
-   and the guards won't step in it either.
-4. **Frostpaw Mountain Lodge.** Climb rocky and icy ledges, cross a bottomless crevasse, and choose
-   between a guarded staircase and a tricky ledge climb to reach the lodge at the summit. Long falls
-   hurt.
+1. **Mew Mew Tower.** A twisting white tower modelled on Vancouver House (BIG), standing on a snowy
+   plaza beside an elevated highway, in a Manhattan-style grid of art-deco setbacks, glass towers,
+   pencil-thin supertalls and brick walk-ups with water tanks. Take the low-rise lift from the lobby
+   to the Sky Lounge on floor 20, cross the lounge to the penthouse lift and ride it to floor 49:
+   the tree is in one of the four penthouses.
+2. **Lion University.** Duke University's West Campus, laid out from the campus map: the Chapel and
+   its tower, the Abele quad and bus loop, the residential quads of Duke stone, Brodhead, Perkins
+   Library, Allen, Social Sciences, Soc Psych and Old Chem. The tree is in a second-floor dorm room
+   in the Craven quad (house BB): through the gothic doorway, past the Magnolia Commons mural and
+   up the stairs.
+3. **Mount Roarfire Observatory.** Climb the volcano. Rivers of flowing lava wrap around it and the
+   crater and the hottest pools erupt in lava fountains. Cross on railed bridges or jump the stepping
+   stones. Lava sends you back to the last safe spot, and the guards won't step in it either.
+4. **Pika's Castle.** A baronial castle modelled on Balintore Castle, on the summit of a jagged,
+   snowy mountain. Climb the switchback trail, go in through the Jacobean doorway and search the
+   entrance hall, the double-height Great Hall, the drawing room, library and dining room.
+
+Every scene has footsteps that match the ground (snow, stone, wood, carpet, tile, metal, gravel),
+lifts with working doors and call buttons, ambient sound (city traffic, wind, a crackling hearth,
+lava rumble and fountains), and footprints wherever Fergs walks through snow.
 
 Deliver all four presents to finish the game.
 

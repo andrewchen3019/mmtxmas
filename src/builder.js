@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mat, glow, makeChristmasTree, makeSantaHat } from './models.js';
 import { surface } from './materials.js';
 import { makeShrub, makeConifer } from './flora.js';
+import { obbCollider, cylCollider } from './collide.js';
 
 // Soft additive cone of light under a lamp: makes the light visible in the night haze.
 const beamMat = new THREE.ShaderMaterial({
@@ -43,11 +44,14 @@ export class Builder {
     this.lavas = [];       // hazard shapes
     this.ices = [];        // {minX,maxX,minZ,maxZ,y}
     this.animated = [];    // objects with userData.update(t, dt)
+    this.movers = [];      // {update(dt, lvl), reset?(lvl)} run before the player (lifts)
+    this.interactables = []; // {prompt(lvl) -> html|null, act(lvl)}
+    this.zones = [];       // footstep surface zones {minX,maxX,minZ,maxZ,minY,maxY,surf}
     this.terrainFn = null;
   }
 
   // Axis aligned box. (x, z) = center, y = bottom.
-  box(x, y, z, w, h, d, material, { collide = true, occlude = true, shadow = true, rotY = 0 } = {}) {
+  box(x, y, z, w, h, d, material, { collide = true, occlude = true, shadow = true, rotY = 0, surf } = {}) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof material === 'string' ? mat(material) : material);
     m.position.set(x, y + h / 2, z);
     m.rotation.y = rotY;
@@ -58,28 +62,23 @@ export class Builder {
       const c = Math.abs(Math.cos(rotY)), s = Math.abs(Math.sin(rotY));
       if (Math.min(c, s) < 0.01) {
         const hw = (w * c + d * s) / 2, hd = (w * s + d * c) / 2;
-        this.colliders.push({ min: new THREE.Vector3(x - hw, y, z - hd), max: new THREE.Vector3(x + hw, y + h, z + hd), occlude });
+        this.colliders.push({ min: new THREE.Vector3(x - hw, y, z - hd), max: new THREE.Vector3(x + hw, y + h, z + hd), occlude, surf });
       } else {
-        // rotated box: approximate with a row of small axis-aligned boxes along its length
-        const long = Math.max(w, d), short = Math.min(w, d);
-        const k = Math.max(1, Math.ceil(long / Math.max(short, 0.4)));
-        const ax = w >= d ? new THREE.Vector3(Math.cos(rotY), 0, -Math.sin(rotY)) : new THREE.Vector3(Math.sin(rotY), 0, Math.cos(rotY));
-        const seg = long / k;
-        const half = (Math.max(seg, short) * (c + s)) / 2 * 0.75;
-        for (let i = 0; i < k; i++) {
-          const t = -long / 2 + (i + 0.5) * seg;
-          const px = x + ax.x * t, pz = z + ax.z * t;
-          this.colliders.push({ min: new THREE.Vector3(px - half, y, pz - half), max: new THREE.Vector3(px + half, y + h, pz + half), occlude });
-        }
+        this.colliders.push(obbCollider(x, z, w, d, rotY, y, y + h, { occlude, surf }));
       }
     }
     return m;
   }
 
   // invisible blocker
-  block(minX, minY, minZ, maxX, maxY, maxZ, occlude = false) {
-    this.colliders.push({ min: new THREE.Vector3(minX, minY, minZ), max: new THREE.Vector3(maxX, maxY, maxZ), occlude });
+  block(minX, minY, minZ, maxX, maxY, maxZ, occlude = false, surf) {
+    this.colliders.push({ min: new THREE.Vector3(minX, minY, minZ), max: new THREE.Vector3(maxX, maxY, maxZ), occlude, surf });
   }
+  // invisible rotated box blocker
+  oblock(cx, cz, w, d, a, y0, y1, occlude = false, surf) { this.colliders.push(obbCollider(cx, cz, w, d, a, y0, y1, { occlude, surf })); }
+  // invisible upright cylinder blocker
+  cyl(x, z, r, y0, y1, occlude = false, surf) { this.colliders.push(cylCollider(x, z, r, y0, y1, { occlude, surf })); }
+  zone(minX, minZ, maxX, maxZ, surf, minY = -1e9, maxY = 1e9) { this.zones.push({ minX, minZ, maxX, maxZ, surf, minY, maxY }); }
 
   // Wall running along X at depth z, from x1 to x2, with door gaps [[a,b], ...]
   wallX(z, x1, x2, h, material, gaps = [], t = 0.3, y0 = 0) {
@@ -126,7 +125,9 @@ export class Builder {
     g.position.set(x, yy, z);
     g.rotation.y = (x * 13 + z * 7) % 6.28;
     this.scene.add(g);
-    this.hiding.push({ x, z, r: r * 0.95, y: yy });
+    // a solid woody core you bump into; sneak up close against it to hide in the leaves
+    this.colliders.push(cylCollider(x, z, r * 0.72, yy, yy + r * 1.2, { occlude: false, surf: 'leaves' }));
+    this.hiding.push({ x, z, r: r * 0.72 + 0.5, y: yy });
     return g;
   }
 
@@ -207,7 +208,7 @@ export class Builder {
     const l = new THREE.PointLight(color, intensity * 2.6, 18, 1.5);
     l.position.set(x, yy + h - 0.1, z);
     this.scene.add(l);
-    this.colliders.push({ min: new THREE.Vector3(x - 0.12, yy, z - 0.12), max: new THREE.Vector3(x + 0.12, yy + h, z + 0.12), occlude: false });
+    this.colliders.push(cylCollider(x, z, 0.2, yy, yy + h, { occlude: false, surf: 'metal' }));
     return l;
   }
 
@@ -217,8 +218,7 @@ export class Builder {
     t.position.set(x, y ?? this.groundAt(x, z) - 0.1, z);
     t.rotation.y = (x * 7 + z * 13) % 6.28;
     this.scene.add(t);
-    const r = 0.25;
-    this.colliders.push({ min: new THREE.Vector3(x - r, t.position.y, z - r), max: new THREE.Vector3(x + r, t.position.y + h, z + r), occlude: true });
+    this.colliders.push(cylCollider(x, z, Math.max(0.3, h * 0.06), t.position.y, t.position.y + h, { occlude: true }));
     return t;
   }
 
@@ -256,7 +256,7 @@ export class Builder {
     g.add(hat);
     g.position.set(x, yy, z);
     this.scene.add(g);
-    this.colliders.push({ min: new THREE.Vector3(x - 0.4, yy, z - 0.4), max: new THREE.Vector3(x + 0.4, yy + 1.8, z + 0.4), occlude: false });
+    this.colliders.push(cylCollider(x, z, 0.45, yy, yy + 1.8, { occlude: false, surf: 'snow' }));
     return g;
   }
 }

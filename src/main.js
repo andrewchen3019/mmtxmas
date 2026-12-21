@@ -128,8 +128,8 @@ const game = {
     const mins = Math.round((performance.now() - this.startTime) / 60000);
     audio.success();
     ui.overlay('🎅 Merry Christmas, Animal Land! 🎄', `
-      <p>Every present has been delivered! Mew Mew City, Lion University, the volcano observatory and the
-      snowy mountain lodge will all wake up to a surprise under their Christmas trees.</p>
+      <p>Every present has been delivered! Mew Mew Tower, Lion University, the volcano observatory and
+      Pika's Castle will all wake up to a surprise under their Christmas trees.</p>
       <p>The bear security guards never figured out who did it… 🐻🎅</p>
       <p>Mini Fergs flies the Mew Mew sleigh home across the starry sky.</p>
       <p style="margin-top:14px">⏱️ Time: <b>${mins} min</b> &nbsp; 🚨 Times arrested: <b>${this.arrests}</b></p>`, [
@@ -158,7 +158,7 @@ async function boot() {
     <p>It's Christmas Eve in <b>Animal Land</b>, and Mini Fergs the frog has a sleigh full of presents!</p>
     <p>Fly the Mew Mew sleigh high above the snowy countryside and click the glowing red beacons on the ground to land.
     At each place, sneak past the <b>bear security guards</b>, find the hidden <b>Christmas tree</b> and leave a present under it.</p>
-    <p>🏙️ Mew Mew City &nbsp; 🏰 Lion University &nbsp; 🌋 Volcano Observatory &nbsp; 🏔️ Mountain Lodge</p>
+    <p>🏙️ Mew Mew Tower &nbsp; 🎓 Lion University &nbsp; 🌋 Volcano Observatory &nbsp; 🏰 Pika's Castle</p>
     <div class="controls">
       <kbd>W / S</kbd><span>Throttle up / down</span>
       <kbd>A / D</kbd><span>Bank left / right to turn</span>

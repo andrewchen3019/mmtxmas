@@ -346,37 +346,52 @@ export function lavaMaterial() {
     lavaNoise: { value: tex('lava_noise.jpg') },
   };
   const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.8, emissive: '#ffffff', side: THREE.DoubleSide });
+  // Geometry may carry a `lavaFlow` attribute (world-space flow velocity in m/s, xz); the surface is
+  // advected along it with a two-phase flow map, so channels visibly stream downhill / round the cone.
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vLavaPos;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLavaPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vLavaPos; varying vec2 vLavaFlow; attribute vec2 lavaFlow;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLavaPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vLavaFlow = lavaFlow;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vLavaPos;
+        varying vec3 vLavaPos; varying vec2 vLavaFlow;
         uniform float lavaTime; uniform sampler2D lavaCol; uniform sampler2D lavaNoise;
-        float lavaCrust; vec3 lavaHot;`)
+        float lavaCrust; vec3 lavaHot;
+        // one phase of the flow-mapped lava field
+        vec4 lavaField(vec2 uv, vec2 flow, float ph, float t) {
+          vec2 o = flow * ph;
+          vec2 drift = vec2(t * 0.013, t * 0.019);
+          float n1 = texture2D(lavaNoise, uv * 0.6 - o * 0.6 + drift).r;
+          float n2 = texture2D(lavaNoise, uv * 1.7 - o * 1.7 - drift * 1.6 + n1 * 0.25).r;
+          float n3 = texture2D(lavaNoise, uv * 4.3 - o * 3.0 + drift * 2.4).r;
+          vec3 lc = texture2D(lavaCol, uv * 1.6 - o * 1.2 + (n1 - 0.5) * 0.2).rgb;
+          return vec4(lc, n2 * 0.65 + n1 * 0.35 + (n3 - 0.5) * 0.18);
+        }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         {
           vec2 uv = vLavaPos.xz * 0.07;
-          vec2 flow = vec2(lavaTime * 0.011, lavaTime * 0.017);
-          float n1 = texture2D(lavaNoise, uv * 0.6 + flow).r;
-          float n2 = texture2D(lavaNoise, uv * 1.7 - flow * 1.4 + n1 * 0.25).r;
-          float n3 = texture2D(lavaNoise, uv * 4.3 + flow * 2.0).r;
-          vec3 lc = texture2D(lavaCol, uv * 1.6 + flow * 0.6 + (n1 - 0.5) * 0.2).rgb;
-          float c = n2 * 0.65 + n1 * 0.35 + (n3 - 0.5) * 0.18;
-          lavaCrust = smoothstep(0.4, 0.48, c);
-          float pulse = 0.85 + 0.15 * sin(lavaTime * 1.3 + n1 * 6.0);
-          lavaHot = (lc * lc * vec3(2.6, 0.9, 0.25) + vec3(0.7, 0.12, 0.02)) * pulse;
-          // edges of crust plates glow orange
-          float rim = smoothstep(0.33, 0.4, c) * (1.0 - lavaCrust);
-          lavaHot += vec3(1.6, 0.45, 0.06) * rim;
+          vec2 flow = vLavaFlow * 0.07 + vec2(0.004, 0.006);
+          const float P = 2.6;
+          float t0 = fract(lavaTime / P), t1 = fract(lavaTime / P + 0.5);
+          float w = abs(1.0 - 2.0 * t0);
+          vec4 A = lavaField(uv, flow, t0 * P, lavaTime);
+          vec4 Bf = lavaField(uv + 0.37, flow, t1 * P, lavaTime);
+          vec4 F = mix(A, Bf, 1.0 - w);
+          float c = (F.a - 0.5) * 1.45 + 0.5; // re-sharpen after blending the two phases
+          lavaCrust = smoothstep(0.43, 0.5, c);
+          // waves of heat travelling down the channel, and a slow breathing glow
+          float wave = 0.5 + 0.5 * sin(dot(vLavaPos.xz, normalize(vLavaFlow + 1e-4)) * 0.9 - lavaTime * 3.2 * min(1.0, length(vLavaFlow)));
+          float pulse = 0.8 + 0.2 * sin(lavaTime * 1.7 + c * 9.0) + 0.25 * wave;
+          lavaHot = (F.rgb * F.rgb * vec3(2.8, 0.95, 0.26) + vec3(0.75, 0.13, 0.02)) * pulse;
+          float rim = smoothstep(0.34, 0.42, c) * (1.0 - lavaCrust);
+          lavaHot += vec3(1.8, 0.5, 0.07) * rim * (0.8 + 0.4 * wave);
           diffuseColor.rgb = mix(vec3(0.35, 0.06, 0.01), vec3(0.05, 0.04, 0.04), lavaCrust);
         }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.35, 0.95, lavaCrust);')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance = mix(lavaHot, lavaHot * 0.02, lavaCrust);');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance = mix(lavaHot, lavaHot * 0.03, lavaCrust);');
   };
-  m.customProgramCacheKey = () => 'lava';
+  m.customProgramCacheKey = () => 'lava2';
   m.userData.update = (t) => { u.lavaTime.value = t; };
   return m;
 }

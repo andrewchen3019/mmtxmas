@@ -21,10 +21,10 @@ const CRUISE = 2300;               // default altitude (m), about 7,500 ft
 const FT = 3.28084;
 
 export const DESTINATIONS = [
-  { level: 'city', title: 'Apartment in Mew Mew City', place: 'Mew Mew City', x: WORLD.city.x, z: WORLD.city.z },
+  { level: 'city', title: 'Mew Mew Tower', place: 'Mew Mew City', x: WORLD.city.x, z: WORLD.city.z },
   { level: 'uni', title: 'Lion University', place: 'Lion University', x: WORLD.uni.x, z: WORLD.uni.z + 40 },
   { level: 'volcano', title: 'Volcano Observatory', place: 'Mount Roarfire', x: WORLD.observatory.x, z: WORLD.observatory.z },
-  { level: 'mountain', title: 'Snowy Mountain Lodge', place: 'Frostpaw Peaks', x: WORLD.lodge.x, z: WORLD.lodge.z },
+  { level: 'mountain', title: "Pika's Castle", place: 'Frostpaw Peaks', x: WORLD.lodge.x, z: WORLD.lodge.z },
 ];
 
 // ------------------------------------------------------------------ world data
@@ -476,28 +476,30 @@ export class Overworld {
     this.wrapped.push([g, V.x, V.z]);
   }
 
-  // Frostpaw Lodge on the summit, windows glowing
+  // Pika's Castle on the summit: a stone baronial castle with turrets, windows glowing
   buildLodge() {
     const Lp = WORLD.lodge;
     const g = new THREE.Group();
     const base = heightAt(Lp.x, Lp.z);
-    const logs = surface('logs', { scale: 4 });
+    const stone = surface('ashlar', { color: '#c8bca8', scale: 5, snow: 0.6 });
     const roofM = surface('slate', { snow: 1.5, scale: 5 });
     const lit = new THREE.MeshStandardMaterial({ color: '#2a1a0c', emissive: '#ffb050', emissiveIntensity: 3 });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(34, 10, 18), logs);
-    body.position.set(0, base + 4, 0);
-    g.add(body);
-    const shape = new THREE.Shape([new THREE.Vector2(-10.5, 0), new THREE.Vector2(10.5, 0), new THREE.Vector2(0, 8)]);
-    const rg = new THREE.ExtrudeGeometry(shape, { depth: 36, bevelEnabled: false });
-    rg.translate(0, 0, -18);
-    const roof = new THREE.Mesh(rg, roofM);
-    roof.rotation.y = Math.PI / 2;
-    roof.position.set(0, base + 9, 0);
-    g.add(roof);
+    const add = (geo, m, x, y, z) => { const me = new THREE.Mesh(geo, m); me.position.set(x, base + y, z); g.add(me); return me; };
+    add(new THREE.BoxGeometry(30, 14, 22), stone, 0, 5, 0);
+    const shape = new THREE.Shape([new THREE.Vector2(-12, 0), new THREE.Vector2(12, 0), new THREE.Vector2(0, 9)]);
+    const rg = new THREE.ExtrudeGeometry(shape, { depth: 31, bevelEnabled: false }); rg.translate(0, 0, -15.5);
+    add(rg, roofM, 0, 12, 0).rotation.y = Math.PI / 2;
+    // square tower and round turrets with conical roofs
+    add(new THREE.BoxGeometry(8, 26, 8), stone, -6, 11, 13);
+    add(new THREE.ConeGeometry(6.2, 7, 4), roofM, -6, 27.5, 13).rotation.y = Math.PI / 4;
+    for (const [x, z, r, h] of [[15, 11, 3, 20], [-15, 11, 3, 20], [15, -11, 3, 18], [-15, -11, 3, 18], [6, 13, 2.4, 22]]) {
+      add(new THREE.CylinderGeometry(r, r, h, 16), stone, x, h / 2 - 2, z);
+      add(new THREE.ConeGeometry(r * 1.25, r * 2.6, 16), roofM, x, h - 2 + r * 1.3, z);
+    }
     for (let i = -3; i <= 3; i++) {
       for (const side of [1, -1]) {
-        const w = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.6), lit);
-        w.position.set(i * 4.5, base + 5, side * 9.05);
+        const w = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 3), lit);
+        w.position.set(i * 4, base + 6, side * 11.05);
         if (side < 0) w.rotation.y = Math.PI;
         g.add(w);
       }
@@ -681,7 +683,7 @@ export class Overworld {
     const R = [
       [WORLD.volcano, 6500, { name: 'Mount Roarfire', weather: 'embers', haze: '#2a1a16', density: 1 / 22000 }],
       [WORLD.lodge, 7000, { name: 'Frostpaw Peaks', weather: 'blizzard', haze: '#46526e', density: 1 / 9000 }],
-      [WORLD.uni, 5000, { name: 'Lion University', weather: 'rain', haze: '#1d2535', density: 1 / 17000 }],
+      [WORLD.uni, 5000, { name: 'Lion University', weather: 'snow', haze: '#1d2535', density: 1 / 17000 }],
       [WORLD.city, 5000, { name: 'Mew Mew City', weather: 'snow', haze: '#262a3c', density: 1 / 20000 }],
     ];
     let best = null, bd = 1;

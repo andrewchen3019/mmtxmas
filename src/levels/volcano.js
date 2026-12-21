@@ -5,6 +5,7 @@ import { Builder } from '../builder.js';
 import { mat, glow } from '../models.js';
 import { surface, lavaMaterial, rockGeometry, smokeTexture } from '../materials.js';
 import { M } from './common.js';
+import { audio } from '../audio.js';
 
 const PEAK = 34;     // summit height
 const RAD = 80;      // base radius of the cone
@@ -95,6 +96,7 @@ export default {
       hemi: ['#a090c0', '#a04a20'], env: 1.25, exposure: 1.6, moonColor: '#b0b8ff',
       skyOpts: { glow: '#ff4a10', glowAmt: 0.55, milky: 0.8, stars: 0.9 },
       post: { bloom: 0.5, bloomThreshold: 1.0 },
+      ambience: 'lava', ground: 'gravel',
     };
     B.snowy = false;
 
@@ -118,9 +120,10 @@ export default {
     anim.userData.update = (t) => lavaMat.userData.update(t);
     B.animated.push(anim);
     // ring ribbons following the terrain
-    for (const ring of RINGS) {
+    for (const [ri, ring] of RINGS.entries()) {
       const seg = 180;
-      const pos = [], uv = [], idx = [];
+      const pos = [], uv = [], idx = [], flow = [];
+      const dir = ri % 2 ? 1 : -1, speed = 1.3 + ri * 0.3;
       for (let i = 0; i <= seg; i++) {
         const a = (i / seg) * Math.PI * 2 - Math.PI;
         for (const side of [-1, 1]) {
@@ -128,6 +131,7 @@ export default {
           const x = Math.cos(a) * rr, z = Math.sin(a) * rr;
           pos.push(x, height(x, z) + 0.18, z);
           uv.push(i / 6, side > 0 ? 1 : 0);
+          flow.push(-Math.sin(a) * dir * speed, Math.cos(a) * dir * speed);
         }
         if (i < seg) {
           const k = i * 2;
@@ -137,11 +141,12 @@ export default {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      g.setAttribute('lavaFlow', new THREE.Float32BufferAttribute(flow, 2));
       g.setIndex(idx);
       g.computeVertexNormals();
       const m = new THREE.Mesh(g, lavaMat);
       m.material.side = THREE.DoubleSide;
-      B.scene.add(m);
+      B.scene.add(m); B.animated.push(m); // keeps its flow attribute (not merged)
       // crossings
       for (const c of ring.crossings) {
         const x = Math.cos(c.a) * ring.r, z = Math.sin(c.a) * ring.r;
@@ -157,13 +162,22 @@ export default {
             const p = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.4, 2.6), plank);
             p.position.set(bx, top - 0.2, bz); p.rotation.y = rot; p.castShadow = p.receiveShadow = true;
             B.scene.add(p);
-            B.block(bx - 0.55, top - 4, bz - 0.55, bx + 0.55, top, bz + 0.55, false);
+            B.oblock(bx, bz, 0.66, 2.6, rot, top - 4, top, false, 'wood');
             for (const sd of [-1, 1]) {
               const post = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.5, 0.12), railM);
               post.position.set(bx - Math.sin(c.a) * sd * 1.25, top + 0.45, bz + Math.cos(c.a) * sd * 1.25);
               post.rotation.y = rot;
               B.scene.add(post);
             }
+          }
+          // hand rails along both sides (solid: no stepping off the bridge into the lava)
+          let tMin = 1e9, tMax = -1e9;
+          for (let t = -len / 2; t <= len / 2 + 0.01; t += 0.6) { const tp = rawHeight(x + Math.cos(c.a) * t, z + Math.sin(c.a) * t) + 0.3; tMin = Math.min(tMin, tp); tMax = Math.max(tMax, tp); }
+          for (const sd of [-1, 1]) {
+            const rx = x - Math.sin(c.a) * sd * 1.25, rz = z + Math.cos(c.a) * sd * 1.25;
+            B.oblock(rx, rz, len + 0.6, 0.22, rot, tMin - 4, tMax + 1.0, false, 'wood');
+            const bar = new THREE.Mesh(new THREE.BoxGeometry(len + 0.6, 0.08, 0.08), railM);
+            bar.position.set(rx, (tMin + tMax) / 2 + 0.7, rz); bar.rotation.y = rot; B.scene.add(bar);
           }
           const sign = new THREE.PointLight('#ffcc80', 6, 10, 1.5);
           sign.position.set(x, y + 3, z); B.scene.add(sign);
@@ -178,7 +192,7 @@ export default {
             stone.scale.set(0.95, 1.0, 0.95);
             stone.position.set(sx, sy - 0.32, sz); stone.castShadow = true; stone.receiveShadow = true;
             B.scene.add(stone);
-            B.block(sx - 0.6, sy - 5, sz - 0.6, sx + 0.6, sy, sz + 0.6, false);
+            B.cyl(sx, sz, 0.75, sy - 5, sy, false, 'rock');
           }
           const glowMark = new THREE.PointLight('#ffd27a', 4, 8, 1.5);
           glowMark.position.set(x, height(x, z) + 2.5, z); B.scene.add(glowMark);
@@ -194,7 +208,7 @@ export default {
       }
     }
     // lava discs draped over the terrain
-    const lavaDisc = (cx, cz, r, lift) => {
+    const lavaDisc = (cx, cz, r, lift, swirl = 0.5) => {
       const g = new THREE.CircleGeometry(r, 40, 0, Math.PI * 2);
       g.rotateX(-Math.PI / 2);
       // add inner rings so the disc can bend with the ground
@@ -205,14 +219,27 @@ export default {
         const x = pos.getX(i) + cx, z = pos.getZ(i) + cz;
         pos.setXYZ(i, x, height(x, z) + lift, z);
       }
+      // slow swirl round the pool
+      const fl = new Float32Array(pos.count * 2);
+      for (let i = 0; i < pos.count; i++) { const dx = pos.getX(i) - cx, dz = pos.getZ(i) - cz, d = Math.hypot(dx, dz) || 1; fl[i * 2] = (-dz / d) * swirl * Math.min(1, d / r * 2); fl[i * 2 + 1] = (dx / d) * swirl * Math.min(1, d / r * 2); }
+      ring.setAttribute('lavaFlow', new THREE.BufferAttribute(fl, 2));
       ring.computeVertexNormals();
       const m = new THREE.Mesh(ring, lavaMat);
       m.material.side = THREE.DoubleSide;
-      B.scene.add(m);
+      B.scene.add(m); B.animated.push(m);
       g.dispose();
     };
     for (const p of POOLS) lavaDisc(p.x, p.z, p.r, 0.2);
-    lavaDisc(0, 0, CRATER_R, 0.4);
+    lavaDisc(0, 0, CRATER_R, 0.4, 1.4);
+    // ------------------------------------------- lava fountains: the crater and the hottest pools erupt
+    this._fountains = [
+      fountain(B, 0, 0, height(0, 0) + 0.4, 17, 1.15),
+      fountain(B, POOLS[0].x, POOLS[0].z, height(POOLS[0].x, POOLS[0].z) + 0.2, 9, 0.8),
+      fountain(B, POOLS[3].x, POOLS[3].z, height(POOLS[3].x, POOLS[3].z) + 0.2, 8, 0.7),
+      fountain(B, POOLS[2].x, POOLS[2].z, height(POOLS[2].x, POOLS[2].z) + 0.2, 7.5, 0.6),
+      fountain(B, Math.cos(1.6) * RINGS[0].r, Math.sin(1.6) * RINGS[0].r, height(Math.cos(1.6) * RINGS[0].r, Math.sin(1.6) * RINGS[0].r) + 0.2, 7, 0.6),
+      fountain(B, Math.cos(-2.8) * RINGS[1].r, Math.sin(-2.8) * RINGS[1].r, height(Math.cos(-2.8) * RINGS[1].r, Math.sin(-2.8) * RINGS[1].r) + 0.2, 6.5, 0.55),
+    ];
     const cl = new THREE.PointLight('#ff4400', 30, 50, 1.5);
     cl.position.set(0, height(0, 0) + 8, 0);
     B.scene.add(cl);
@@ -338,7 +365,8 @@ export default {
       rock.position.set(x, y + s * 0.35, z); rock.rotation.set((r() - 0.5) * 0.4, r() * 6, (r() - 0.5) * 0.4);
       rock.castShadow = rock.receiveShadow = true;
       B.scene.add(rock);
-      B.block(x - s * 0.75, y - 2, z - s * 0.75, x + s * 0.75, y + s * 1.3, z + s * 0.75, true);
+      // a cylinder hugging the lumpy rock (the old box was far too small)
+      B.cyl(x, z, Math.max(rock.scale.x, rock.scale.z) * 1.08, y - 2, y + s * 0.35 + rock.scale.y * 0.95, true, 'rock');
       placed++;
     }
     const shrubs = [[6, 66], [-10, 60], [18, 54], [-30, 50], [-8, 50], [26, 40], [-14, 38], [-40, 26], [36, 6], [16, 24], [-24, 20], [8, 14], [-10, -10], [12, -12], [-16, -26], [16, -26], [-6, -36], [10, -38]];
@@ -358,6 +386,28 @@ export default {
 
     return B;
   },
+  groundSurface() { return 'gravel'; },
+  // lava roar gets louder near the flows; the fountains whoomp when they erupt
+  sound(lvl) {
+    const x = lvl.pos.x, z = lvl.pos.z, r = Math.hypot(x, z);
+    let d = r - CRATER_R;
+    for (const ring of RINGS) d = Math.min(d, Math.abs(r - ring.r) - ring.w);
+    for (const p of POOLS) d = Math.min(d, Math.hypot(x - p.x, z - p.z) - p.r);
+    let fv = 0;
+    for (const f of this._fountains || []) {
+      const fd = Math.hypot(x - f.x, z - f.z);
+      const near = Math.max(0, 1 - fd / (30 + f.power * 2));
+      fv = Math.max(fv, near * f.level());
+      if (f.burst && near > 0.02) audio.lavaBurst(Math.min(1.2, near * 1.4));
+      f.burst = false;
+    }
+    this._sndT = (this._sndT || 0) - 1;
+    if (this._sndT <= 0) {
+      this._sndT = 6;
+      audio.setLayer('near', 0.25 + 0.75 * Math.max(0, 1 - Math.max(0, d) / 22));
+      audio.setLayer('fountain', fv);
+    }
+  },
   // automatic checkpoints: any spot on solid ground well away from lava
   safe(x, z) {
     for (let a = 0; a < 8; a++) if (lavaAt(x + Math.cos(a) * 3, z + Math.sin(a) * 3)) return false;
@@ -369,3 +419,62 @@ export default {
     return y < height(x, z) + 0.35 ? 'lava' : null;
   },
 };
+
+// ---------------------------------------------------------------- a lava fountain
+let blobTex = null;
+function fountain(B, x, z, y, power, size) {
+  if (!blobTex) {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,255,230,1)'); gr.addColorStop(0.3, 'rgba(255,190,80,0.9)'); gr.addColorStop(0.7, 'rgba(255,80,10,0.35)'); gr.addColorStop(1, 'rgba(120,20,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    blobTex = new THREE.CanvasTexture(c);
+  }
+  const N = Math.round(90 + power * 10);
+  const pos = new Float32Array(N * 3), col = new Float32Array(N * 3), vel = new Float32Array(N * 3), life = new Float32Array(N);
+  for (let i = 0; i < N; i++) { pos[i * 3 + 1] = -999; life[i] = -1; }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const pm = new THREE.PointsMaterial({ size: size, map: blobTex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true });
+  const pts = new THREE.Points(geo, pm); pts.frustumCulled = false;
+  B.scene.add(pts);
+  // a glowing jet at the base, and light that flares with each eruption
+  const jet = new THREE.Mesh(new THREE.ConeGeometry(power * 0.09, power * 0.5, 16, 1, true), new THREE.MeshBasicMaterial({ color: '#ff8a30', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+  jet.position.set(x, y + power * 0.25, z); jet.rotation.x = Math.PI; B.scene.add(jet);
+  const light = new THREE.PointLight('#ff6a1a', 0, 18 + power * 2, 1.6); light.position.set(x, y + 2.5, z); B.scene.add(light);
+  const grp = new THREE.Object3D();
+  let next = 1 + Math.random() * 5, until = 0, acc = 0, lvl = 0, k = 0;
+  const F = { x, z, power, burst: false, level: () => lvl };
+  grp.userData.update = (t, dt) => {
+    dt = Math.min(dt, 0.05);
+    if (t > next) { until = t + 2.2 + Math.random() * 3; next = until + 4 + Math.random() * 8; F.burst = true; }
+    const on = t < until;
+    lvl += ((on ? 1 : 0.12) - lvl) * Math.min(1, dt * 3);
+    // spawn
+    acc += dt * (on ? 70 + power * 4 : 6);
+    while (acc >= 1) {
+      acc -= 1;
+      const i = k; k = (k + 1) % N;
+      const a = Math.random() * Math.PI * 2, spread = (on ? 0.22 : 0.35) * power * Math.random();
+      pos[i * 3] = x + Math.cos(a) * 0.3; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z + Math.sin(a) * 0.3;
+      vel[i * 3] = Math.cos(a) * spread; vel[i * 3 + 1] = power * (on ? 0.75 + Math.random() * 0.4 : 0.25 + Math.random() * 0.3); vel[i * 3 + 2] = Math.sin(a) * spread;
+      life[i] = 0;
+    }
+    // ballistic flight, cooling from yellow-white to deep red
+    for (let i = 0; i < N; i++) {
+      if (life[i] < 0) continue;
+      life[i] += dt;
+      vel[i * 3 + 1] -= 9.8 * dt;
+      pos[i * 3] += vel[i * 3] * dt; pos[i * 3 + 1] += vel[i * 3 + 1] * dt; pos[i * 3 + 2] += vel[i * 3 + 2] * dt;
+      if (pos[i * 3 + 1] < y - 0.3) { life[i] = -1; pos[i * 3 + 1] = -999; continue; }
+      const c = Math.min(1, life[i] / 2.2);
+      col[i * 3] = 2.2 - c * 0.8; col[i * 3 + 1] = 1.2 - c * 1.0; col[i * 3 + 2] = 0.5 - c * 0.48;
+    }
+    geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true;
+    jet.material.opacity = 0.55 * lvl; jet.scale.y = 0.4 + lvl;
+    light.intensity = (4 + power * 2.2) * lvl * (0.85 + Math.random() * 0.3);
+  };
+  B.animated.push(grp, pts, jet);
+  return F;
+}

@@ -9,6 +9,8 @@ import { ui } from './ui.js';
 import { audio } from './audio.js';
 import { makeSky, skyEnvironment } from './sky.js';
 import { Pipeline } from './render.js';
+import { ColliderGrid, touches, pushOut, rayCollider, closest } from './collide.js';
+import { Footprints } from './footprints.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const tmp = new THREE.Vector3();
@@ -22,22 +24,6 @@ const P = {
 const BEAR = {
   radius: 0.35, eye: 1.45, patrol: 1.6, chase: 4.0, search: 2.2, fov: THREE.MathUtils.degToRad(46),
 };
-
-// --------------------------------------------------------------- collision helpers
-function rayBox(o, d, maxT, b) {
-  let tmin = 0, tmax = maxT;
-  for (const ax of ['x', 'y', 'z']) {
-    if (Math.abs(d[ax]) < 1e-8) {
-      if (o[ax] < b.min[ax] || o[ax] > b.max[ax]) return null;
-    } else {
-      let t1 = (b.min[ax] - o[ax]) / d[ax], t2 = (b.max[ax] - o[ax]) / d[ax];
-      if (t1 > t2) [t1, t2] = [t2, t1];
-      tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2);
-      if (tmin > tmax) return null;
-    }
-  }
-  return tmin;
-}
 
 export class Level {
   constructor(renderer, game, def) {
@@ -90,6 +76,15 @@ export class Level {
 
     this.weather = new Weather(s, 36);
     this.weather.set(this.cfg.weather, 1);
+
+    // collision broadphase: static shapes in a grid, moving ones (lifts, doors) checked every time
+    this.dynamic = this.colliders.filter((c) => c.dyn);
+    this.grid = new ColliderGrid(this.colliders.filter((c) => !c.dyn));
+    this.movers = B.movers || [];
+    this.interactables = B.interactables || [];
+    this.zones = B.zones || [];
+    // footprints left in the snow
+    this.prints = new Footprints(s);
 
     // player
     this.fergs = makeFergs(P.height);
@@ -182,8 +177,11 @@ export class Level {
     this.tree.rotation.y = t.rot || 0;
     this.scene.add(this.tree);
     this.treePos = new THREE.Vector3(t.x, ty, t.z);
-    this.colliders = this.colliders.filter((c) => !c.tree);
-    this.colliders.push({ min: new THREE.Vector3(t.x - 0.35, ty, t.z - 0.35), max: new THREE.Vector3(t.x + 0.35, ty + 2.4, t.z + 0.35), occlude: false, tree: true });
+    this.dynamic = this.dynamic.filter((c) => !c.tree);
+    this.dynamic.push({ min: new THREE.Vector3(t.x - 0.4, ty, t.z - 0.4), max: new THREE.Vector3(t.x + 0.4, ty + 2.4, t.z + 0.4), cyl: { x: t.x, z: t.z, r: 0.4 }, occlude: false, tree: true });
+    this.prints?.clear();
+    this.standOn = null;
+    for (const m of this.movers) m.reset?.(this);
     this.carry.visible = true;
     if (this.underTree) { this.scene.remove(this.underTree); this.underTree = null; }
 
@@ -248,38 +246,36 @@ export class Level {
   }
 
   // ------------------------------------------------------------ world queries
+  // static colliders near a rectangle, plus every moving one
+  near(minX, minZ, maxX, maxZ) {
+    const res = this.grid.query(minX, minZ, maxX, maxZ, this._nearBuf || (this._nearBuf = []));
+    for (const c of this.dynamic) res.push(c);
+    return res;
+  }
+
   // height Fergs (or a bear) would stand on at (x,z) given current feet height y
   supportAt(x, z, y, r = P.radius * 0.6) {
     let h = this.ground(x, z);
-    for (const c of this.colliders) {
-      if (x + r < c.min.x || x - r > c.max.x || z + r < c.min.z || z - r > c.max.z) continue;
-      if (c.max.y <= y + P.stepUp && c.max.y > h) h = c.max.y;
+    this.supportC = null;
+    for (const c of this.near(x - r, z - r, x + r, z + r)) {
+      if (c.max.y > y + P.stepUp || c.max.y <= h || c.off) continue;
+      if (!touches(c, x, z, r)) continue;
+      h = c.max.y;
+      this.supportC = c;
     }
     return h;
   }
 
-  // push a circle out of blocking boxes (those taller than a step)
+  // push a circle out of blocking shapes (those taller than a step); two passes for corners
   collide(pos, r, height) {
-    for (const c of this.colliders) {
-      if (c.max.y <= pos.y + P.stepUp || c.min.y >= pos.y + height) continue;
-      const cx = THREE.MathUtils.clamp(pos.x, c.min.x, c.max.x);
-      const cz = THREE.MathUtils.clamp(pos.z, c.min.z, c.max.z);
-      const dx = pos.x - cx, dz = pos.z - cz;
-      const d2 = dx * dx + dz * dz;
-      if (d2 < r * r) {
-        if (d2 > 1e-9) {
-          const d = Math.sqrt(d2);
-          pos.x = cx + (dx / d) * r;
-          pos.z = cz + (dz / d) * r;
-        } else {
-          // center inside the box: push out along the smallest axis
-          const pens = [
-            [pos.x - c.min.x + r, -1, 'x'], [c.max.x - pos.x + r, 1, 'x'],
-            [pos.z - c.min.z + r, -1, 'z'], [c.max.z - pos.z + r, 1, 'z'],
-          ].sort((a, b) => a[0] - b[0]);
-          pos[pens[0][2]] += pens[0][0] * pens[0][1];
-        }
+    const list = this.near(pos.x - r - 0.5, pos.z - r - 0.5, pos.x + r + 0.5, pos.z + r + 0.5);
+    for (let pass = 0; pass < 2; pass++) {
+      let moved = false;
+      for (const c of list) {
+        if (c.off || c.max.y <= pos.y + P.stepUp || c.min.y >= pos.y + height) continue;
+        if (pushOut(c, pos, r)) moved = true;
       }
+      if (!moved) break;
     }
   }
 
@@ -288,9 +284,9 @@ export class Level {
     const d = tmp.subVectors(b, a);
     const len = d.length();
     const dir = d.clone().divideScalar(len);
-    for (const c of this.colliders) {
-      if (!c.occlude) continue;
-      const t = rayBox(a, dir, len, c);
+    for (const c of this.near(Math.min(a.x, b.x), Math.min(a.z, b.z), Math.max(a.x, b.x), Math.max(a.z, b.z))) {
+      if (!c.occlude || c.off) continue;
+      const t = rayCollider(a, dir, len, c);
       if (t !== null && t < len - 0.05) return false;
     }
     if (this.B.terrainFn) {
@@ -404,6 +400,7 @@ export class Level {
   // ------------------------------------------------------------ establishing shot
   // A short crane/dolly move over the location before play starts, ending behind Fergs.
   startIntro() {
+    audio.ambience(this.cfg.ambience || 'wind');
     this.state = 'intro';
     this.introT = 0;
     this.fergs.position.copy(this.pos);
@@ -452,13 +449,17 @@ export class Level {
   enter() {
     ui.showHUD(true);
     audio.startMusic('sneak');
+    audio.ambience(this.cfg.ambience || 'wind');
     this.time = 0;
   }
   exit() {
+    audio.setReverb(0);
+    audio.lift(false);
     this.pipeline?.destroy();
     this.pipeline = null;
     this.scene.environment?.dispose();
     audio.stopMusic();
+    audio.stopAmbience();
     ui.setPrompt(null);
     ui.setAlert(0);
     if (document.pointerLockElement) document.exitPointerLock();
@@ -467,6 +468,8 @@ export class Level {
   update(dt) {
     dt = Math.min(dt, 0.05);
     this.time += dt;
+    // moving platforms first, so whatever stands on them moves in the same frame
+    for (const m of this.movers) m.update(dt, this);
     if (this.state === 'play') {
       this.updatePlayer(dt);
       this.updateBears(dt);
@@ -476,6 +479,8 @@ export class Level {
     }
     if (this.state === 'intro') this.updateIntro(dt);
     else this.updateCamera(dt);
+    // debugging / screenshots: window.__cam = [px, py, pz, lx, ly, lz] pins the camera
+    if (window.__cam) { this.camera.position.set(...window.__cam.slice(0, 3)); this.camera.lookAt(...window.__cam.slice(3, 6)); }
     this.weather.update(dt, this.camera.position);
     for (const a of this.B.animated) a.userData.update?.(this.time, dt);
     // the tree twinkles
@@ -491,6 +496,20 @@ export class Level {
     this.moon.target.position.set(cx, fc.y, cz);
     this.moon.position.set(cx, fc.y, cz).addScaledVector(this.moonDir, 90);
     this.sky.userData.update(this.time);
+    this.def.sound?.(this, dt);
+    // indoors: reverb on footsteps and the outdoor ambience muffled by the walls
+    this.sndT = (this.sndT || 0) - dt;
+    if (this.sndT <= 0 && this.state !== 'intro') {
+      this.sndT = 0.25;
+      const ind = this.def.indoor ? this.def.indoor(this.pos.x, this.pos.z, this.pos.y, this) : 0;
+      if (ind !== this.lastIndoor) {
+        this.lastIndoor = ind;
+        audio.setReverb(ind);
+        audio.setLayer('main', 1 - 0.75 * Math.min(1, ind));
+        // no snow falling indoors
+        if (this.weather.points) this.weather.points.visible = ind < 0.5;
+      }
+    }
     if (this.state === 'play') this.updateHUD();
   }
 
@@ -516,6 +535,12 @@ export class Level {
     const want = fwd.multiplyScalar(iz).add(right.multiplyScalar(ix));
     if (want.lengthSq() > 1) want.normalize();
     want.multiplyScalar(this.sneaking ? P.sneak : P.walk);
+
+    // ride along with a moving platform (lift cab) Fergs is standing on
+    const st = this.standOn;
+    if (st && this.onGround && st.dy !== undefined) {
+      this.pos.x += st.dx || 0; this.pos.y += st.dy || 0; this.pos.z += st.dz || 0;
+    }
 
     const onIce = this.def.ice ? this.def.ice(this.pos.x, this.pos.z, this.pos.y) : false;
     const accel = onIce ? 1.6 : this.onGround ? 14 : 5;
@@ -544,10 +569,16 @@ export class Level {
       this.pos.x = nx; this.pos.z = nz;
       return true;
     };
+    // sub-stepped so fast moves can't skip through thin walls, rocks or stair edges
     const mx = this.vel.x * dt, mz = this.vel.z * dt;
-    if (!tryMove(mx, mz)) {
-      if (!tryMove(mx, 0)) this.vel.x *= 0.2;
-      if (!tryMove(0, mz)) this.vel.z *= 0.2;
+    const nSub = Math.max(1, Math.ceil(Math.hypot(mx, mz) / 0.1));
+    for (let i = 0; i < nSub; i++) {
+      const sx = mx / nSub, sz = mz / nSub;
+      if (!tryMove(sx, sz)) {
+        if (!tryMove(sx, 0)) this.vel.x *= 0.2;
+        if (!tryMove(0, sz)) this.vel.z *= 0.2;
+      }
+      if (i < nSub - 1) this.collide(this.pos, P.radius, P.height);
     }
     this.collide(this.pos, P.radius, P.height);
     const b = this.def.bounds;
@@ -568,14 +599,16 @@ export class Level {
       ny = support;
       this.velY = 0;
       this.onGround = true;
+      if (!wasGround) this.landedNow = true;
       if (!wasGround && this.fallFrom - ny > 7 && this.hurtTimer <= 0) this.pendingHurt = 'ouch';
     } else this.onGround = false;
+    this.standOn = this.onGround ? this.supportC : null;
     if (this.onGround || this.fallFrom === undefined) this.fallFrom = ny;
     else this.fallFrom = Math.max(this.fallFrom, ny);
     // bump head on ceilings
     if (this.velY > 0) {
-      for (const c of this.colliders) {
-        if (this.pos.x < c.min.x || this.pos.x > c.max.x || this.pos.z < c.min.z || this.pos.z > c.max.z) continue;
+      for (const c of this.near(this.pos.x, this.pos.z, this.pos.x, this.pos.z)) {
+        if (c.off || !touches(c, this.pos.x, this.pos.z, 0.01)) continue;
         if (c.min.y > this.pos.y + P.height - 0.05 && c.min.y < ny + P.height) { ny = c.min.y - P.height; this.velY = 0; }
       }
     }
@@ -623,12 +656,68 @@ export class Level {
     this.fergs.position.y += this.onGround ? Math.abs(Math.sin(this.time * 11)) * 0.05 * Math.min(1, sp / 2) : 0;
     this.fergs.visible = this.hurtTimer <= 0 || Math.floor(this.time * 15) % 2 === 0;
 
+    this.updateSteps(sp);
+
     // place the present
     const dTree = Math.hypot(this.pos.x - this.treePos.x, this.pos.z - this.treePos.z);
     if (dTree < 2.3 && Math.abs(this.pos.y - this.treePos.y) < 1.5) {
       ui.setPrompt('🎄 Press <kbd>E</kbd> to place the present under the tree!');
       if (k.justPressed('KeyE') || k.clicks.length) this.placePresent();
-    } else ui.setPrompt(null);
+      return;
+    }
+    // things to use: lift buttons, doors…
+    for (const it of this.interactables) {
+      const msg = it.prompt(this);
+      if (!msg) continue;
+      ui.setPrompt(msg);
+      if (k.justPressed('KeyE')) it.act(this);
+      return;
+    }
+    ui.setPrompt(null);
+  }
+
+  // What Fergs is standing on, for footstep sounds and footprints.
+  surfaceHere() {
+    const { x, y, z } = this.pos;
+    let found = null;
+    for (const zn of this.zones) {
+      if (x >= zn.minX && x <= zn.maxX && z >= zn.minZ && z <= zn.maxZ && y >= (zn.minY ?? -1e9) && y <= (zn.maxY ?? 1e9)) found = zn.surf;
+    }
+    if (found) return found;
+    const st = this.standOn;
+    if (st) return st.surf || this.cfg.floorSurface || 'stone';
+    return this.def.groundSurface?.(x, z, this) || this.cfg.ground || 'snow';
+  }
+
+  // Footsteps follow the waddle: one per half cycle of the leg swing.
+  updateSteps(sp) {
+    const surf = (this.onGround && (sp > 0.6 || this.landedNow)) ? this.surfaceHere() : null;
+    if (this.landedNow) {
+      this.landedNow = false;
+      if (surf) audio.footstep(surf, 1.4);
+      if (surf && /snow/.test(surf)) for (const side of [-1, 1]) this.printAt(side);
+    }
+    const ph = Math.floor((this.time * 11) / Math.PI);
+    if (ph === this.stepPhase) return;
+    this.stepPhase = ph;
+    if (!surf || sp <= 0.6) return;
+    const side = ph % 2 ? 1 : -1;
+    audio.footstep(surf, (this.sneaking ? 0.35 : 0.8) * Math.min(1, sp / 3) + 0.1);
+    if (/snow/.test(surf)) this.printAt(side);
+  }
+
+  printAt(side) {
+    const yaw = this.yaw;
+    const rx = Math.cos(yaw), rz = -Math.sin(yaw); // Fergs' right
+    const x = this.pos.x + rx * side * 0.11, z = this.pos.z + rz * side * 0.11;
+    let nx = 0, nz = 0;
+    if (!this.standOn) {
+      const e = 0.3;
+      nx = (this.ground(x - e, z) - this.ground(x + e, z)) / (2 * e);
+      nz = (this.ground(x, z - e) - this.ground(x, z + e)) / (2 * e);
+    }
+    const y = this.standOn ? this.pos.y : this.ground(x, z);
+    this.prints.add(x, y, z, yaw, side, nx, nz);
   }
 
   placePresent() {
@@ -859,9 +948,10 @@ export class Level {
       Math.cos(this.camYaw) * Math.cos(this.camPitch),
     );
     let dist = this.camDist;
-    for (const c of this.colliders) {
-      if (!c.occlude) continue;
-      const t = rayBox(target, dir, dist, c);
+    const e = target.clone().addScaledVector(dir, dist);
+    for (const c of this.near(Math.min(target.x, e.x), Math.min(target.z, e.z), Math.max(target.x, e.x), Math.max(target.z, e.z))) {
+      if (!c.occlude || c.off) continue;
+      const t = rayCollider(target, dir, dist, c);
       if (t !== null && t > 0) dist = Math.min(dist, Math.max(0.6, t - 0.25));
     }
     if (this.B.terrainFn) {
