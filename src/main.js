@@ -43,7 +43,7 @@ const game = {
       </div>
       <p>🔔 Your <b>Jingle sense</b> rings faster the closer you are to the hidden tree.<br>
       🔦 The glowing cones show where each bear guard is looking.</p>`, [
-      { label: 'Start sneaking!', onClick: () => { ui.hideOverlay(); this.paused = false; lvl.enter(); renderer.domElement.requestPointerLock?.(); } },
+      { label: 'Start sneaking!', onClick: () => { ui.hideOverlay(); this.paused = false; lvl.enter(); lockPointer(); } },
       { label: 'Back to the sleigh', secondary: true, onClick: () => this.backToOverworld() },
     ]);
   },
@@ -73,7 +73,7 @@ const game = {
     ui.overlay('🚨 ARRESTED! 🚨', `<p>A bear security guard caught Mini Fergs sneaking around ${lvl.def.title}!</p>
       <p>"Hey! Who goes there? Nobody is allowed in here at night!"</p>
       <p>Tip: watch the glowing vision cones, sneak with <kbd>Shift</kbd>, and hide in bushes.</p>`, [
-      { label: 'Try again', onClick: () => { ui.hideOverlay(); ui.setAlert(0); lvl.reset(); lvl.state = 'play'; this.paused = false; renderer.domElement.requestPointerLock?.(); } },
+      { label: 'Try again', onClick: () => { ui.hideOverlay(); ui.setAlert(0); lvl.reset(); lvl.state = 'play'; this.paused = false; lockPointer(); } },
       { label: 'Back to the sleigh', secondary: true, onClick: () => this.backToOverworld() },
     ]);
   },
@@ -133,6 +133,17 @@ async function boot() {
     { label: '🛷 Start the adventure!', onClick: () => { audio.unlock(); audio.startMusic('sleigh'); ui.hideOverlay(); game.paused = false; game.startTime = performance.now(); } },
   ]);
 }
+
+// Lock the mouse for looking around in the stealth scenes (only from a real click; may be refused)
+function lockPointer() {
+  try {
+    const p = lockPointer();
+    p?.catch?.(() => {});
+  } catch { /* drag to look still works */ }
+}
+renderer.domElement.addEventListener('click', () => {
+  if (game.mode && game.mode !== game.overworld && !game.paused && !document.pointerLockElement) lockPointer();
+});
 
 // mouse position for hover effects in the overworld
 window.addEventListener('mousemove', (e) => {

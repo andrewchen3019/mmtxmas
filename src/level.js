@@ -534,9 +534,6 @@ export class Level {
       ui.setPrompt('🎄 Press <kbd>E</kbd> to place the present under the tree!');
       if (k.justPressed('KeyE') || k.clicks.length) this.placePresent();
     } else ui.setPrompt(null);
-    if (k.clicks.length && !document.pointerLockElement && this.state === 'play') {
-      this.renderer.domElement.requestPointerLock?.();
-    }
   }
 
   placePresent() {
