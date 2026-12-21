@@ -11,6 +11,9 @@ import { audio } from './audio.js';
 const UP = new THREE.Vector3(0, 1, 0);
 const tmp = new THREE.Vector3();
 
+// TESTING: no bear security guards in any scene. Set back to true to bring them back.
+const BEARS_ENABLED = false;
+
 const P = {
   radius: 0.3, height: 0.9, walk: 4.6, sneak: 2.1, jump: 7.4, gravity: 20, stepUp: 0.45,
 };
@@ -93,7 +96,7 @@ export class Level {
     this.fergs.add(this.carry);
 
     // bears
-    this.bears = B.patrols.map((path, i) => {
+    this.bears = (BEARS_ENABLED ? B.patrols : []).map((path, i) => {
       const mesh = makeBearGuard();
       s.add(mesh);
       const cone = new THREE.Mesh(
