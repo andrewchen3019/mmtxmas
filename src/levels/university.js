@@ -145,6 +145,8 @@ export default {
   success: 'The students of Lion University will find a present under their tree when they come back from winter break!',
   spawn: [0, 40, Math.PI],
   bounds: [-62, -72, 62, 44],
+  info: { kicker: 'Delivery 2 · Lion University campus', facts: ['🕛 12:15 AM', '🌡️ 1 °C', '🌧️ Freezing rain', '⛪ Gothic chapel, est. 1838'] },
+  establish: { from: [48, 48, 34], via: [26, 24, 52], to: [-6, 4.5, 50], look: [0, 14, -44], lookTo: [0, 6, -10], dur: 8.5 },
   build() {
     const B = new Builder();
     B.config = {

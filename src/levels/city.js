@@ -15,6 +15,8 @@ export default {
   success: 'A present is waiting under the tree in Catnip Towers. Someone in Mew Mew City is going to have a very happy morning!',
   spawn: [0, 24, Math.PI],
   bounds: [-32, -34, 32, 32],
+  info: { kicker: 'Delivery 1 · Downtown Mew Mew City', facts: ['🕛 11:48 PM', '🌡️ −4 °C', '🌨️ Light snow', '🏢 Catnip Towers'] },
+  establish: { from: [24, 95, 30], via: [16, 30, 32], to: [-6, 4, 31], look: [0, 28, -18], lookTo: [0, 5, -4], dur: 8 },
   build() {
     const B = new Builder();
     B.config = {

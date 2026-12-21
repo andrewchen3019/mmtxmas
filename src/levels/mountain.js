@@ -69,6 +69,8 @@ export default {
   success: 'The skiers at Frostpaw Lodge will wake up to a present under their tree, right by the crackling fire.',
   spawn: [0, 58, Math.PI],
   bounds: [-38, -44, 38, 64],
+  info: { kicker: 'Delivery 4 · Frostpaw Peaks', facts: ['🕛 1:40 AM', '🌡️ −19 °C', '🌬️ Blizzard, 80 km/h gusts', '🏔️ Summit lodge, 3,050 m'] },
+  establish: { from: [30, 44, 60], via: [12, 28, 64], to: [-5, 4, 64], look: [0, 14, -18], lookTo: [0, 4, 40], dur: 8.5 },
   build() {
     ICE.length = 0;
     const B = new Builder();

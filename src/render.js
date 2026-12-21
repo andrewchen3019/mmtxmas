@@ -77,7 +77,7 @@ export class Pipeline {
     const c = new EffectComposer(r, rt);
     c.setPixelRatio(1);
     c.setSize(w, h);
-    if (q === 'high') {
+    if (q === 'high' && this.opts.ao > 0) {
       const ao = new N8AOPass(this.scene, this.camera, w, h);
       ao.configuration.gammaCorrection = false;
       ao.configuration.aoRadius = this.opts.aoRadius;

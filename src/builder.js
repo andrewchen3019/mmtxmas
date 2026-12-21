@@ -141,6 +141,7 @@ export class Builder {
   // Heightfield terrain mesh. fn(x,z)->height, colorFn(x,z,h,slope)->THREE.Color
   terrain(fn, sizeX, sizeZ, res, colorFn, cx = 0, cz = 0, material = null) {
     this.terrainFn = fn;
+    this.terrainInfo = { sizeX, sizeZ, cx, cz, colorFn, material };
     const geo = new THREE.PlaneGeometry(sizeX, sizeZ, Math.round(sizeX / res), Math.round(sizeZ / res));
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;

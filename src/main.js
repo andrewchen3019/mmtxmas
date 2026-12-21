@@ -3,7 +3,7 @@ import { loadAssets } from './models.js';
 import { input, initInput } from './input.js';
 import { ui } from './ui.js';
 import { audio } from './audio.js';
-import { Overworld, DESTINATIONS } from './overworld.js';
+import { Overworld, DESTINATIONS, loadWorld } from './overworld.js';
 import { Level } from './level.js';
 import { LEVELS } from './levels/index.js';
 import { preloadTextures } from './materials.js';
@@ -32,32 +32,56 @@ const game = {
   startTime: 0,
   paused: true,
 
-  enterLevel(id) {
+  // Fade out, build the scene, then play a short establishing shot with an info card
+  async enterLevel(id) {
+    if (this.entering) return;
+    this.entering = true;
     const def = LEVELS[id];
+    this.paused = true;
+    audio.stopMusic();
+    await ui.fade(true, 450);
     this.overworld.exit();
     const lvl = new Level(renderer, this, def);
     this.mode = lvl;
-    this.paused = true;
     ui.setPrompt(null);
+    ui.showHUD(false);
+    lvl.startIntro();
     lvl.update(0.016);
-    ui.overlay(`🎁 ${def.title}`, def.briefing + `
-      <div class="controls">
-        <kbd>W A S D</kbd><span>Move (camera-relative)</span>
-        <kbd>Mouse</kbd><span>Look around — click the game to lock the mouse, <kbd>Esc</kbd> to free it</span>
-        <kbd>Shift</kbd><span>Sneak — quieter, harder to see. Sneak inside a bush to hide completely</span>
-        <kbd>Space</kbd><span>Jump</span>
-        <kbd>E</kbd><span>Place the present when you find the tree</span>
-      </div>
-      <p>🔔 Your <b>Jingle sense</b> rings faster the closer you are to the hidden tree.<br>
-      🔦 The glowing cones show where each bear guard is looking.</p>`, [
-      { label: 'Start sneaking!', onClick: () => { ui.hideOverlay(); this.paused = false; lvl.enter(); lockPointer(); } },
-      { label: 'Back to the sleigh', secondary: true, onClick: () => this.backToOverworld() },
-    ]);
+    const n = DESTINATIONS.findIndex((d) => d.level === id) + 1;
+    const info = def.info || {};
+    const guards = lvl.bears.length ? `🐻 ${lvl.bears.length} bear guards` : '🐻 No guards (testing)';
+    ui.cinema(true);
+    ui.infoBox({
+      kicker: info.kicker || `Delivery ${n} of ${DESTINATIONS.length}`,
+      title: def.title,
+      facts: [...(info.facts || []), guards],
+      body: def.briefing + `<div class="keys"><kbd>W A S D</kbd> move · <kbd>Shift</kbd> sneak · <kbd>Space</kbd> jump · <kbd>E</kbd> place the present · mouse to look (click to lock)<br>
+        🔔 Your <b>Jingle sense</b> rings faster near the hidden tree. 🔦 Glowing cones show where each guard is looking.</div>`,
+      buttons: [
+        { label: 'Start sneaking ▶', onClick: () => this.startLevel(lvl) },
+        { label: 'Back to the sleigh', secondary: true, onClick: () => this.backToOverworld() },
+      ],
+    });
+    this.paused = false;
+    this.entering = false;
+    audio.startMusic('sneak');
+    ui.fade(false, 900);
+  },
+
+  startLevel(lvl) {
+    ui.hideInfoBox();
+    ui.cinema(false);
+    lvl.endIntro();
+    lvl.enter();
+    this.paused = false;
+    lockPointer();
   },
 
   backToOverworld(fromLevel = null) {
     if (this.mode && this.mode !== this.overworld) this.mode.exit();
     ui.hideOverlay();
+    ui.hideInfoBox();
+    ui.cinema(false);
     ui.setAlert(0);
     this.mode = this.overworld;
     this.overworld.enter(this.delivered, fromLevel);
@@ -118,11 +142,12 @@ const game = {
 // ------------------------------------------------------------------ boot
 async function boot() {
   ui.overlay("Mini Fergs' Christmas Adventure", '<p>Loading Animal Land…</p><div class="bar"><div id="loadbar"></div></div>');
-  const prog = [0, 0];
-  const bar = () => { const b = document.getElementById('loadbar'); if (b) b.style.width = `${(prog[0] * 0.4 + prog[1] * 0.6) * 100}%`; };
+  const prog = [0, 0, 0];
+  const bar = () => { const b = document.getElementById('loadbar'); if (b) b.style.width = `${(prog[0] * 0.3 + prog[1] * 0.45 + prog[2] * 0.25) * 100}%`; };
   await Promise.all([
     loadAssets((p) => { prog[0] = p; bar(); }),
     preloadTextures((p) => { prog[1] = p; bar(); }),
+    loadWorld((p) => { prog[2] = p; bar(); }),
   ]);
   game.overworld = new Overworld(renderer, game);
   game.mode = game.overworld;
@@ -131,12 +156,13 @@ async function boot() {
   game.overworld.update(0.016);
   ui.overlay("Mini Fergs' Christmas Adventure", `
     <p>It's Christmas Eve in <b>Animal Land</b>, and Mini Fergs the frog has a sleigh full of presents!</p>
-    <p>Fly the Mew Mew sleigh across the night sky and click the glowing red buttons on the ground to land.
+    <p>Fly the Mew Mew sleigh high above the snowy countryside and click the glowing red beacons on the ground to land.
     At each place, sneak past the <b>bear security guards</b>, find the hidden <b>Christmas tree</b> and leave a present under it.</p>
     <p>🏙️ Mew Mew City &nbsp; 🏰 Lion University &nbsp; 🌋 Volcano Observatory &nbsp; 🏔️ Mountain Lodge</p>
     <div class="controls">
-      <kbd>W / S</kbd><span>Speed up / slow down</span>
-      <kbd>A / D</kbd><span>Steer the sleigh</span>
+      <kbd>W / S</kbd><span>Throttle up / down</span>
+      <kbd>A / D</kbd><span>Bank left / right to turn</span>
+      <kbd>Space / C</kbd><span>Climb / descend</span>
       <kbd>Drag</kbd><span>Look around 360° (scroll to zoom)</span>
       <kbd>V</kbd><span>Look through Fergs' own eyes</span>
       <kbd>F</kbd><span>Autopilot to the nearest delivery</span>

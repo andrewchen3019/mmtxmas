@@ -76,3 +76,38 @@ kbd {
 #overlay-buttons button:active { transform: translateY(3px); box-shadow: 0 2px 0 #6d1010; }
 .bar { width: 100%; height: 10px; background: rgba(255,255,255,0.15); border-radius: 6px; overflow: hidden; margin-top: 12px; }
 .bar > div { height: 100%; width: 0; background: linear-gradient(90deg, #e53935, #fff, #43a047); }
+
+/* ---------------------------------------------------------------- flight HUD */
+.flight { display: grid; grid-template-columns: auto auto; gap: 0 10px; justify-content: end; font-variant-numeric: tabular-nums; margin-bottom: 4px; }
+.flight span { color: #9fb3e0; font-size: 12px; letter-spacing: 1px; align-self: center; text-align: left; }
+.flight b { font-family: "Consolas", "Menlo", monospace; color: #b8ffcf; text-align: right; }
+
+/* ---------------------------------------------------------------- establishing shot */
+#cine .lb { position: fixed; left: 0; right: 0; height: 0; background: #000; z-index: 5; pointer-events: none; transition: height 0.9s ease; }
+#cine .lb.top { top: 0; }
+#cine .lb.bottom { bottom: 0; }
+#cine.on .lb { height: 9vh; }
+#fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.5s ease; z-index: 30; }
+#fade.on { opacity: 1; }
+#infobox {
+  position: fixed; left: 4vw; bottom: calc(9vh + 22px); width: min(400px, 90vw); max-height: calc(82vh - 40px); overflow-y: auto; z-index: 6;
+  background: linear-gradient(135deg, rgba(10, 16, 36, 0.86), rgba(10, 16, 36, 0.66)); backdrop-filter: blur(8px);
+  border-left: 5px solid #e53935; border-radius: 4px 16px 16px 4px; padding: 16px 20px 18px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5); animation: infoIn 0.9s 0.4s cubic-bezier(.2,.8,.2,1) both;
+}
+@keyframes infoIn { from { opacity: 0; transform: translateX(-40px); } to { opacity: 1; transform: none; } }
+#infobox .kicker { font-size: 12px; letter-spacing: 2.5px; text-transform: uppercase; color: #ffd76a; font-weight: bold; }
+#infobox h2 { margin: 4px 0 8px; font-size: 25px; line-height: 1.15; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6); }
+#infobox .facts { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+#infobox .facts span { font-size: 12px; padding: 3px 9px; border-radius: 20px; background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.18); white-space: nowrap; }
+#infobox .body { font-size: 13px; line-height: 1.45; color: #dfe6ff; }
+#infobox .body p { margin: 6px 0; }
+#infobox .body .keys { font-size: 11.5px; opacity: 0.8; margin-top: 8px; }
+#infobox .body .keys kbd { font-size: 10.5px; }
+#infobox .buttons { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+#infobox button {
+  font: inherit; font-size: 16px; font-weight: bold; color: #fff; cursor: pointer; padding: 10px 22px; border-radius: 30px;
+  border: 2px solid #fff; background: linear-gradient(180deg, #e53935, #b71c1c); box-shadow: 0 4px 0 #6d1010;
+}
+#infobox button.secondary { background: rgba(255, 255, 255, 0.08); box-shadow: none; border-color: rgba(255, 255, 255, 0.5); font-size: 14px; }
+#infobox button:hover { filter: brightness(1.12); }

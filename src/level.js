@@ -84,6 +84,7 @@ export class Level {
     this.moon.shadow.radius = 3;
     s.add(this.moon, this.moon.target);
 
+    this.addApron(B);
     this.initLightPool();
     mergeStatic(s, [...B.animated, this.sky]);
 
@@ -118,6 +119,39 @@ export class Level {
     // the goal: one hidden Christmas tree at a random candidate spot (kept for retries)
     this.treeSpot = B.treeSpots[Math.floor(Math.random() * B.treeSpots.length)];
     this.reset();
+  }
+
+  // A wide skirt of ground around a terrain-based scene, so long establishing shots
+  // never see the edge of the world. It has a hole where the real terrain is.
+  addApron(B) {
+    const T = B.terrainInfo;
+    if (!T) return;
+    const hx = T.sizeX / 2, hz = T.sizeZ / 2;
+    let minH = Infinity;
+    const col = new THREE.Color(0, 0, 0);
+    let n = 0;
+    for (let k = 0; k <= 40; k++) {
+      const t = -1 + (k / 40) * 2;
+      for (const [x, z] of [[T.cx + t * hx, T.cz - hz], [T.cx + t * hx, T.cz + hz], [T.cx - hx, T.cz + t * hz], [T.cx + hx, T.cz + t * hz]]) {
+        const h = B.terrainFn(x, z);
+        minH = Math.min(minH, h);
+        col.add(T.colorFn(x, z, h, 0));
+        n++;
+      }
+    }
+    col.multiplyScalar(1 / n);
+    const R = 1500;
+    const shape = new THREE.Shape([new THREE.Vector2(-R, -R), new THREE.Vector2(R, -R), new THREE.Vector2(R, R), new THREE.Vector2(-R, R)]);
+    shape.holes.push(new THREE.Path([new THREE.Vector2(-hx + 0.5, -hz + 0.5), new THREE.Vector2(-hx + 0.5, hz - 0.5), new THREE.Vector2(hx - 0.5, hz - 0.5), new THREE.Vector2(hx - 0.5, -hz + 0.5)]));
+    const geo = new THREE.ShapeGeometry(shape);
+    geo.rotateX(Math.PI / 2);
+    const cols = new Float32Array(geo.attributes.position.count * 3);
+    for (let i = 0; i < cols.length; i += 3) { cols[i] = col.r; cols[i + 1] = col.g; cols[i + 2] = col.b; }
+    geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    const m = new THREE.Mesh(geo, T.material || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
+    m.position.set(T.cx, minH - 0.05, T.cz);
+    m.receiveShadow = true;
+    this.scene.add(m);
   }
 
   reset() {
@@ -367,6 +401,53 @@ export class Level {
     return path;
   }
 
+  // ------------------------------------------------------------ establishing shot
+  // A short crane/dolly move over the location before play starts, ending behind Fergs.
+  startIntro() {
+    this.state = 'intro';
+    this.introT = 0;
+    this.fergs.position.copy(this.pos);
+    this.fergs.rotation.y = this.yaw;
+    const V = (a) => new THREE.Vector3(...a);
+    const e = this.def.establish;
+    if (e) {
+      this.intro = { from: V(e.from), via: V(e.via || e.from), to: V(e.to), look: V(e.look), lookTo: V(e.lookTo || e.look), dur: e.dur || 8 };
+    } else {
+      const b = this.def.bounds;
+      const c = new THREE.Vector3((b[0] + b[2]) / 2, 0, (b[1] + b[3]) / 2);
+      const r = Math.max(b[2] - b[0], b[3] - b[1]);
+      this.intro = { from: c.clone().add(V([r * 0.6, r * 0.45, r * 0.6])), via: c.clone().add(V([0, r * 0.35, r * 0.8])), to: this.pos.clone().add(V([0, 3, 6])), look: c.clone(), lookTo: this.pos.clone(), dur: 8 };
+    }
+  }
+  endIntro() {
+    this.state = 'play';
+    this.camCur = null;
+  }
+  updateIntro(dt) {
+    const I = this.intro;
+    this.introT += dt;
+    const u = Math.min(1, this.introT / I.dur);
+    const s = u * u * (3 - 2 * u);
+    const p = I.from.clone().multiplyScalar((1 - s) * (1 - s)).addScaledVector(I.via, 2 * (1 - s) * s).addScaledVector(I.to, s * s);
+    const l = I.look.clone().lerp(I.lookTo, s);
+    const gy = this.ground(p.x, p.z) + 1.5;
+    if (p.y < gy) p.y = gy;
+    if (this.introT > I.dur) {
+      // glide down into the normal chase camera behind Fergs
+      const b = Math.min(1, (this.introT - I.dur) / 2.2);
+      const e = b * b * (3 - 2 * b);
+      this.updateCamera(dt);
+      p.lerp(this.camera.position, e);
+      l.lerp(this.pos.clone().add(new THREE.Vector3(0, 0.95, 0)), e);
+    }
+    this.camera.position.copy(p);
+    this.camera.lookAt(l);
+    // compose the subject in the right two-thirds, clear of the info card
+    const settle = this.introT > I.dur ? Math.min(1, (this.introT - I.dur) / 2.2) : 0;
+    this.camera.rotateY(0.24 * (1 - settle * settle * (3 - 2 * settle)));
+    this.introFocus = l;
+  }
+
   // ------------------------------------------------------------ lifecycle
   enter() {
     ui.showHUD(true);
@@ -393,7 +474,8 @@ export class Level {
       // idle anims during overlays
       for (const b of this.bears) this.animateBear(b, 0, dt);
     }
-    this.updateCamera(dt);
+    if (this.state === 'intro') this.updateIntro(dt);
+    else this.updateCamera(dt);
     this.weather.update(dt, this.camera.position);
     for (const a of this.B.animated) a.userData.update?.(this.time, dt);
     // the tree twinkles
@@ -404,9 +486,10 @@ export class Level {
     this.updateLightPool(dt);
     // keep the shadow camera centred on Fergs, texel-snapped so shadows don't shimmer
     const snap = 68 / 4096;
-    const cx = Math.round(this.pos.x / snap) * snap, cz = Math.round(this.pos.z / snap) * snap;
-    this.moon.target.position.set(cx, this.pos.y, cz);
-    this.moon.position.set(cx, this.pos.y, cz).addScaledVector(this.moonDir, 90);
+    const fc = this.state === 'intro' && this.introFocus && this.introT < this.intro.dur ? this.introFocus : this.pos;
+    const cx = Math.round(fc.x / snap) * snap, cz = Math.round(fc.z / snap) * snap;
+    this.moon.target.position.set(cx, fc.y, cz);
+    this.moon.position.set(cx, fc.y, cz).addScaledVector(this.moonDir, 90);
     this.sky.userData.update(this.time);
     if (this.state === 'play') this.updateHUD();
   }
