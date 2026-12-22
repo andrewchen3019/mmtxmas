@@ -240,11 +240,13 @@ export class Level {
     if (this.poolT <= 0) {
       this.poolT = 0.25;
       const p = this.pos;
-      this.lightSpecs.sort((a, b) => (a.pos.distanceToSquared(p) - a.src.distance * a.src.distance * 0.3) - (b.pos.distanceToSquared(p) - b.src.distance * b.src.distance * 0.3));
+      // a level can add to a light's cost when walls or floors stand between it and Fergs (Infinity: not lit at all)
+      for (const s of this.lightSpecs) s.cost = s.pos.distanceToSquared(p) - s.src.distance * s.src.distance * 0.3 + (this.def.lightCost?.(s.pos, p) || 0);
+      this.lightSpecs.sort((a, b) => (a.cost === b.cost ? 0 : a.cost - b.cost));
     }
     this.lightPool.forEach((l, i) => {
       const s = this.lightSpecs[i];
-      if (!s) { l.intensity = 0; return; }
+      if (!s || s.cost === Infinity) { l.intensity = 0; return; }
       l.position.copy(s.pos);
       l.color.copy(s.src.color);
       l.intensity = s.src.intensity;

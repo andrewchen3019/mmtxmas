@@ -11,13 +11,23 @@ import { buildCastle } from './castle.js';
 import { M } from './common.js';
 import { audio } from '../audio.js';
 
-const PLAT = { x: 0, z: -30, r: 30, h: 40 };   // the summit plateau the castle stands on
+const PLAT = { x: 2, z: -31, r: 31, h: 40 };   // the summit plateau the castle stands on
 // the trail: [x, z, height] switchbacks from the col to the castle forecourt
 const TRAIL = [[0, 86, 0.4], [22, 70, 6], [-18, 52, 14], [20, 34, 23], [-16, 18, 32], [4, 4, 39.6], [2, -4, 40]];
 const TRAIL_HW = 1.9;
 // far peaks ringing the scene (the photo's jagged massif): [x, z, height, radius]
 const PEAKS = [[-150, -110, 185, 140], [70, -190, 230, 170], [170, -50, 160, 120], [-175, 40, 150, 120], [150, 110, 120, 110], [-120, 160, 110, 110], [10, -330, 260, 200], [-300, -120, 240, 200], [300, -180, 250, 200]];
-const CASTLE = { x: 6, z: -30 };
+const CASTLE = { x: 8, z: -32 };
+const HALF_DROP = 1.55; // the ground on the south and east sides lies half a storey below the forecourt
+
+// how far the levelled summit is cut down at a point: a retaining wall holds up the forecourt on the south,
+// and a grass bank runs down beside the kitchens on the east
+function sunk(x, z) {
+  const lx = x - CASTLE.x, lz = z - CASTLE.z;
+  const steps = lz > 17.4 && lz < 20.5 ? 1.9 : 0, w = 0.7 + steps + Math.max(0, lz - 22.6) * 0.8;
+  const south = sstep(4.75, 4.75 + w, lx), east = sstep(-15.2, -13.1, lx) * (1 - sstep(-9.0, -5.5, lz));
+  return HALF_DROP * Math.max(south, east);
+}
 
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -58,7 +68,7 @@ function height(x, z) {
   let h = natural(x, z);
   // the summit plateau: levelled for the castle and its forecourt
   const r = Math.hypot(x - PLAT.x, z - PLAT.z);
-  if (r < PLAT.r + 10) h = THREE.MathUtils.lerp(PLAT.h + fbm(x * 0.1, z * 0.1, 3, 9) * 0.12, h, sstep(PLAT.r, PLAT.r + 10, r));
+  if (r < PLAT.r + 10) h = THREE.MathUtils.lerp(PLAT.h - sunk(x, z) + fbm(x * 0.1, z * 0.1, 3, 9) * 0.12, h, sstep(PLAT.r, PLAT.r + 10, r));
   // the trail: a shelf cut into (or built up on) the slope
   const [d, th] = trailInfo(x, z);
   if (d < TRAIL_HW + 7) h = THREE.MathUtils.lerp(th, h, sstep(TRAIL_HW, TRAIL_HW + 7, d));
@@ -70,30 +80,32 @@ export default {
   title: "Pika's Castle",
   objective: "Climb the mountain to Pika's Castle, find the Christmas tree inside and leave a present.",
   briefing: `<p>High on a jagged, wind-scoured peak above the <b>Frostpaw</b> range stands <b>Pika's Castle</b> — a
-    Scottish-baronial castle of red sandstone, all turrets, crow-stepped gables and candle-snuffer roofs.</p>
-    <p>🧗 Follow the <b>switchback trail</b> up the mountain; it's a long way down from the edges. The front door is open, and
-    there's a gate into the kitchen courtyard round the side. The tree is somewhere in the castle's rooms or grounds.</p>
+    Scottish-baronial tower house of weathered brown sandstone, all turrets, crow-stepped gables and candle-snuffer roofs.</p>
+    <p>🧗 Follow the <b>switchback trail</b> up the mountain; it's a long way down from the edges. The front door is open, the round
+    stair in the great tower climbs to the bedrooms, and the little gate tower leads to the kitchen court. The tree is somewhere in the castle's rooms or grounds.</p>
     <p>❄️ Fresh snow everywhere — you'll leave footprints!</p>`,
   success: "The pikas will find a present under their tree in the castle tomorrow morning — and a trail of tiny frog footprints in the snow.",
   spawn: [0, 84, Math.PI],
-  // jump points for Explore (test) mode (castle principal floor is 0.9 m above the plateau at 40)
+  // jump points for Explore (test) mode (castle principal floor is 2.1 m above the forecourt at 40)
   explore: [
     { name: 'Foot of the trail (start)', at: [0, 84] },
-    { name: 'Castle forecourt', at: [-3.2, -14], y: 40 },
-    { name: 'Entrance hall', at: [-3.3, -21.5], y: 40.9 },
-    { name: 'Great hall', at: [4.6, -31], y: 40.9 },
-    { name: 'Drawing room', at: [16, -31], y: 40.9 },
-    { name: 'Library', at: [-3.6, -37.8], y: 40.9 },
-    { name: 'Kitchen court', at: [-10, -26], y: 40 },
+    { name: 'Castle forecourt', at: [-1, -14], y: 40 },
+    { name: 'Entrance hall', at: [-1.1, -23.2], y: 40.5 },
+    { name: 'Great Hall', at: [4.6, -30.2], y: 42.1 },
+    { name: 'Drawing Room', at: [12.6, -28.6], y: 42.1 },
+    { name: 'Dining Room', at: [9.4, -40.2], y: 42.1 },
+    { name: 'Library', at: [1.9, -36.9], y: 42.1 },
+    { name: 'Gallery (bedroom floor)', at: [12.95, -27], y: 46.7 },
+    { name: 'Kitchen court', at: [-9, -28], y: 40 },
   ],
   bounds: [-75, -78, 75, 92],
   info: { kicker: "Delivery 4 · Frostpaw Peaks", facts: ['🕛 1:40 AM', '🌡️ −17 °C', '🌨️ Light snow, gusting wind', '🏰 Pika\'s Castle, 3,050 m'] },
-  establish: { from: [70, 95, 60], via: [40, 70, 95], to: [-4, 4, 92], look: [6, 50, -30], lookTo: [0, 3, 70], dur: 9 },
+  establish: { from: [70, 95, 60], via: [40, 70, 95], to: [-4, 4, 92], look: [8, 50, -32], lookTo: [0, 3, 70], dur: 9 },
   build() {
     const B = new Builder();
     B.config = {
-      vision: 10, sky: '#0a1226', fog: ['#3e4c68', 40, 420], fogDensity: 1 / 340, weather: 'snow', ambient: 0.55, moon: 1.15, killY: -40,
-      hemi: ['#94a8d4', '#3a4252'], env: 1.0, exposure: 1.25, moonDir: [-0.45, 0.5, -0.75],
+      vision: 10, sky: '#0a1226', fog: ['#3e4c68', 40, 420], fogDensity: 1 / 340, weather: 'snow', ambient: 0.65, moon: 1.7, killY: -40,
+      hemi: ['#94a8d4', '#3a4252'], env: 1.0, exposure: 1.25, moonDir: [0.72, 0.62, 0.55],
       skyOpts: { milky: 0.5, stars: 0.8 },
       ground: 'snow', floorSurface: 'wood', ambience: ['blizzard', 'fire'],
     };
@@ -111,7 +123,7 @@ export default {
       }
       return c;
     };
-    const terrM = surface('snow', { vertexColors: true, sparkle: 0, scale: 7, normal: 0.45, slope: { name: 'rock', range: [1.05, 1.6], tint: '#b0b0b8', scale: 6 } });
+    const terrM = surface('snow', { vertexColors: true, sparkle: 0, scale: 7, normal: 0.45, slope: { name: 'rock', range: [0.36, 0.45], tint: '#b0b0b8', scale: 6 } });
     B.terrain(height, 170, 190, 0.9, colorFn, 0, 7, terrM);
     // the wider massif all around, coarser (slightly sunk inside the play area so it never pokes through)
     {
@@ -129,7 +141,7 @@ export default {
       }
       geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
       geo.computeVertexNormals();
-      const m = new THREE.Mesh(geo, surface('snow', { vertexColors: true, sparkle: 0, scale: 9, slope: { name: 'rock', range: [1.2, 2.0], tint: '#a8a8b0', scale: 18 } }));
+      const m = new THREE.Mesh(geo, surface('snow', { vertexColors: true, sparkle: 0, scale: 9, slope: { name: 'rock', range: [0.5, 0.6], tint: '#a8a8b0', scale: 18 } }));
       m.receiveShadow = true;
       B.scene.add(m);
     }
@@ -211,21 +223,21 @@ export default {
     const oy = PLAT.h;
     const C = buildCastle(B, CASTLE.x, oy, CASTLE.z);
     this._castle = C;
-    // forecourt: a low stone boundary wall with gate piers, yew hedges, lamps, a snowman
-    const stoneWall = surface('ashlar', { color: '#b89a86', scale: 1.4, snow: 1.2, sparkle: 1 });
-    for (const [x0, x1] of [[-26, -3], [7, 28]]) B.box((x0 + x1) / 2, oy, -10, x1 - x0, 1.1, 0.6, stoneWall, { occlude: false });
+    // forecourt: boundary wall with gate piers, retaining wall and steps down to the south lawn
+    const stoneWall = surface('balintore', { snow: 1.0, sparkle: 0.5 }), cope = surface('sandstone', { snow: 1.1, sparkle: 0.5 });
+    const wall = (x, z, w, d, h, y = oy) => { B.box(x, y, z, w, h, d, stoneWall, { occlude: false }); B.box(x, y + h, z, w + 0.14, 0.14, d + 0.14, cope, { occlude: false }); };
+    wall(-15, -10, 24, 0.55, 1.0); wall(9.4, -10, 4.8, 0.55, 1.0);
     for (const x of [-3, 7]) {
-      B.box(x, oy, -10, 1.0, 2.6, 1.0, stoneWall);
-      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.4, 16, 12), surface('ashlar', { color: '#d8bca4', snow: 1 }));
-      ball.position.set(x, oy + 3.0, -10); ball.castShadow = true; B.scene.add(ball);
+      B.box(x, oy, -10, 0.95, 2.5, 0.95, stoneWall); B.box(x, oy + 2.5, -10, 1.2, 0.2, 1.2, cope);
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.36, 20, 14), cope); ball.position.set(x, oy + 3.02, -10); ball.castShadow = true; B.scene.add(ball);
     }
-    for (const z of [-26, -40]) { B.box(-26, oy, z + 8, 0.6, 1.1, 16, stoneWall, { occlude: false }); B.box(28, oy, z + 8, 0.6, 1.1, 16, stoneWall, { occlude: false }); }
-    for (const [x, z] of [[-8, -12.5], [-1, -13], [10, -12.5], [16, -13], [22, -12.5], [-22, -12.5], [-14, -12.5], [24, -30], [24, -40], [-24, -36]]) B.bush(x, z, 1.1, oy, '#20402a', false);
-    for (const [x, z] of [[-4, -12], [8, -12], [24, -18], [-24, -18]]) B.lamp(x, z, 3.4, '#ffd08a', oy, 9);
-    B.snowman(14, -6, oy);
-    for (const [x, z, h] of [[-24, -6, 9], [26, -6, 8], [-27, -48, 11], [27, -50, 10], [0, -55, 12], [-12, -56, 9], [14, -57, 10]]) B.fir(x, z, h, oy - 0.2);
-    // a sledge by the door and presents
-    B.box(-6, oy, -13.5, 1.6, 0.35, 0.7, surface('planks', { color: '#a0302a', scale: 0.7, snow: 1 }), { occlude: false, surf: 'wood' });
+    wall(12.5, -17, 0.55, 4.8, 2.0, oy - 1.6); wall(12.5, -10.6, 0.55, 2.2, 2.0, oy - 1.6);
+    for (let i = 0; i < 6; i++) B.box(13.0 + i * 0.36, oy - 2.4, -13.05, 0.36, 2.4 - (i + 1) * 0.26, 2.6, cope, { occlude: false, surf: 'stone' });
+    for (const [x, z] of [[-9.5, -11.6], [-13, -11.6], [-16.5, -11.6], [-20, -11.6]]) B.bush(x, z, 1.0, oy, '#20402a', false);
+    for (const [x, z] of [[-4.6, -18.3], [2.6, -18.3], [-3, -7.6], [7, -7.6]]) B.lamp(x, z, 3.2, '#ffd08a', oy, 9);
+    B.snowman(-8.5, -15.5, oy);
+    for (const [x, z, h] of [[-25, -16, 9], [27.5, -14, 8], [-26, -44, 11], [28, -46, 10], [6, -57, 12], [-10, -57, 9], [19, -56, 10], [30.5, -34, 8]]) B.fir(x, z, h, height(x, z) - 0.2);
+    B.box(-5.6, oy, -13.5, 1.6, 0.35, 0.7, surface('planks', { color: '#a0302a', scale: 0.7, snow: 1 }), { occlude: false, surf: 'wood' });
 
     // ------------------------------------------ tree candidates (all at the castle)
     for (const t of C.trees) B.tree(t.x, t.z, 0, t.y);
@@ -234,13 +246,15 @@ export default {
     B.patrol([[-12, 60, 1], [16, 58, 1]]);
     B.patrol([[-8, 18, 1], [12, 22, 1]]);
     B.patrol([[-20, -8, 1.5], [24, -8, 1.5]]);
-    B.patrol([[CASTLE.x - 1.4, CASTLE.z + 2, 1], [CASTLE.x - 1.4, CASTLE.z - 1, 1]]);
+    B.patrol([[CASTLE.x - 5, CASTLE.z + 3, 1], [CASTLE.x + 1, CASTLE.z + 3, 1]]);
     return B;
   },
   groundSurface(x, z) { return 'snow'; },
+  lightCost(l, p) { return this._castle ? this._castle.lightCost(l, p) : 0; },
   indoor(x, z, y) { return this._castle ? this._castle.indoor(x, z, y) : 0; },
   sound(lvl) {
     // the crackling hearths get louder as you come near
+    this._castle?.near(lvl.pos.x, lvl.pos.z);
     const fires = this._castle?.fires || [];
     let d = 1e9;
     for (const f of fires) d = Math.min(d, f.distanceTo(lvl.pos));

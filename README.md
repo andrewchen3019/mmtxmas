@@ -80,9 +80,13 @@ temperature, weather, guards and the briefing). Press **Start sneaking** when yo
 3. **Mount Roarfire Observatory.** Climb the volcano. Rivers of flowing lava wrap around it and the
    crater and the hottest pools erupt in lava fountains. Cross on railed bridges or jump the stepping
    stones. Lava sends you back to the last safe spot, and the guards won't step in it either.
-4. **Pika's Castle.** A baronial castle modelled on Balintore Castle, on the summit of a jagged,
-   snowy mountain. Climb the switchback trail, go in through the Jacobean doorway and search the
-   entrance hall, the double-height Great Hall, the drawing room, library and dining room.
+4. **Pika's Castle.** Balintore Castle in Angus (William Burn, 1860), rebuilt at full size on the summit
+   of a jagged, snowy mountain. Climb the switchback trail and go in through the Jacobean doorway. Room
+   sizes, storey heights, windows, turrets and roofs follow the 2007 measured survey, and the stone and
+   the rooms follow the photographs. You can explore the entrance hall, the double-height Great Hall, the
+   drawing room, dining room, library and serving room, then climb the round stair to the bedroom floor
+   and look down into the hall from the gallery. The kitchen offices can only be seen from outside.
+   Plans of it are in `floorplans/`.
 
 Every scene has footsteps that match the ground (snow, stone, wood, carpet, tile, metal, gravel),
 lifts with working doors and call buttons, ambient sound (city traffic, wind, a crackling hearth,
@@ -113,6 +117,7 @@ src/level.js        Stealth engine: player controller, collisions, bear AI and p
 src/builder.js      Helpers that levels use to lay out walls, bushes, lamps, terrain, patrols and tree spots
 src/levels/         The four scenes (city, university, volcano, mountain) and shared props
 src/levels/duke/    West Campus: gothic building kit, buildings and Chapel, surveyed footprints
+src/levels/balintore/  Pika's Castle: geometry kit, exterior, interior, furniture and painted textures
 src/models.js       Procedural models (bear guards, Santa hats, Christmas trees, presents) and the GLB loading
 src/weather.js      Snow, blizzard, rain, embers, sand and frost particles
 src/audio.js        Small WebAudio synth for bells, music and alerts
@@ -124,6 +129,8 @@ src/flora.js        Fir trees and shrubs made of needle and leaf cards
 public/textures/    Texture sets (colour, normal, AO/roughness/height)
 tools/gen_textures.py  Generates most of the texture sets (Python with numpy, scipy and Pillow)
 tools/gen_duke_stone.py  Generates the Duke stone texture (dukestone_*)
+tools/gen_balintore_stone.py  Generates the castle's rubble, dressed stone and oak (balintore_*, sandstone_*, oak*)
+tools/gen_castle_plans.cjs  Draws floorplans/pikas-castle-* from the scene itself
 tools/gen_flagstone.py  Generates the bluestone paving texture (flagstone_*)
 tools/gen_world.py  Generates the overworld map: colour, night lights, normals and heights
 ```
