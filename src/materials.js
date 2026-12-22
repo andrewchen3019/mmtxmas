@@ -96,7 +96,8 @@ const VERT_MAIN = /* glsl */`
     vTpAx = normalize(modelMatrix[0].xyz); vTpAy = normalize(modelMatrix[1].xyz); vTpAz = normalize(modelMatrix[2].xyz);
   #else
     vTpPos = (modelMatrix * tpP).xyz;
-    vTpNrm = normalize(mat3(modelMatrix) * tpN);
+    vTpNrm = mat3(modelMatrix) * tpN;
+    vTpNrm /= max(length(vTpNrm), 1e-6);
   #endif
 }
 `;
@@ -121,6 +122,8 @@ uniform float snAmt; uniform float snSpark;
 uniform float snSparkOnly;
 #endif
 
+// normalize() of a zero vector is NaN, and bloom smears one NaN pixel into a big black block
+vec3 tpSafe(vec3 v, vec3 fallback) { float l = dot(v, v); return l > 1e-10 ? v * inversesqrt(l) : fallback; }
 float tpHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float tpNoise(vec3 x) {
   vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
@@ -145,7 +148,7 @@ void tpSample(sampler2D C, sampler2D Nm, sampler2D O, vec3 p, vec3 n, float sc, 
   tx = vec3(tx.xy + n.zy, abs(tx.z) * n.x);
   ty = vec3(ty.xy + n.xz, abs(ty.z) * n.y);
   tz = vec3(tz.xy + n.xy, abs(tz.z) * n.z);
-  nrm = normalize(tx.zyx * w.x + ty.xzy * w.y + tz.xyz * w.z);
+  nrm = tpSafe(tx.zyx * w.x + ty.xzy * w.y + tz.xyz * w.z, n);
 }
 `;
 
@@ -154,7 +157,7 @@ float tpFace = gl_FrontFacing ? 1.0 : -1.0;
 #ifdef TP_OBJECT
   mat3 tpToWorld = mat3(vTpAx, vTpAy, vTpAz);
 #endif
-vec3 tpGeoN = normalize(vTpNrm) * tpFace;
+vec3 tpGeoN = tpSafe(vTpNrm, vec3(0.0, 1.0, 0.0)) * tpFace;
 vec3 tpCol, tpWN, tpOrm;
 tpSample(tpC, tpN, tpO, vTpPos, tpGeoN, tpScale, tpNStr, tpCol, tpWN, tpOrm);
 // break up visible tiling with a slow brightness variation
@@ -178,7 +181,7 @@ tpCol *= 1.0 + tpVar * (tpNoise(vTpPos * 0.23) + tpNoise(vTpPos * 0.71) * 0.5 - 
     sN = tpToWorld * sN;
   #endif
   float steep = 1.0 - smoothstep(tsRange.x, tsRange.y, tpUp + (tpNoise(vTpPos * 0.6) - 0.5) * 0.25);
-  tpCol = mix(tpCol, sCol * tsTint, steep); tpWN = normalize(mix(tpWN, sN, steep)); tpOrm = mix(tpOrm, sO, steep);
+  tpCol = mix(tpCol, sCol * tsTint, steep); tpWN = tpSafe(mix(tpWN, sN, steep), tpGeoN); tpOrm = mix(tpOrm, sO, steep);
 }
 #endif
 float tpSnow = 0.0;
@@ -197,7 +200,7 @@ float tpSnow = 0.0;
   vec3 so = texture2D(snO, su).rgb;
   vec3 snw = normalize(vec3(sn.x, sn.z, -sn.y) * vec3(0.6, 1.0, 0.6) + vec3(tpUpN.x, 0.0, tpUpN.z) * 0.3);
   tpCol = mix(tpCol, sc / max(diffuseColor.rgb, vec3(0.05)), tpSnow);
-  tpWN = normalize(mix(tpWN, snw, tpSnow));
+  tpWN = tpSafe(mix(tpWN, snw, tpSnow), snw);
   tpOrm = mix(tpOrm, so, tpSnow);
 }
 #endif

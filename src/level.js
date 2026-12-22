@@ -731,7 +731,7 @@ export class Level {
     const mv = fwd.multiplyScalar(iz).add(right.multiplyScalar(ix));
     if (mv.lengthSq() > 1) mv.normalize();
     this.pos.addScaledVector(mv, speed * dt);
-    this.pos.y += iy * speed * dt;
+    this.pos.y = Math.max(this.pos.y + iy * speed * dt, this.ground(this.pos.x, this.pos.z)); // never below the ground
     if (mv.lengthSq() > 0.01) this.yaw = Math.atan2(mv.x, mv.z);
     this.vel.set(0, 0, 0); this.velY = 0; this.onGround = false; this.standOn = null;
     this.fallFrom = this.pos.y;
@@ -1006,6 +1006,35 @@ export class Level {
   }
 
   // ------------------------------------------------------------ camera
+  // How far the camera can sit from `target` along `dir` before a wall, a floor or the ground
+  camReach(target, dir, max) {
+    const CLEAR = 0.2; // height kept above floors, so the near plane never cuts into them
+    let dist = max;
+    const ex = target.x + dir.x * max, ez = target.z + dir.z * max;
+    for (const c of this.near(Math.min(target.x, ex), Math.min(target.z, ez), Math.max(target.x, ex), Math.max(target.z, ez))) {
+      if (c.off) continue;
+      if (c.occlude) {
+        const t = rayCollider(target, dir, dist, c);
+        if (t !== null && t > 0) dist = Math.min(dist, Math.max(0.6, t - 0.25));
+      }
+      // walkable tops (floors, stairs, terraces, bridges) stop it too, even those that don't block sight
+      if (dir.y < 0 && !c.tree && target.y > c.max.y) {
+        const t = Math.max(0, (target.y - c.max.y - CLEAR) / -dir.y);
+        if (t < dist && touches(c, target.x + dir.x * t, target.z + dir.z * t, CLEAR)) dist = t;
+      }
+    }
+    const under = (t) => { const x = target.x + dir.x * t, z = target.z + dir.z * t; return this.ground(x, z) + CLEAR > target.y + dir.y * t; };
+    for (let t = 0.25; ; t += 0.25) {
+      const u = Math.min(t, dist);
+      if (under(u)) {
+        let a = Math.max(0, u - 0.25), b = u;
+        for (let i = 0; i < 6; i++) { const m = (a + b) / 2; if (under(m)) b = m; else a = m; }
+        dist = a; break;
+      }
+      if (u >= dist) break;
+    }
+    return dist;
+  }
   updateCamera(dt) {
     const target = this.pos.clone().add(new THREE.Vector3(0, 0.95, 0));
     const dir = new THREE.Vector3(
@@ -1013,24 +1042,15 @@ export class Level {
       Math.sin(this.camPitch),
       Math.cos(this.camYaw) * Math.cos(this.camPitch),
     );
-    let dist = this.camDist;
-    const e = target.clone().addScaledVector(dir, dist);
-    for (const c of this.near(Math.min(target.x, e.x), Math.min(target.z, e.z), Math.max(target.x, e.x), Math.max(target.z, e.z))) {
-      if (!c.occlude || c.off) continue;
-      const t = rayCollider(target, dir, dist, c);
-      if (t !== null && t > 0) dist = Math.min(dist, Math.max(0.6, t - 0.25));
-    }
-    if (this.B.terrainFn) {
-      for (let t = 0.5; t < dist; t += 0.25) {
-        const p = target.clone().addScaledVector(dir, t);
-        if (this.ground(p.x, p.z) > p.y - 0.3) { dist = Math.max(0.6, t - 0.3); break; }
-      }
-    }
+    const dist = this.camReach(target, dir, this.camDist);
     const want = target.clone().addScaledVector(dir, dist);
     if (!this.camCur) this.camCur = want.clone();
     this.camCur.lerp(want, Math.min(1, dt * 14));
     // don't let smoothing pull the camera through a wall
     if (this.camCur.distanceTo(target) > dist + 0.05) this.camCur.copy(want);
+    // ... or dip it under the floor on the way
+    const off = this.camCur.clone().sub(target), len = off.length();
+    if (len > 0.01) { off.divideScalar(len); this.camCur.copy(target).addScaledVector(off, this.camReach(target, off, len)); }
     this.camera.position.copy(this.camCur);
     this.camera.lookAt(target);
   }

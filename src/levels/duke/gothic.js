@@ -82,11 +82,16 @@ export class Batch {
   }
   // convex polygon, counter-clockwise seen from the front
   poly(mat, pts, uvs) {
-    const [a, b, c] = pts;
-    let nx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]);
-    let ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
-    let nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-    const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    // Newell's method: still right when neighbouring points coincide (a zero normal would shade to NaN)
+    let nx = 0, ny = 0, nz = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i], q = pts[(i + 1) % pts.length];
+      nx += (p[1] - q[1]) * (p[2] + q[2]); ny += (p[2] - q[2]) * (p[0] + q[0]); nz += (p[0] - q[0]) * (p[1] + q[1]);
+    }
+    const l = Math.hypot(nx, ny, nz);
+    if (l < 1e-6) return; // no area, nothing to draw
+    nx /= l; ny /= l; nz /= l;
+    const a = pts[0];
     const k = this.bucket(mat, a[0], a[2]);
     for (let i = 1; i < pts.length - 1; i++) for (const j of [0, i, i + 1]) {
       const q = pts[j]; k.p.push(q[0], q[1], q[2]); k.n.push(nx, ny, nz);

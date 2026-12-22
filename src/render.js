@@ -55,6 +55,30 @@ const GradeShader = {
     }`,
 };
 
+// Repairs invalid (NaN / infinite) and absurdly bright pixels before bloom, whose wide blur would
+// otherwise turn a single bad pixel into a black block that flashes across the screen.
+// The exponent bits are tested directly because some drivers optimise isnan() away.
+const RepairShader = {
+  uniforms: { tDiffuse: { value: null } },
+  vertexShader: /* glsl */`void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: /* glsl */`
+    uniform highp sampler2D tDiffuse;
+    bool bad(vec3 c) { return any(equal(floatBitsToUint(c) & uvec3(0x7f800000u), uvec3(0x7f800000u))); }
+    void main() {
+      ivec2 p = ivec2(gl_FragCoord.xy), top = textureSize(tDiffuse, 0) - 1;
+      vec3 c = texelFetch(tDiffuse, p, 0).rgb;
+      if (bad(c)) { // use the good neighbours instead
+        vec3 sum = vec3(0.0); float n = 0.0;
+        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+          vec3 s = texelFetch(tDiffuse, clamp(p + ivec2(x, y), ivec2(0), top), 0).rgb;
+          if (!bad(s)) { sum += min(s, vec3(500.0)); n += 1.0; }
+        }
+        c = sum / max(n, 1.0);
+      }
+      gl_FragColor = vec4(clamp(c, 0.0, 500.0), 1.0);
+    }`,
+};
+
 export class Pipeline {
   constructor(renderer, scene, camera, opts = {}) {
     this.renderer = renderer;
@@ -90,6 +114,7 @@ export class Pipeline {
     } else {
       c.addPass(new RenderPass(this.scene, this.camera));
     }
+    c.addPass(new ShaderPass(RepairShader));
     if (q !== 'low' && this.opts.bloom > 0) {
       this.bloom = new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), this.opts.bloom, this.opts.bloomRadius, this.opts.bloomThreshold);
       c.addPass(this.bloom);
