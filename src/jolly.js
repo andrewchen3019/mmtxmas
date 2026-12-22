@@ -106,8 +106,8 @@ export function makeJollyGun() {
 
 // ---------------------------------------------------------------- bolts and splashes
 const KINDS = {
-  jolly: { core: [3.2, 1.1, 0.35], halo: '#ff5a48', size: 0.07, speed: 24, life: 2 },
-  grinch: { core: [0.5, 3.0, 0.3], halo: '#3dff4a', size: 0.1, speed: 11, life: 2.6 },
+  jolly: { core: [3.2, 1.1, 0.35], halo: '#ff5a48', size: 0.07, speed: 36, life: 1.6 },
+  grinch: { core: [0.5, 3.0, 0.3], halo: '#3dff4a', size: 0.1, speed: 19, life: 2 },
 };
 const SPARKS = 240;
 

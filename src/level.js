@@ -24,8 +24,10 @@ const P = {
   radius: 0.3, height: 0.9, walk: 4.6, sneak: 2.1, jump: 7.4, gravity: 20, stepUp: 0.45,
 };
 const BEAR = {
-  radius: 0.35, eye: 1.45, patrol: 1.6, chase: 4.0, search: 2.2, fov: THREE.MathUtils.degToRad(46),
-  height: 1.75, girth: 0.5, standOff: 5.5, reload: 1.25, // how near they come, and seconds between shots
+  // chase is faster than Fergs can walk
+  radius: 0.35, eye: 1.45, patrol: 2.3, chase: 5.2, search: 3.6, fov: THREE.MathUtils.degToRad(46),
+  height: 1.75, girth: 0.5, standOff: 3.5, reload: 0.75, // how near they come, and seconds between shots
+  notice: 1.8, giveUp: 6, hunt: 7, // how fast they spot Fergs, seconds until they lose him, seconds they then search
 };
 
 // a bear's health bar, floating over its head
@@ -931,7 +933,7 @@ export class Level {
         let da = ang - b.yaw;
         da = Math.abs(Math.atan2(Math.sin(da), Math.cos(da)));
         const inCone = da < BEAR.fov && dist < range;
-        const chasing = b.state === 'chase' && dist < range * 1.6;
+        const chasing = b.state === 'chase' && dist < range * 2;
         const close = dist < (this.sneaking ? 1.0 : 2.2) && Math.abs(toP.y) < 2;
         if ((inCone || chasing || close) && Math.abs(toP.y) < 7 && this.lineOfSight(eye, playerCenter)) sees = true;
       }
@@ -942,13 +944,13 @@ export class Level {
         if (b.state !== 'chase') {
           const rate = 1.4 * (1 - dist / range) + 0.7;
           const prev = b.sus;
-          b.sus += rate * dt * (this.sneaking ? 0.7 : 1);
+          b.sus += rate * BEAR.notice * dt * (this.sneaking ? 0.7 : 1);
           if (prev === 0) audio.suspicious();
           if (b.state === 'patrol' || b.state === 'return') b.state = 'suspicious';
           if (b.sus >= 1) {
             b.state = 'chase';
             b.sus = 1;
-            b.shootT = 0.7;
+            b.shootT = 0.35;
             audio.alarm();
             ui.toast('🚨 SPOTTED! Take cover or shoot back!', 1600);
           }
@@ -956,7 +958,7 @@ export class Level {
       } else {
         if (b.state === 'chase') {
           b.lost += dt;
-          if (b.lost > 3.5) { b.state = 'search'; b.searchT = 4; b.path2 = null; }
+          if (b.lost > BEAR.giveUp) { b.state = 'search'; b.searchT = BEAR.hunt; b.path2 = null; }
         } else {
           b.sus = Math.max(0, b.sus - dt * 0.35);
           if (b.state === 'suspicious' && b.sus === 0) b.state = 'return';
@@ -975,7 +977,7 @@ export class Level {
         if (aiming && dist < BEAR.standOff) this.turnToward(b, this.pos, dt, 8);
         else speed = this.chaseTo(b, sees ? this.pos : b.lastSeen, BEAR.chase, dt);
         // stuck chasing (e.g. Fergs is on a ledge the bear can't reach)
-        if (b.pos.distanceTo(b.lastPos) < 0.05 * dt * 60) { b.stuck += dt; if (b.stuck > 2.5 && !sees) b.lost += 4; }
+        if (b.pos.distanceTo(b.lastPos) < 0.05 * dt * 60) { b.stuck += dt; if (b.stuck > 2.5 && !sees) b.lost += BEAR.giveUp; }
         else b.stuck = 0;
       } else if (b.state === 'search') {
         b.searchT -= dt;
@@ -1272,7 +1274,7 @@ export class Level {
     }
     audio.bearHit();
     // now it knows where the shots come from
-    if (b.state !== 'chase') { b.state = 'chase'; b.shootT = 0.6; b.path2 = null; audio.alarm(); }
+    if (b.state !== 'chase') { b.state = 'chase'; b.shootT = 0.35; b.path2 = null; audio.alarm(); }
     b.sus = 1; b.lost = 0; b.lastSeen = this.pos.clone();
   }
   // topples over, then vanishes in a puff of sparkles

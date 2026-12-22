@@ -69,8 +69,9 @@ temperature, weather, guards and the briefing). Press **Start sneaking** when yo
 - The tree is hidden in a random spot from a set of candidates. The **Jingle sense** meter gets
   hotter, and the bells ring faster, as you get closer to it.
 - Each guard's glowing cone shows where it is looking. A guard who sees you gets suspicious (`?`),
-  then comes after you (`!`) and fires its Grinch gun. The green bolts are slow enough to sidestep, and walls,
-  rocks and trees stop them. Break line of sight and hide until the guards give up, or shoot back.
+  then comes after you (`!`) and fires its Grinch gun. Bears run faster than Fergs, so you can't
+  simply outrun them. Dodge the green bolts, or use cover: walls, rocks and trees stop them. Break
+  line of sight and hide until the guards give up, or shoot back.
 
 **The four scenes**
 
