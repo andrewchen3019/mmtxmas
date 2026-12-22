@@ -3,7 +3,7 @@
 // sneak inside to find the tree.
 import * as THREE from 'three';
 import { Builder } from '../builder.js';
-import { glow } from '../models.js';
+import { glow, mat } from '../models.js';
 import { surface, rockGeometry } from '../materials.js';
 import { makeConifer } from '../flora.js';
 import { ridged, fbm } from '../noise.js';
@@ -100,8 +100,18 @@ export default {
 
     // ------------------------------------------ terrain: fresh snow, with bare dark rock on the steep faces
     const cSnow = new THREE.Color('#ffffff'), cShade = new THREE.Color('#d6e2f4');
-    const colorFn = (x, z, h, sl) => cSnow.clone().lerp(cShade, THREE.MathUtils.clamp(fbm(x * 0.03, z * 0.03, 3, 2) * 0.8 + 0.4, 0, 1) * 0.6);
-    const terrM = surface('snow', { vertexColors: true, sparkle: 1, scale: 7, normal: 0.45, slope: { name: 'rock', range: [1.05, 1.6], tint: '#b0b0b8', scale: 6 } });
+    // the trail is trodden down to grey-brown packed snow and grit, so it reads clearly against the drifts
+    const cTrail = new THREE.Color('#5a5048'), cEdge = new THREE.Color('#9a9088');
+    const colorFn = (x, z, h, sl) => {
+      const c = cSnow.clone().lerp(cShade, THREE.MathUtils.clamp(fbm(x * 0.03, z * 0.03, 3, 2) * 0.8 + 0.4, 0, 1) * 0.6);
+      const [d] = trailInfo(x, z);
+      if (d < TRAIL_HW + 1.2 && Math.hypot(x - PLAT.x, z - PLAT.z) > PLAT.r - 6) {
+        const wear = 1 - sstep(TRAIL_HW - 0.6, TRAIL_HW + 1.2, d + fbm(x * 0.5, z * 0.5, 2, 4) * 0.5);
+        c.lerp(d < TRAIL_HW - 0.3 ? cTrail : cEdge, wear);
+      }
+      return c;
+    };
+    const terrM = surface('snow', { vertexColors: true, sparkle: 0, scale: 7, normal: 0.45, slope: { name: 'rock', range: [1.05, 1.6], tint: '#b0b0b8', scale: 6 } });
     B.terrain(height, 170, 190, 0.9, colorFn, 0, 7, terrM);
     // the wider massif all around, coarser (slightly sunk inside the play area so it never pokes through)
     {
@@ -119,7 +129,7 @@ export default {
       }
       geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
       geo.computeVertexNormals();
-      const m = new THREE.Mesh(geo, surface('snow', { vertexColors: true, sparkle: 0.5, scale: 9, slope: { name: 'rock', range: [1.2, 2.0], tint: '#a8a8b0', scale: 18 } }));
+      const m = new THREE.Mesh(geo, surface('snow', { vertexColors: true, sparkle: 0, scale: 9, slope: { name: 'rock', range: [1.2, 2.0], tint: '#a8a8b0', scale: 18 } }));
       m.receiveShadow = true;
       B.scene.add(m);
     }
@@ -142,6 +152,27 @@ export default {
       if (i % 2 === 1) B.lamp(ax + nx * (TRAIL_HW + 1.2), az + nz * (TRAIL_HW + 1.2), 2.4, '#ffcf80', null, 6);
     }
     B.lamp(TRAIL[0][0] + 3, TRAIL[0][1] - 2, 2.6, '#ffcf80', null, 8);
+    // little glowing edge markers both sides of the trail every few metres, so the route reads at night
+    {
+      const postG = new THREE.CylinderGeometry(0.05, 0.06, 0.55, 6), capG = new THREE.SphereGeometry(0.09, 8, 6);
+      const postM = mat('#3a3e44', { roughness: 0.6 }), capM = glow('#ffd28a', 6);
+      for (let i = 0; i < TRAIL.length - 1; i++) {
+        const [ax, az] = TRAIL[i], [bx, bz] = TRAIL[i + 1];
+        const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / 4.5));
+        const nx = -(bz - az) / L, nz = (bx - ax) / L;
+        for (let k = 0; k < n; k++) {
+          const t = (k + 0.5) / n;
+          for (const sd of [-1, 1]) {
+            const x = ax + (bx - ax) * t + nx * (TRAIL_HW + 0.25) * sd, z = az + (bz - az) * t + nz * (TRAIL_HW + 0.25) * sd;
+            if (Math.hypot(x - PLAT.x, z - PLAT.z) < PLAT.r - 4) continue;
+            if (trailInfo(x, z)[0] < TRAIL_HW) continue; // inside the next leg at a bend
+            const y = height(x, z);
+            const post = new THREE.Mesh(postG, postM); post.position.set(x, y + 0.27, z); B.scene.add(post);
+            const cap = new THREE.Mesh(capG, capM); cap.position.set(x, y + 0.6, z); B.scene.add(cap);
+          }
+        }
+      }
+    }
 
     // ------------------------------------------ rocks and wind-bent firs on the lower slopes
     const rockM = surface('rock', { snow: 1.1, sparkle: 1, scale: 3 });
