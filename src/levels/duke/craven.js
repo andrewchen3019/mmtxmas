@@ -320,6 +320,7 @@ function houses(B) {
   for (const f of [1, 3]) { box(m.white, f === 1 ? -185.3 : -184, FLOOR[f], CZ[0], f === 1 ? -185.1 : -183.8, FLOOR[f] + CEIL, CZ[1]); box(m.door, f === 1 ? -185.36 : -184.06, FLOOR[f], 215.15, f === 1 ? -185.3 : -184, FLOOR[f] + 2.1, 216.15, { solid: false }); }
   T.box(m.ceil, -235.15, y3 + CEIL, 213.75, -183.7, y3 + CEIL + 0.15, 217);
   B.block(-235.15, y3 + CEIL, 210.95, -183.7, y3 + CEIL + 0.3, 219.6, true);
+  box(m.ceil, -191.15, FLOOR[2] + CEIL, 201.15, -186.75, FLOOR[3] - 0.02, 205.2); // ceiling of room E205
   stairs(B, T, box);
   entries(B, T, box);
   furnishRooms(B, T, box);

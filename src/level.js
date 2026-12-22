@@ -25,6 +25,9 @@ const BEAR = {
   radius: 0.35, eye: 1.45, patrol: 1.6, chase: 4.0, search: 2.2, fov: THREE.MathUtils.degToRad(46),
 };
 
+const _dir = new THREE.Vector3();
+const FAN = [0.05, 0.1, 0.16, 0.23, 0.31, 0.4, 0.5, 0.62, 0.76, 0.92, 1.1, 1.3, 1.5]; // radians either side of the view the camera checks for walls
+
 export class Level {
   constructor(renderer, game, def, opts = {}) {
     this.explore = !!opts.explore; // test mode: no guards, no tree hunt, teleports and free flight
@@ -1008,7 +1011,8 @@ export class Level {
 
   // ------------------------------------------------------------ camera
   // How far the camera can sit from `target` along `dir` before a wall, a floor or the ground
-  camReach(target, dir, max) {
+  // (`walls`: colliders only, for looking around cheaply)
+  camReach(target, dir, max, walls = false) {
     const CLEAR = 0.2; // height kept above floors, so the near plane never cuts into them
     let dist = max;
     const ex = target.x + dir.x * max, ez = target.z + dir.z * max;
@@ -1024,6 +1028,7 @@ export class Level {
         if (t < dist && touches(c, target.x + dir.x * t, target.z + dir.z * t, CLEAR)) dist = t;
       }
     }
+    if (walls) return dist;
     const under = (t) => { const x = target.x + dir.x * t, z = target.z + dir.z * t; return this.ground(x, z) + CLEAR > target.y + dir.y * t; };
     for (let t = 0.25; ; t += 0.25) {
       const u = Math.min(t, dist);
@@ -1036,22 +1041,49 @@ export class Level {
     }
     return dist;
   }
+  // How enclosed Fergs is: 0 in the open, 1 in a dorm room or corridor. Under a roof the camera is also
+  // capped at about the average distance to the walls, so it has no reason to keep zooming in and out.
+  // One compass direction is measured per frame (all of them when `all` is set).
+  measureRoom(target, all) {
+    const R = this.camRoom || (this.camRoom = { d: new Array(8).fill(9), i: 0, tight: 0, cap: 9, roof: false });
+    for (let n = all ? 8 : 1; n > 0; n--) {
+      const a = (R.i = (R.i + 1) % 8) * Math.PI / 4;
+      R.d[R.i] = this.camReach(target, _dir.set(Math.sin(a), 0, Math.cos(a)), 6, true);
+      if (R.i === 0 || all) R.roof = this.camReach(target, _dir.set(0, 1, 0), 9, true) < 8.9 || !!(this.def.indoor && this.def.indoor(this.pos.x, this.pos.z, this.pos.y, this) > 0.5);
+    }
+    const mean = R.d.reduce((p, q) => p + q, 0) / 8;
+    const tight = R.roof ? THREE.MathUtils.clamp((4.6 - mean) / 1.6, 0, 1) : 0;
+    return { tight, cap: tight ? THREE.MathUtils.lerp(9, Math.max(2, mean * 1.05), Math.min(1, tight * 1.6)) : 9 };
+  }
   updateCamera(dt) {
-    const target = this.pos.clone().add(new THREE.Vector3(0, 0.95, 0));
-    const dir = new THREE.Vector3(
-      Math.sin(this.camYaw) * Math.cos(this.camPitch),
-      Math.sin(this.camPitch),
-      Math.cos(this.camYaw) * Math.cos(this.camPitch),
-    );
-    const dist = this.camReach(target, dir, this.camDist);
-    const want = target.clone().addScaledVector(dir, dist);
-    if (!this.camCur) this.camCur = want.clone();
-    this.camCur.lerp(want, Math.min(1, dt * 14));
-    // don't let smoothing pull the camera through a wall
-    if (this.camCur.distanceTo(target) > dist + 0.05) this.camCur.copy(want);
-    // ... or dip it under the floor on the way
-    const off = this.camCur.clone().sub(target), len = off.length();
-    if (len > 0.01) { off.divideScalar(len); this.camCur.copy(target).addScaledVector(off, this.camReach(target, off, len)); }
+    const snap = !this.camCur, ease = (rate) => (snap ? 1 : 1 - Math.exp(-rate * dt));
+    if (snap) { this.camCur = new THREE.Vector3(); this.camSee = { yaw: this.camYaw, pitch: this.camPitch, dist: 0, y: this.pos.y, tight: 0, cap: 9 }; }
+    const C = this.camSee, target = this.pos.clone();
+    // steps are taken one at a time; the camera glides up and down them
+    C.y = THREE.MathUtils.clamp(C.y + (this.pos.y - C.y) * ease(11), this.pos.y - 0.4, this.pos.y + 0.4);
+    target.y = Math.max(C.y, this.pos.y - 0.4) + 0.95;
+    const room = this.measureRoom(target, snap);
+    C.tight += (room.tight - C.tight) * ease(3); C.cap += (room.cap - C.cap) * ease(3);
+    // indoors the view tilts less, so it stays clear of the floor and the ceiling
+    if (C.tight > 0.02) {
+      const lo = THREE.MathUtils.lerp(-0.5, -0.05, C.tight), hi = THREE.MathUtils.lerp(1.35, 0.7, C.tight);
+      this.camPitch += (THREE.MathUtils.clamp(this.camPitch, lo, hi) - this.camPitch) * ease(12);
+    }
+    C.yaw += (this.camYaw - C.yaw) * ease(THREE.MathUtils.lerp(30, 14, C.tight));
+    C.pitch += (this.camPitch - C.pitch) * ease(THREE.MathUtils.lerp(30, 14, C.tight));
+    const at = (yaw) => _dir.set(Math.sin(yaw) * Math.cos(C.pitch), Math.sin(C.pitch), Math.cos(yaw) * Math.cos(C.pitch));
+    const max = Math.min(this.camDist, C.cap), hard = this.camReach(target, at(C.yaw), max);
+    // Look to either side as well and start closing in before the view swings into a wall: the distance
+    // may only change by `k` metres per radian turned, which turns sudden zooms into a steady glide
+    const k = THREE.MathUtils.lerp(7, 1.7, C.tight);
+    let want = hard;
+    for (const o of FAN) {
+      const give = Math.max(0, o - 0.15) * k; // the first few degrees count in full, so the easing below keeps ahead of the wall
+      if (give < want) for (const side of [-1, 1]) want = Math.min(want, this.camReach(target, at(C.yaw + side * o), max, true) + give);
+    }
+    C.dist += (want - C.dist) * ease(want < C.dist ? 18 : THREE.MathUtils.lerp(8, 3, C.tight));
+    if (C.dist > hard) C.dist = hard; // never through a wall
+    this.camCur.copy(target).addScaledVector(at(C.yaw), C.dist);
     this.camera.position.copy(this.camCur);
     this.camera.lookAt(target);
   }
