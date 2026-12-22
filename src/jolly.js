@@ -10,6 +10,7 @@ export const JOLLY = {
   shot: 2,        // spent per Jolly gun shot
   grinch: 10,     // lost per Grinch gun hit
   bearHits: 5,    // Jolly gun hits it takes to defeat a bear
+  bearCoins: 5,   // coins a defeated bear drops: enough for the shots it took and a hit or two
 };
 
 // ---------------------------------------------------------------- coins
@@ -46,6 +47,7 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vect
 export class Coins {
   // radius: coin size. reach / reachY: how near you must come. halo: glow size (in pixels if haloPx).
   // wrap: the world repeats every `wrap` metres (the overworld)
+  // count: how many coins there can ever be, dropped ones included
   constructor(scene, count, { radius = 0.2, reach = 0.9, reachY = 1.2, halo = 1.1, haloPx = false, bob = 0.06, wrap = 0 } = {}) {
     Object.assign(this, { radius, reach, reachY, bob, wrap });
     const { geo, mats } = coinLook();
@@ -61,8 +63,10 @@ export class Coins {
     this.halo.frustumCulled = false;
     scene.add(this.mesh, this.halo);
   }
-  set(spots) { this.items = spots.map((p) => ({ x: p.x, y: p.y, z: p.z, taken: false, pull: 0 })); this.mesh.count = this.items.length; }
-  reset() { for (const c of this.items) { c.taken = false; c.pull = 0; } }
+  set(spots) { this.items = spots.map((p) => ({ x: p.x, y: p.y, z: p.z, taken: false, pull: 0 })); this.base = this.mesh.count = this.items.length; }
+  drop(p) { this.items.push({ x: p.x, y: p.y, z: p.z, taken: false, pull: 0 }); this.mesh.count = this.items.length; }
+  reset() { this.items.length = this.mesh.count = this.base; // dropped coins go
+    for (const c of this.items) { c.taken = false; c.pull = 0; } }
 
   // spin the coins and collect those near `who` (null: just spin). Calls onCollect for each one.
   update(t, dt, who, onCollect) {
@@ -106,8 +110,8 @@ export function makeJollyGun() {
 
 // ---------------------------------------------------------------- bolts and splashes
 const KINDS = {
-  jolly: { core: [3.2, 1.1, 0.35], halo: '#ff5a48', size: 0.07, speed: 36, life: 1.6 },
-  grinch: { core: [0.5, 3.0, 0.3], halo: '#3dff4a', size: 0.1, speed: 19, life: 2 },
+  jolly: { core: [3.2, 1.1, 0.35], halo: '#ff5a48', size: 0.07, speed: 85, life: 0.9 },
+  grinch: { core: [0.5, 3.0, 0.3], halo: '#3dff4a', size: 0.1, speed: 48, life: 1.2 },
 };
 const SPARKS = 240;
 
@@ -132,12 +136,13 @@ export class Bolts {
     let mesh = this.spare[kind].pop();
     if (!mesh) {
       mesh = new THREE.Mesh(this.geo, new THREE.MeshBasicMaterial({ color: new THREE.Color(...K.core) }));
-      mesh.scale.setScalar(K.size);
+      mesh.scale.set(K.size, K.size, K.size * 9); // a streak along the line of flight
       const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTexture(), color: K.halo, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
       halo.scale.setScalar(9);
       mesh.add(halo);
     }
     mesh.position.copy(from);
+    mesh.lookAt(from.clone().add(dir));
     this.scene.add(mesh);
     this.live.push({ kind, mesh, pos: from.clone(), dir: dir.clone().normalize(), speed: K.speed, life: K.life, target });
   }

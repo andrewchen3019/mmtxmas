@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { addDetail, surface } from './materials.js';
 import { makeConifer } from './flora.js';
+import { mergeStatic } from './merge.js';
 
 const matCache = new Map();
 export function mat(color, opts = {}) {
@@ -238,7 +239,27 @@ export function starGeometry(outer, inner, depth) {
 // Built to resemble the reference picture: a fuzzy brown teddy bear in a black vest
 // holding a Grinch gun (a sour green blaster with a glowing slime tank)... and, because it
 // is Christmas, a Santa hat instead of the black beret. Origin at the feet, facing +Z.
+// Every bear shares the geometry of the first one, with each moving part merged to a few meshes.
+let bearProto = null;
 export function makeBearGuard() {
+  if (!bearProto) {
+    bearProto = buildBear();
+    const { body, legs, head, gun } = bearProto.userData, parts = [...legs, head, gun];
+    for (const p of parts) mergeStatic(p);
+    mergeStatic(body, parts);
+    body.name = 'body'; legs.forEach((l, i) => { l.name = `leg${i}`; }); head.name = 'head'; gun.name = 'gun';
+    bearProto.userData = {};
+  }
+  const g = bearProto.clone(true), at = (n) => g.getObjectByName(n);
+  // Alert icon floating above the head
+  const icon = makeTextSprite('!', '#ff1744');
+  icon.position.set(0, 2.25, 0);
+  icon.visible = false;
+  g.add(icon);
+  g.userData = { body: at('body'), legs: [at('leg0'), at('leg1')], head: at('head'), gun: at('gun'), icon };
+  return g;
+}
+function buildBear() {
   const g = new THREE.Group();
   const plush = (c) => surface('fabric', {
     object: true, scale: 0.05, color: c, normal: 2.2,
@@ -351,12 +372,6 @@ export function makeBearGuard() {
     gun.add(leg);
   }
 
-  // Alert icon floating above the head
-  const icon = makeTextSprite('!', '#ff1744');
-  icon.position.set(0, 2.25, 0);
-  icon.visible = false;
-  g.add(icon);
-  g.userData.icon = icon;
   return g;
 }
 

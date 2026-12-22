@@ -52,6 +52,7 @@ export class Builder {
     this.scene = new THREE.Scene();
     this.colliders = [];   // {min, max, occlude}
     this.hiding = [];      // {x, z, r}
+    this.squad = 3;        // bears in an outdoor patrol
     this.patrols = [];     // [[Vector3...], ...]
     this.coinFloors = [];  // [{x, z, y, n, r}]
     this.treeSpots = [];   // [{x, z, y?, rot?}]
@@ -164,8 +165,9 @@ export class Builder {
   }
 
   // y: only for guards on an upper floor (they walk straight lines there, without path-finding)
-  patrol(points, y = null) {
-    this.patrols.push(Object.assign(points.map(([x, z, wait = 0]) => ({ p: new THREE.Vector3(x, y ?? 0, z), wait })), { y }));
+  // size: how many bears walk it together
+  patrol(points, y = null, size = y === null ? this.squad : 2) {
+    this.patrols.push(Object.assign(points.map(([x, z, wait = 0]) => ({ p: new THREE.Vector3(x, y ?? 0, z), wait })), { y, size }));
   }
   tree(x, z, rot = 0, y = null) { this.treeSpots.push({ x, z, y, rot }); }
   // n Jolly coins on an indoor floor at height y, anywhere that can be walked to from (x, z)

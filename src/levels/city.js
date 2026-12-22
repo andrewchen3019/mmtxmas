@@ -209,8 +209,8 @@ export default {
     B.patrol([[17.4, -40, 1], [17.4, -78, 0]]);
     B.patrol([[-2.3, -60, 1.5], [-2.3, -47, 1.5]], yOf(PH));  // penthouse hall
     B.patrol([[2, -75, 2], [-8, -75, 2]], yOf(SKY));          // Sky Lounge
-    B.coinFloor(-3, -73.2, yOf(SKY), 10, 24);
-    B.coinFloor(-2.3, -52, yOf(PH), 12, 24);
+    B.coinFloor(-3, -73.2, yOf(SKY), 3, 24);
+    B.coinFloor(-2.3, -52, yOf(PH), 3, 24);
     return B;
   },
   groundSurface(x, z) { return onRoad(x, z) ? 'asphalt' : 'snow'; },

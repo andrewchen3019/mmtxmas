@@ -26,6 +26,7 @@ the sleigh and the scenes.
 | --- | --- |
 | Collect a Jolly coin, on the sleigh or on foot | +5 |
 | Fire the Jolly gun | −2 |
+| Defeat a bear | drops 5 coins to pick up |
 | Get hit by a bear's Grinch gun | −10 |
 
 At 0 Fergs dies and the scene starts again, with the jollyness he arrived with (at least 100). Five hits with the
@@ -68,9 +69,10 @@ temperature, weather, guards and the briefing). Press **Start sneaking** when yo
 
 - The tree is hidden in a random spot from a set of candidates. The **Jingle sense** meter gets
   hotter, and the bells ring faster, as you get closer to it.
+- There are 26 to 32 bears in every scene. They patrol in groups of two or three, and some of the routes change every visit. If one spots you, the whole group comes.
 - Each guard's glowing cone shows where it is looking. A guard who sees you gets suspicious (`?`),
   then comes after you (`!`) and fires its Grinch gun. Bears run faster than Fergs, so you can't
-  simply outrun them. Dodge the green bolts, or use cover: walls, rocks and trees stop them. Break
+  simply outrun them. Keep moving to dodge the green bolts, or use cover: walls, rocks and trees stop them. Break
   line of sight and hide until the guards give up, or shoot back.
 
 **The four scenes**

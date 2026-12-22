@@ -247,8 +247,8 @@ export default {
     B.patrol([[-4, 23.3, 1], [10, 29.5, 1]]);
     B.patrol([[-20, -8, 1.5], [24, -8, 1.5]]);
     B.patrol([[2, -30.2, 2], [8, -30.2, 2]], oy + 2.1);   // Great Hall
-    B.coinFloor(4.6, -30.2, oy + 2.1, 12);                // principal floor
-    B.coinFloor(12.95, -27, oy + 6.7, 7);                 // bedroom floor
+    B.coinFloor(4.6, -30.2, oy + 2.1, 3);                 // principal floor
+    B.coinFloor(12.95, -27, oy + 6.7, 2);                 // bedroom floor
     return B;
   },
   groundSurface(x, z) { return 'snow'; },

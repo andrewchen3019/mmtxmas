@@ -138,6 +138,7 @@ export default {
       ambience: 'lava', ground: 'gravel',
     };
     B.snowy = false;
+    B.squad = 2; // many patrols, small ones
 
     const cRock = new THREE.Color(1.7, 1.6, 1.55), cAsh = new THREE.Color(2.0, 1.85, 1.75), cChar = new THREE.Color(0.75, 0.62, 0.58), cPlat = new THREE.Color(2.0, 1.95, 1.9);
     const groundM = lavaLit(surface('scoria', { vertexColors: true, slope: { name: 'basalt', range: [0.62, 0.86] } }));

@@ -608,7 +608,7 @@ export class Overworld {
   // Trails of Jolly coins strung along the routes between the deliveries, plus some off the beaten
   // track. The first trail is laid out ahead of the sleigh every time it takes off.
   buildCoins() {
-    const PER = 8, GAP = 130;
+    const PER = 5, GAP = 130;
     const trails = [];
     const add = (x, z, h, bend = 0, off = 0) => {
       for (let i = 0; i < PER; i++) {
@@ -620,9 +620,9 @@ export class Overworld {
     add(0, 0, 0);
     DESTINATIONS.forEach((a, i) => DESTINATIONS.slice(i + 1).forEach((b) => {
       const dx = wrapD(b.x - a.x), dz = wrapD(b.z - a.z);
-      for (const t of [0.22, 0.48, 0.74]) add(a.x + dx * t, a.z + dz * t, Math.atan2(-dx, -dz), 0);
+      for (const t of [0.5]) add(a.x + dx * t, a.z + dz * t, Math.atan2(-dx, -dz), 0);
     }));
-    for (let i = 0; i < 18; i++) add(Math.random() * S, Math.random() * S, Math.random() * 6.28, (Math.random() - 0.5) * 0.12, (Math.random() - 0.4) * 500);
+    for (let i = 0; i < 5; i++) add(Math.random() * S, Math.random() * S, Math.random() * 6.28, (Math.random() - 0.5) * 0.12, (Math.random() - 0.4) * 500);
     this.coins = new Coins(this.scene, trails.length, { radius: 5.5, reach: 120, reachY: 110, halo: 15, haloPx: true, bob: 1.5, wrap: S });
     this.coins.set(trails);
     this.coinTrail = PER;
