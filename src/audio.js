@@ -9,6 +9,8 @@ let muted = false;
 let musicTimer = null;
 const MASTER = 0.5;
 
+let voices = 0; // bears talking right now
+const FORMANTS = { a: [730, 1090, 2440], e: [530, 1840, 2480], i: [300, 2200, 2950], o: [570, 840, 2410], u: [320, 870, 2240], y: [300, 2200, 2950] };
 let unlocked = false;
 const buffers = {};
 function ensure() {
@@ -408,6 +410,47 @@ export const audio = {
     if (!ensure() || muted || vol < 0.03) return;
     tone(420, 0, 0.22, { type: 'sawtooth', vol: 0.09 * vol, glide: 110, bus: sfxBus });
     burst(0, 0.16, 0.2 * vol, ['bandpass', 700, 1.5], { kind: 'pink', sweep: 250 });
+  },
+  // Plush-bear speech: a buzzing voice through three moving vowel filters, following the caption's
+  // syllables. Over the radio it is squeezed and hissy.
+  bearVoice(syl, { gain, pan, cutoff, pitch, radio, dur, exclaim, question }) {
+    if (!ensure() || muted || voices >= 4) return;
+    voices++;
+    const t0 = ctx.currentTime + 0.02, end = t0 + dur + 0.3, f0 = 118 * pitch;
+    const out = ctx.createGain(), wall = filt('lowpass', cutoff), side = ctx.createStereoPanner(), env = ctx.createGain();
+    out.gain.value = gain * (radio ? 0.7 : 1); side.pan.value = pan; env.gain.value = 0;
+    out.connect(wall).connect(side).connect(sfxBus);
+    if (radio) {
+      const sh = ctx.createWaveShaper(), curve = new Float32Array(256).map((_, i) => Math.tanh((i / 128 - 1) * 3.2));
+      sh.curve = curve;
+      env.connect(filt('highpass', 480)).connect(filt('lowpass', 2700)).connect(sh).connect(out);
+      const h = ctx.createBufferSource(), hg = ctx.createGain();
+      h.buffer = buffers.white; h.loop = true; hg.gain.value = 0.03;
+      h.connect(filt('bandpass', 3000)).connect(hg).connect(out);
+      h.start(t0); h.stop(t0 + dur);
+    } else env.connect(out);
+    const src = ctx.createOscillator();
+    src.type = 'sawtooth'; src.frequency.value = f0;
+    const bands = [0, 1, 2].map((k) => {
+      const f = filt('bandpass', 800, k ? 9 : 6), g = ctx.createGain();
+      g.gain.value = [1.4, 0.77, 0.31][k];
+      src.connect(f).connect(g).connect(env);
+      return f;
+    });
+    let t = t0 + (radio ? 0.15 : 0);
+    syl.forEach((s, i) => {
+      const u = i / Math.max(1, syl.length - 1), fm = FORMANTS[s.vowel];
+      const tune = exclaim ? 1.18 - 0.2 * u : question && u > 0.7 ? 1 + 0.35 * (u - 0.7) / 0.3 : 1.08 - 0.16 * u;
+      src.frequency.setTargetAtTime(f0 * tune * (s.stress ? 1.12 : 1) * (1 + Math.sin(i * 2.3) * 0.04), t, 0.025);
+      bands.forEach((f, k) => f.frequency.setTargetAtTime(fm[k] * 0.86, t, 0.02));
+      const peak = (exclaim ? 0.5 : 0.36) * (s.stress ? 1.2 : 1);
+      env.gain.setTargetAtTime(peak, t, 0.012);
+      env.gain.setTargetAtTime(s.end ? 0.0001 : peak * 0.55, t + s.len * 0.7, 0.02);
+      t += s.len + s.pause;
+    });
+    env.gain.setTargetAtTime(0, t, 0.03);
+    src.start(t0); src.stop(end);
+    src.onended = () => { voices--; side.disconnect(); };
   },
   bearHit() { tone(240, 0, 0.14, { type: 'triangle', vol: 0.12, glide: 150, bus: sfxBus }); bell(1319, 0.02, 0.04); },
   bearDown() { tone(260, 0, 0.6, { type: 'triangle', vol: 0.12, glide: 70, bus: sfxBus }); [1047, 1319, 1568].forEach((f, i) => bell(f, 0.25 + i * 0.09, 0.08)); },

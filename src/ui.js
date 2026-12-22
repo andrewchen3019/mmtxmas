@@ -32,6 +32,15 @@ export const ui = {
   },
   // aiming mark: null hides it, true when locked on to a bear
   setCrosshair(on) { const c = $('crosshair'); c.classList.toggle('hidden', on === null); c.classList.toggle('lock', !!on); },
+  // what a bear is saying; null clears it
+  setCaption(text, secs = 0) {
+    const c = $('caption');
+    clearTimeout(this._capTimer);
+    c.classList.toggle('on', !!text);
+    if (!text) return;
+    c.textContent = text;
+    this._capTimer = setTimeout(() => c.classList.remove('on'), secs * 1000);
+  },
   setAlert(level) { $('alert-vignette').style.opacity = String(level); },
   toast(html, ms = 2000) {
     const t = $('toast');

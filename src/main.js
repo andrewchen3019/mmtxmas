@@ -69,8 +69,8 @@ const game = {
       title: def.title,
       facts: [...(info.facts || []), guards],
       body: def.briefing + `<div class="keys"><kbd>W A S D</kbd> move · <kbd>Shift</kbd> sneak · <kbd>Space</kbd> jump · <kbd>E</kbd> place the present · mouse to look (click to lock)<br>
-        <b>Click</b> or <kbd>F</kbd> to fire the Jolly gun. Each shot costs ${JOLLY.shot} jollyness, a 🪙 Jolly coin gives ${JOLLY.coin}, and a hit from a bear's Grinch gun takes ${JOLLY.grinch}.<br>
-        🔔 Your <b>Jingle sense</b> rings faster near the hidden tree. 🔦 Glowing cones show where each guard is looking.</div>`,
+        <b>Click</b> or <kbd>F</kbd> to fire the Jolly gun. Each shot costs ${JOLLY.shot} jollyness, a 🪙 Jolly coin gives ${JOLLY.coin}, and each hit from a bear's Grinch gun takes ${JOLLY.grinch}.<br>
+        🔔 Your <b>Jingle sense</b> rings faster near the hidden tree. 👂 Guards see all round, hear your gun and call each other for help. Hide in bushes, or use walls.</div>`,
       buttons: [
         { label: 'Start sneaking ▶', onClick: () => this.startLevel(lvl) },
         { label: 'Back to the sleigh', secondary: true, onClick: () => this.backToOverworld() },

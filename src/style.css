@@ -44,6 +44,13 @@ kbd {
   position: absolute; top: 22%; left: 50%; transform: translateX(-50%);
   font-size: 28px; font-weight: bold; text-shadow: 0 3px 10px #000; text-align: center;
 }
+#caption {
+  position: absolute; bottom: 74px; left: 50%; transform: translateX(-50%); max-width: min(640px, 85vw);
+  padding: 8px 18px; border-left: 3px solid #ffd76a; border-radius: 6px; background: rgba(8, 14, 32, 0.8);
+  font-size: 15px; text-align: center; opacity: 0; transition: opacity 0.2s;
+}
+#caption.on { opacity: 1; }
+#prompt:not(.hidden) ~ #caption { bottom: 150px; }
 #alert-vignette {
   position: absolute; inset: 0; opacity: 0; transition: opacity 0.25s;
   background: radial-gradient(ellipse at center, transparent 55%, rgba(255, 0, 0, 0.55) 100%);

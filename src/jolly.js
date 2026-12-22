@@ -8,7 +8,7 @@ export const JOLLY = {
   start: 100, max: 200,
   coin: 5,        // gained per Jolly coin
   shot: 2,        // spent per Jolly gun shot
-  grinch: 10,     // lost per Grinch gun hit
+  grinch: 3, // lost to each Grinch bolt; bears fire bursts of three
   bearHits: 5,    // Jolly gun hits it takes to defeat a bear
   bearCoins: 5,   // coins a defeated bear drops: enough for the shots it took and a hit or two
 };
@@ -111,7 +111,7 @@ export function makeJollyGun() {
 // ---------------------------------------------------------------- bolts and splashes
 const KINDS = {
   jolly: { core: [3.2, 1.1, 0.35], halo: '#ff5a48', size: 0.07, speed: 85, life: 0.9 },
-  grinch: { core: [0.5, 3.0, 0.3], halo: '#3dff4a', size: 0.1, speed: 48, life: 1.2 },
+  grinch: { core: [0.5, 3.0, 0.3], halo: '#3dff4a', size: 0.1, speed: 48, life: 2 },
 };
 const SPARKS = 240;
 

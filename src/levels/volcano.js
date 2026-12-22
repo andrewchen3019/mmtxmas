@@ -111,6 +111,7 @@ function onBridge(x, z) {
 export default {
   id: 'volcano',
   title: 'Mount Roarfire Observatory',
+  place: ['lava', 'observatory'], // what the bears call it on the radio: outdoors, indoors
   objective: 'Climb the volcano, find the hidden Christmas tree near the observatory, and leave a present.',
   briefing: `<p>Glowing embers drift through the air around <b>Mount Roarfire</b>. High on its northern flank sits the
     <b>Roarfire Volcano Observatory</b>, where scientists study the mountain.</p>

@@ -61,6 +61,7 @@ function magnolia(B, x, z, h = 7, y = B.groundAt(x, z)) {
 export default {
   id: 'uni',
   title: 'Lion University',
+  place: ['quad', 'dorm'], // what the bears call it on the radio: outdoors, indoors
   objective: 'Find the Christmas tree in a second-floor dorm room in House F of the Craven quad and leave a present.',
   briefing: `<p>Snow is settling on the Duke stone of <b>Lion University</b>'s West Campus. The Chapel tower glows over the quad.</p>
     <p>The tree is in a <b>dorm room on the second floor of House F in the Craven quad</b>, at the far west end of the residential quad.

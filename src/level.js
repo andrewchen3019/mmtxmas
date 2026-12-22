@@ -12,10 +12,11 @@ import { Pipeline } from './render.js';
 import { ColliderGrid, touches, pushOut, rayCollider, closest, topUnder } from './collide.js';
 import { Footprints } from './footprints.js';
 import { Burn } from './burn.js';
+import { BearTalk, CALLSIGNS } from './bearTalk.js';
 import { JOLLY, Coins, Bolts, makeJollyGun, strike } from './jolly.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
-const tmp = new THREE.Vector3();
+const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
 
 // Set to false to test the scenes without bear security guards.
 const BEARS_ENABLED = true;
@@ -24,10 +25,13 @@ const P = {
   radius: 0.3, height: 0.9, walk: 4.6, sneak: 2.1, jump: 7.4, gravity: 20, stepUp: 0.45,
 };
 const BEAR = {
-  // chase is faster than Fergs can walk
-  radius: 0.35, eye: 1.45, patrol: 2.3, chase: 5.2, search: 3.6, fov: THREE.MathUtils.degToRad(46),
-  height: 1.75, girth: 0.5, standOff: 3.5, reload: 0.75, // how near they come, and seconds between shots
-  notice: 1.8, giveUp: 6, hunt: 7, // how fast they spot Fergs, seconds until they lose him, seconds they then search
+  radius: 0.35, eye: 1.45, height: 1.75, girth: 0.5,
+  patrol: 2.3, search: 3.6, chase: 5.2, strafe: 1.5, // m/s; chase is faster than Fergs can walk
+  // the ranges are about half of Gogo Tower's, because these scenes hold far more squads in far less space
+  sight: [13, 22], alertSight: [26, 40], // metres they see, all round: [indoors, outdoors], and once alerted
+  standOff: 8, // closer than this they side-step instead of closing in
+  burst: 3, reload: 1.35, // shots in a burst, and seconds between bursts
+  hearing: 20, radio: 30, // how far a Jolly gun is heard, and how near a squad must be to answer a call
 };
 
 // a bear's health bar, floating over its head
@@ -143,16 +147,28 @@ export class Level {
       s.add(mesh);
       const bar = makeHealthBar();
       mesh.add(bar);
-      const cone = new THREE.Mesh(
-        new THREE.CircleGeometry(1, 28, Math.PI / 2 - BEAR.fov, BEAR.fov * 2),
-        new THREE.MeshBasicMaterial({ color: '#ffee58', transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }),
-      );
-      cone.rotation.x = -Math.PI / 2;
-      cone.position.y = 0.12;
-      cone.renderOrder = 2;
-      mesh.add(cone);
-      return { mesh, cone, bar, path, i, squad, rank, floor: path.y ?? null, phase: Math.random() * 10 };
+      return { mesh, bar, path, i, squad, rank, floor: path.y ?? null, phase: Math.random() * 10 };
     });
+
+    // squads: what they know, and the places they roam between
+    this.roam = survey ? survey.near.filter((p) => p.distanceTo(survey.start) > 34).slice(0, 4000) : [];
+    const homes = this.bears.filter((b) => b.rank === 0).map((b) => b.path[0].p);
+    this.squads = [...new Set(this.bears.map((b) => b.squad))].map((k) => {
+      const bears = this.bears.filter((b) => b.squad === k), { path, floor } = bears[0];
+      let home = path[0].p, beat = path.map((w) => w.p);
+      if (floor === null && this.roam.length) { // never beside the place where Fergs lands
+        beat = beat.filter((p) => Math.hypot(p.x - survey.start.x, p.z - survey.start.z) > 34);
+        if (!beat.includes(home)) {
+          const free = this.roam.filter((p) => homes.every((q) => q === path[0].p || Math.hypot(p.x - q.x, p.z - q.z) > 16));
+          home = (free.length ? free : this.roam).reduce((a, b) => (b.distanceToSquared(path[0].p) < a.distanceToSquared(path[0].p) ? b : a));
+          homes.push(home);
+        }
+      }
+      const g = { bears, floor, home, callsign: CALLSIGNS[k % CALLSIGNS.length], roam: [home, ...beat, ...(floor === null ? this.roam.filter((p) => Math.hypot(p.x - home.x, p.z - home.z) < 20).slice(0, 40) : [])] };
+      for (const b of bears) b.g = g;
+      return g;
+    });
+    this.talk = new BearTalk(this);
 
     // the goal: one hidden Christmas tree at a random candidate spot (kept for retries)
     this.treeSpot = B.treeSpots[Math.floor(Math.random() * B.treeSpots.length)];
@@ -244,24 +260,27 @@ export class Level {
     this.carry.visible = true;
     if (this.underTree) { this.scene.remove(this.underTree); this.underTree = null; }
 
+    for (const g of this.squads) Object.assign(g, { alert: 0, goal: null, lastSeen: null, wait: 0, chatter: 5 + Math.random() * 9 });
+    this.talk.reset();
+    this.maul = 0; this.anyChasing = false;
     for (const b of this.bears) {
-      const p0 = b.path[0].p;
+      const p0 = b.g.home;
       b.pos = new THREE.Vector3(p0.x, 0, p0.z);
       b.pos.y = this.bearY(b, p0.x, p0.z, b.floor);
       b.hp = JOLLY.bearHits;
-      b.downT = 0; b.shootT = 0; b.aimK = 0; b.flash = 0; b.returnTo = null; b.crumbs = [];
-      b.mesh.visible = b.cone.visible = true;
-      b.mesh.rotation.x = 0; b.mesh.scale.setScalar(1);
+      b.downT = 0; b.aimK = 0; b.flash = 0; b.returnTo = null; b.crumbs = [];
+      b.mesh.visible = true;
+      b.mesh.rotation.set(0, 0, 0); b.mesh.scale.setScalar(1);
       b.bar.visible = false;
       b.wp = 1 % b.path.length;
       b.state = 'patrol';
-      b.sus = 0;
+      Object.assign(b, { seen: false, notice: Math.random() * 0.3, aware: 0, stun: 0, burst: 0, fire: 0.7 + Math.random() * 0.8, voiceT: 0, hurtT: 0, talkT: 0, pstuck: 0 });
+      b.strafe = Math.random() < 0.5 ? -1 : 1;
+      b.pitch = 0.86 + (b.i * 7 % 10) * 0.032;
       b.wait = 0;
       b.yaw = 0;
-      b.lost = 0;
       b.path2 = null;
       b.repath = 0;
-      b.stuck = 0;
       b.lastPos = b.pos.clone();
       b.mesh.userData.icon.visible = false;
       if (b.path.length > 1) {
@@ -547,6 +566,7 @@ export class Level {
     this.time = 0;
   }
   exit() {
+    ui.setCaption(null);
     audio.setReverb(0);
     audio.lift(false);
     this.pipeline?.destroy();
@@ -759,7 +779,7 @@ export class Level {
     const squash = this.sneaking ? 0.78 : 1;
     this.fergs.scale.set(1, THREE.MathUtils.lerp(this.fergs.scale.y, squash, dt * 10), 1);
     this.fergs.position.y += this.onGround ? Math.abs(Math.sin(this.time * 11)) * 0.05 * Math.min(1, sp / 2) : 0;
-    this.fergs.visible = (this.hurtTimer <= 0 && this.grinchT <= 0) || Math.floor(this.time * 15) % 2 === 0;
+    this.fergs.visible = this.hurtTimer <= 0 || Math.floor(this.time * 15) % 2 === 0;
 
     if (!this.explore) this.updateGun(dt);
 
@@ -935,75 +955,52 @@ export class Level {
   }
 
   // ------------------------------------------------------------ bears
+  // The bears' minds follow Gogo Tower's: a squad shares one alert and one place to go. They see all
+  // round, come to look when they hear shooting, call in other squads and side-step up close.
   updateBears(dt) {
-    const hidden = this.hidden();
-    const playerCenter = this.pos.clone().add(new THREE.Vector3(0, this.sneaking ? 0.35 : 0.55, 0));
-    let maxAlert = 0;
+    const chest = this.pos.clone().setY(this.pos.y + (this.sneaking ? 0.35 : 0.55));
+    const unseen = this.hidden() || this.hurtTimer > 0;
+    for (const g of this.squads) {
+      if (!this.members(g).length) continue;
+      const was = g.alert > 0;
+      g.alert = Math.max(0, g.alert - dt);
+      if (was && !g.alert) { this.talk.lost(g); for (const b of this.members(g)) { b.state = 'return'; b.path2 = null; } g.goal = null; }
+      g.wait -= dt;
+      if (!g.goal || g.wait <= 0) this.chooseGoal(g);
+      g.chatter -= dt;
+      if (g.chatter <= 0) this.talk.chatter(g);
+    }
+    this.talk.update(dt);
     for (const b of this.bears) {
       if (b.hp <= 0) { this.animateDown(b, dt); continue; }
-      const eye = b.pos.clone().add(new THREE.Vector3(0, BEAR.eye, 0));
-      const toP = playerCenter.clone().sub(eye);
-      const dist = Math.hypot(toP.x, toP.z);
-      const range = this.cfg.vision * (this.sneaking ? 0.65 : 1);
-      let sees = false;
-      if (!hidden && this.hurtTimer <= 0) {
-        const ang = Math.atan2(toP.x, toP.z);
-        let da = ang - b.yaw;
-        da = Math.abs(Math.atan2(Math.sin(da), Math.cos(da)));
-        const inCone = da < BEAR.fov && dist < range;
-        const chasing = b.state === 'chase' && dist < range * 2;
-        const close = dist < (this.sneaking ? 1.0 : 2.2) && Math.abs(toP.y) < 2;
-        if ((inCone || chasing || close) && Math.abs(toP.y) < 7 && this.lineOfSight(eye, playerCenter)) sees = true;
+      const g = b.g, dist = b.pos.distanceTo(this.pos);
+      b.stun = Math.max(0, b.stun - dt); b.aware = Math.max(0, b.aware - dt); b.fire -= dt;
+      b.notice -= dt;
+      if (unseen) b.seen = false;
+      else if (b.notice <= 0) {
+        b.notice = 0.23 + Math.random() * 0.12;
+        const was = b.seen, out = b.floor === null;
+        const range = b.aware > 0 || g.alert > 0 ? BEAR.alertSight[+out] : BEAR.sight[+out] * (this.sneaking && this.firedT <= 0 ? 0.6 : 1);
+        b.seen = dist < range && this.lineOfSight(b.pos.clone().setY(b.pos.y + BEAR.eye), chest);
+        if (b.seen) this.spotted(b, was);
       }
-
-      if (sees) {
-        b.lastSeen = this.pos.clone();
-        b.lost = 0;
-        if (b.state === 'chase') for (const m of this.mates(b)) if (m.state === 'chase') { m.lastSeen = b.lastSeen; m.lost = 0; } // they call out where he is
-        if (b.state !== 'chase') {
-          const rate = 1.4 * (1 - dist / range) + 0.7;
-          const prev = b.sus;
-          b.sus += rate * BEAR.notice * dt * (this.sneaking ? 0.7 : 1);
-          if (prev === 0) audio.suspicious();
-          if (b.state === 'patrol' || b.state === 'return') b.state = 'suspicious';
-          if (b.sus >= 1) {
-            b.state = 'chase';
-            b.sus = 1;
-            b.shootT = 0.35;
-            audio.alarm();
-            this.alertSquad(b);
-            ui.toast('🚨 SPOTTED! Take cover or shoot back!', 1600);
-          }
-        }
-      } else {
-        if (b.state === 'chase') {
-          b.lost += dt;
-          if (b.lost > BEAR.giveUp) { b.state = 'search'; b.searchT = BEAR.hunt; b.path2 = null; }
-        } else {
-          b.sus = Math.max(0, b.sus - dt * 0.35);
-          if (b.state === 'suspicious' && b.sus === 0) b.state = 'return';
-        }
-      }
+      if (g.alert > 0 && b.state !== 'chase') { b.state = 'chase'; b.path2 = null; }
 
       let speed = 0;
-      if (b.state === 'patrol' || b.state === 'return') speed = this.patrolBear(b, dt);
-      else if (b.state === 'suspicious') {
-        // stop and turn toward the noise
-        if (b.lastSeen) this.turnToward(b, b.lastSeen, dt, 3);
-        if (b.sus > 0.5 && b.lastSeen) speed = this.walkTo(b, b.lastSeen, BEAR.patrol * 0.7, dt);
-      } else if (b.state === 'chase') {
-        const aiming = sees && this.shootAt(b, playerCenter, dt);
-        // close in until there is a clear shot from a few metres away
-        if (aiming && dist < BEAR.standOff) this.turnToward(b, this.pos, dt, 8);
-        else speed = this.chaseTo(b, sees ? this.pos : b.lastSeen, BEAR.chase, dt);
-        // stuck chasing (e.g. Fergs is on a ledge the bear can't reach)
-        if (b.pos.distanceTo(b.lastPos) < 0.05 * dt * 60) { b.stuck += dt; if (b.stuck > 2.5 && !sees) b.lost += BEAR.giveUp; }
-        else b.stuck = 0;
-      } else if (b.state === 'search') {
-        b.searchT -= dt;
-        if (b.lastSeen && b.pos.distanceTo(b.lastSeen) > 1) speed = this.chaseTo(b, b.lastSeen, BEAR.search, dt);
-        else b.yaw += dt * 1.6;
-        if (b.searchT <= 0) { b.state = 'return'; b.sus = 0; b.path2 = null; }
+      if (b.stun > 0) { /* reeling from a hit */ }
+      else if (b.state !== 'chase') speed = this.patrolBear(b, dt);
+      else {
+        if (b.seen && dist < BEAR.standOff && Math.abs(b.pos.y - this.pos.y) < 1) speed = this.strafe(b, dt);
+        else if (g.goal) {
+          const side = b.rank % 2 ? 0.4 : -0.4, to = tmp2.set(g.goal.x + side, g.goal.y, g.goal.z + side * (b.rank - 1));
+          if (Math.hypot(to.x - b.pos.x, to.z - b.pos.z) > 0.6) speed = this.chaseTo(b, to, BEAR.chase, dt);
+          else if (!b.seen) b.yaw += Math.sin(this.time * 1.2 + b.phase) * dt * 2;
+        }
+        if (b.seen) { this.turnToward(b, this.pos, dt, 14); this.shootAt(b, chest, dt); }
+      }
+      if (dist < 1.3) { // too close: they maul him
+        this.maul += dt * JOLLY.grinch;
+        if (this.maul >= 1) { this.maul--; this.grinched(1); }
       }
       this.spread(b);
       if (b.leads) {
@@ -1012,13 +1009,99 @@ export class Level {
       }
       b.lastPos.copy(b.pos);
       this.animateBear(b, speed, dt);
-      const lvl = b.state === 'chase' ? 1 : b.state === 'search' ? 0.6 : b.sus;
-      maxAlert = Math.max(maxAlert, lvl);
+      if (this.state !== 'play') return;
     }
-    this.alertLevel = maxAlert;
     const up = this.bears.filter((b) => b.hp > 0);
-    this.anyChasing = up.some((b) => b.state === 'chase');
-    this.anySearching = up.some((b) => b.state === 'search' || b.state === 'suspicious');
+    this.anyChasing = up.some((b) => b.seen);
+    this.anySearching = up.some((b) => b.g.alert > 0);
+    this.alertLevel = this.anyChasing ? 1 : this.anySearching ? 0.6 : 0;
+  }
+  members(g) { return g.bears.filter((b) => b.hp > 0); }
+  // a bear can see Fergs: its squad heads for him, and it calls out
+  spotted(b, was) {
+    const g = b.g, calm = g.alert <= 0;
+    g.alert = 13;
+    if (!g.goal || calm || g.wait < 1 || g.goal.distanceTo(this.pos) > 4) { g.goal = this.pos.clone(); g.wait = 3; }
+    g.lastSeen = this.pos.clone();
+    if (was || this.time < b.voiceT) return;
+    b.voiceT = this.time + 7;
+    if (!calm) { this.talk.line(b, 'contact'); return; }
+    if (!this.anyChasing) { audio.alarm(); ui.toast('🚨 SPOTTED! Take cover or shoot back!', 1600); }
+    this.talk.contact(b);
+  }
+  // Calm squads roam round their beat, somewhere new every so often; alerted ones search where Fergs was last
+  chooseGoal(g) {
+    if (g.alert > 0 && g.lastSeen) g.goal = g.lastSeen.clone();
+    else {
+      const from = this.members(g)[0].pos, spots = g.roam.filter((p) => Math.hypot(p.x - from.x, p.z - from.z) > 6);
+      g.goal = spots.length ? spots[Math.floor(Math.random() * spots.length)].clone() : g.roam[0].clone();
+      for (const b of g.bears) b.path2 = null;
+    }
+    g.wait = 8 + Math.random() * 7;
+  }
+  // tell a squad to come to a place (bears upstairs stay on their own floor)
+  sendSquad(g, at, alert, wait) {
+    if (g.floor !== null && Math.abs(at.y - g.floor) > 2.5) return false;
+    const calm = g.alert <= 0;
+    g.alert = Math.max(g.alert, alert);
+    g.lastSeen = at.clone();
+    if (calm || !g.goal || g.goal.distanceTo(at) > 4) g.goal = at.clone();
+    g.wait = Math.max(calm ? 0 : g.wait, wait);
+    return calm;
+  }
+  // the nearest calm squad that can answer a call for help
+  helpersFor(g) {
+    const d = (o) => this.members(o)[0].pos.distanceTo(this.pos);
+    return this.squads.filter((o) => o !== g && o.alert <= 0 && this.members(o).length && d(o) < BEAR.radio && (o.floor === null || Math.abs(this.pos.y - o.floor) < 2.5))
+      .sort((a, b) => d(a) - d(b)).slice(0, 1);
+  }
+  // how many walls stand between two points
+  wallsBetween(a, b, max = 4) {
+    const dir = b.clone().sub(a), len = dir.length();
+    let n = 0;
+    if (len < 0.1) return 0;
+    dir.divideScalar(len);
+    for (const c of this.near(Math.min(a.x, b.x), Math.min(a.z, b.z), Math.max(a.x, b.x), Math.max(a.z, b.z))) {
+      if (c.occlude && !c.off && rayCollider(a, dir, len, c) !== null && ++n >= max) break;
+    }
+    return n;
+  }
+  placeName(p) { const w = this.def.place || ['gate', 'hall']; return w[this.def.indoor?.(p.x, p.z, p.y, this) > 0.5 ? 1 : 0]; }
+  viewYaw() { const d = this.camera.getWorldDirection(_dir); return Math.atan2(d.x, d.z); }
+  // Fergs fires: squads in earshot come to look (walls muffle it), and any bear the shot passes
+  // close to knows exactly where it came from
+  heardShot(from, dir) {
+    for (const g of this.squads) {
+      let best = Infinity, who = null;
+      for (const b of this.members(g)) {
+        const d = Math.hypot(b.pos.x - from.x, b.pos.z - from.z, (b.pos.y - from.y) * 2);
+        if (d > BEAR.hearing) continue;
+        const e = d * (1 + 0.35 * this.wallsBetween(b.pos.clone().setY(b.pos.y + BEAR.eye), from));
+        if (e < best) { best = e; who = b; }
+      }
+      if (best < BEAR.hearing && this.sendSquad(g, this.pos, best < BEAR.hearing * 0.6 ? 14 : 10, 4) && !who.seen) this.talk.line(who, 'noise');
+    }
+    const len = this.reachOf(from, dir, 64), end = from.clone().addScaledVector(dir, len);
+    for (const b of this.bears) {
+      if (b.hp <= 0) continue;
+      const c = b.pos.clone().setY(b.pos.y + 1.1), t = THREE.MathUtils.clamp(c.clone().sub(from).dot(dir), 0, len);
+      if (from.clone().addScaledVector(dir, t).distanceTo(c) > 4.5 && c.distanceTo(end) > 6) continue;
+      this.underFire(b);
+    }
+  }
+  underFire(b) {
+    const fresh = b.aware <= 0;
+    b.aware = 9;
+    this.sendSquad(b.g, this.pos, 14, 3);
+    if (fresh && !b.seen && this.time > b.voiceT) { b.voiceT = this.time + 6; this.talk.line(b, 'underfire', true); }
+  }
+  // close in, a bear side-steps while it shoots
+  strafe(b, dt) {
+    const a = Math.atan2(this.pos.x - b.pos.x, this.pos.z - b.pos.z), k = b.strafe * BEAR.strafe * dt, x = b.pos.x, z = b.pos.z;
+    this.stepTo(b, x + Math.cos(a) * k, z - Math.sin(a) * k, dt);
+    if (Math.hypot(b.pos.x - x, b.pos.z - z) < BEAR.strafe * dt * 0.4) b.strafe *= -1; // against a wall: the other way
+    b.path2 = null;
+    return BEAR.strafe;
   }
 
   // ------------------------------------------------------------ squads
@@ -1068,15 +1151,6 @@ export class Level {
     const speed = Math.min(BEAR.search, BEAR.patrol * (0.6 + d)); // hurries when left behind
     return b.floor === null && gap > 3 ? this.chaseTo(b, p, Math.min(BEAR.search, BEAR.patrol * gap * 0.4), dt) : this.walkTo(b, p, speed, dt);
   }
-  // one sees him, all of them come
-  alertSquad(b) {
-    for (const m of this.mates(b)) {
-      if (m.state === 'chase') continue;
-      m.state = 'chase'; m.sus = 1; m.lost = 0; m.path2 = null;
-      m.lastSeen = b.lastSeen;
-      m.shootT = 0.5 + Math.random() * 0.8; // they don't all fire at once
-    }
-  }
   // bears don't stand inside each other
   spread(b) {
     for (const m of this.bears) {
@@ -1103,6 +1177,21 @@ export class Level {
       b.state = 'patrol';
       if (lead.state === 'patrol' || lead.state === 'return') return this.followLeader(b, lead, dt);
       return 0; // the leader is looking into something
+    }
+    if (b.floor === null) {
+      // roam to wherever the squad is going, and look about on arrival
+      b.state = 'patrol'; b.returnTo = null;
+      const to = b.g.goal;
+      if (Math.hypot(b.pos.x - to.x, b.pos.z - to.z) < 0.6) {
+        b.wait = 1;
+        b.yaw += Math.sin(this.time * 1.2 + b.phase) * dt * 1.2;
+        return 0;
+      }
+      b.wait = 0; b.head = b.yaw;
+      const sp = this.chaseTo(b, to, BEAR.patrol, dt);
+      b.pstuck = Math.hypot(b.pos.x - b.lastPos.x, b.pos.z - b.lastPos.z) < 0.3 * dt ? (b.pstuck || 0) + dt : 0;
+      if (b.pstuck > 1.2) { b.pstuck = 0; this.chooseGoal(b.g); }
+      return sp;
     }
     if (b.path.length === 1) {
       // stationary guard: look around
@@ -1160,17 +1249,19 @@ export class Level {
     const dx = target.x - b.pos.x, dz = target.z - b.pos.z;
     const d = Math.hypot(dx, dz);
     if (d < 0.05) return 0;
-    this.turnToward(b, target, dt);
+    if (!b.seen) this.turnToward(b, target, dt); // otherwise it keeps its eyes on Fergs
     const step = Math.min(d, speed * dt);
-    const nx = b.pos.x + (dx / d) * step, nz = b.pos.z + (dz / d) * step;
+    return this.stepTo(b, b.pos.x + (dx / d) * step, b.pos.z + (dz / d) * step, dt) ? speed : 0;
+  }
+  stepTo(b, nx, nz, dt) {
     const ny = this.bearY(b, nx, nz);
     const k = this.navCell(nx, nz);
-    if (k >= 0 && !this.nav.ok[k] && this.def.hazard && this.def.hazard(nx, nz, ny, this, true)) return 0; // never walks into lava
-    if (Math.abs(ny - b.pos.y) > 0.6) return 0;
+    if (k >= 0 && !this.nav.ok[k] && this.def.hazard && this.def.hazard(nx, nz, ny, this, true)) return false; // never walks into lava
+    if (Math.abs(ny - b.pos.y) > 0.6) return false;
     b.pos.x = nx; b.pos.z = nz;
     this.collide(b.pos, BEAR.radius, 1.7);
     b.pos.y += (this.bearY(b, b.pos.x, b.pos.z) - b.pos.y) * Math.min(1, dt * 12);
-    return speed;
+    return true;
   }
 
   // path-finding pursuit
@@ -1182,8 +1273,8 @@ export class Level {
     }
     b.repath -= dt;
     if (b.repath <= 0 || !b.path2) {
-      b.repath = 0.4;
-      b.path2 = this.findPath(b.pos, target);
+      b.repath = b.state !== 'chase' && b.leads ? 4 : 0.8 + Math.random() * 0.5; // finding a way across a big scene is slow
+      b.path2 = this.findPath(b.pos, target) || [];
       b.pathI = 0;
     }
     if (!b.path2 || !b.path2.length) return this.walkTo(b, target, speed, dt);
@@ -1202,49 +1293,39 @@ export class Level {
     const s = Math.sin(this.time * (speed > 2.5 ? 13 : 7) + b.phase) * Math.min(1, speed / 1.5) * 0.6;
     legs[0].rotation.x = s; legs[1].rotation.x = -s;
     m.userData.body.position.y = Math.abs(s) * 0.06;
-    m.userData.body.rotation.z = s * 0.08;
+    m.userData.body.rotation.z = b.stun > 0 ? Math.sin(this.time * 40) * 0.09 : s * 0.08;
     m.userData.head.rotation.y = speed === 0 ? Math.sin(this.time * 1.5 + b.phase) * 0.5 : 0;
     // swing the Grinch gun forward to aim, and light up when hit
     b.aimK += ((b.state === 'chase' ? 1 : 0) - b.aimK) * Math.min(1, dt * 8);
     m.userData.gun.rotation.y = THREE.MathUtils.lerp(-0.45, -Math.PI / 2, b.aimK);
     b.flash = Math.max(0, b.flash - dt * 4);
     m.scale.set(1 + b.flash * 0.12, 1 - b.flash * 0.1, 1 + b.flash * 0.12);
-    // vision cone
-    const range = this.cfg.vision * (this.sneaking ? 0.65 : 1);
-    b.cone.scale.setScalar(range);
-    const col = b.state === 'chase' ? '#ff1744' : b.state === 'search' || b.sus > 0.5 ? '#ff9100' : b.sus > 0 ? '#ffd740' : '#fff59d';
-    b.cone.material.color.set(col);
-    b.cone.material.opacity = b.state === 'chase' ? 0.32 : 0.2;
     const icon = m.userData.icon;
-    if (b.state === 'chase') { icon.visible = true; icon.userData.setText('!', '#ff1744'); }
-    else if (b.state === 'search' || b.sus > 0) { icon.visible = true; icon.userData.setText('?', '#ffd740'); }
+    if (b.seen) { icon.visible = true; icon.userData.setText('!', '#ff1744'); }
+    else if (b.state === 'chase') { icon.visible = true; icon.userData.setText('?', '#ffd740'); }
     else icon.visible = false;
     icon.position.y = 2.25 + Math.sin(this.time * 6) * 0.05;
   }
 
   // ------------------------------------------------------------ Grinch guns
-  // Aim at Fergs and fire when loaded. Returns false while something solid is in the way.
-  shootAt(b, at, dt) {
+  // Bursts of three, a little wide of the mark the further away they are
+  shootAt(b, at) {
+    if (b.fire > 0 || b.aimK < 0.8) return;
     const from = b.pos.clone().add(new THREE.Vector3(Math.sin(b.yaw) * 0.45, 1.0, Math.cos(b.yaw) * 0.45));
-    const dir = at.clone().sub(from), len = dir.length();
-    dir.divideScalar(len);
-    b.shootT -= dt;
-    if (this.reachOf(from, dir, len) < len - 0.35) return false;
-    const off = Math.atan2(dir.x, dir.z) - b.yaw;
-    if (b.shootT <= 0 && b.aimK > 0.8 && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < 0.4) {
-      b.shootT = BEAR.reload * (0.8 + Math.random() * 0.5);
-      const miss = 0.05;
-      dir.x += (Math.random() - 0.5) * miss * 2; dir.y += (Math.random() - 0.5) * miss; dir.z += (Math.random() - 0.5) * miss * 2;
-      this.bolts.fire('grinch', from, dir);
-      audio.grinchShot(Math.max(0.15, 1 - len / 20));
-    }
-    return true;
+    const dir = at.clone().sub(from), len = dir.length(), off = Math.atan2(dir.x, dir.z) - b.yaw;
+    if (Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) > 0.4 && len > 1.5) return;
+    if (!b.burst) b.burst = BEAR.burst;
+    b.burst--;
+    b.fire = b.burst ? 0.115 : BEAR.reload + Math.random() * 0.3;
+    if (this.reachOf(from, dir.clone().divideScalar(len), len) < len - 0.35) return;
+    const wide = 0.5 + len * 0.03;
+    dir.x += (Math.random() - 0.5) * wide; dir.y += (Math.random() - 0.5) * (0.4 + len * 0.02); dir.z += (Math.random() - 0.5) * wide;
+    this.bolts.fire('grinch', from, dir.normalize());
+    audio.grinchShot(Math.max(0.1, 1 - len / 30));
   }
 
-  grinched() {
-    if (this.grinchT > 0) return;
-    this.grinchT = 0.9; // a moment's grace, so a whole squad can't drain Fergs at once
-    this.game.jolly = Math.max(0, this.game.jolly - JOLLY.grinch);
+  grinched(cost = JOLLY.grinch) {
+    this.game.jolly = Math.max(0, this.game.jolly - cost);
     audio.hurt();
     ui.grinched();
     if (this.game.jolly > 0) return;
@@ -1312,7 +1393,7 @@ export class Level {
     for (const b of this.bears) {
       if (b.hp <= 0) continue;
       const c = b.pos.clone().setY(b.pos.y + 0.95), v = c.clone().sub(o), r = v.length(), v2 = c.clone().sub(chest), r2 = v2.length();
-      if (r2 > 32) continue;
+      if (r2 > 60) continue;
       const dy = Math.atan2(v.x, v.z) - yaw, off = Math.abs(Math.atan2(Math.sin(dy), Math.cos(dy)));
       if (off > Math.max(0.07, 0.6 / r) || off > best || Math.abs(Math.asin(v.y / r) - pitch) > 0.25) continue;
       if (this.reachOf(chest, v2.divideScalar(r2), r2) < r2 - 0.4) continue;
@@ -1320,7 +1401,7 @@ export class Level {
     }
     if (bear) return { bear, at: bear.pos.clone().setY(bear.pos.y + 0.95) };
     const t0 = o.distanceTo(chest) + 0.3, from = o.clone().addScaledVector(d, t0);
-    return { bear: null, at: from.addScaledVector(d, Math.max(1, this.reachOf(from, d, 40))) };
+    return { bear: null, at: from.addScaledVector(d, Math.max(1, this.reachOf(from, d, 60))) };
   }
   updateGun(dt) {
     const k = input;
@@ -1336,6 +1417,7 @@ export class Level {
         this.firedT = 0.45;
         const chest = this.pos.clone().setY(this.pos.y + 0.5), dir = this.aim.at.clone().sub(chest).normalize();
         this.yaw = Math.atan2(dir.x, dir.z);
+        this.heardShot(chest.clone(), dir);
         this.bolts.fire('jolly', chest.addScaledVector(dir, 0.3), dir, this.aim.bear);
         audio.jollyShot();
       }
@@ -1353,7 +1435,7 @@ export class Level {
       const free = this.reachOf(b.pos, b.dir, len);
       if (b.kind === 'grinch') {
         const at = this.state === 'play' && strike(b.pos, b.dir, free, this.pos, P.height * (this.sneaking ? 0.78 : 1), 0.36);
-        if (at) { this.grinched(); return at; }
+        if (at) { if (this.grinchT <= 0) { this.grinchT = 0.2; this.grinched(); } return at; } // a crowd can't empty him in a second
       } else {
         for (const t of this.bears) {
           const at = t.hp > 0 && strike(b.pos, b.dir, free, t.pos, BEAR.height, BEAR.girth);
@@ -1370,18 +1452,20 @@ export class Level {
     b.bar.userData.set(b.hp / JOLLY.bearHits);
     if (b.hp <= 0) {
       this.game.bearsBeaten++;
-      b.bar.visible = b.cone.visible = b.mesh.userData.icon.visible = false;
+      b.seen = false;
+      b.bar.visible = b.mesh.userData.icon.visible = false;
       audio.bearDown();
       ui.toast('🎉 Bear defeated!', 1300);
       this.bolts.splash('jolly', b.pos.clone().setY(b.pos.y + 1), 40, 4);
       this.dropCoins(b);
+      this.talk.line(b, 'down', true);
+      if (!this.members(b.g).length) this.talk.squadGone(b.g);
       return;
     }
     audio.bearHit();
-    // now it knows where the shots come from
-    if (b.state !== 'chase') { b.state = 'chase'; b.shootT = 0.35; b.path2 = null; audio.alarm(); }
-    b.sus = 1; b.lost = 0; b.lastSeen = this.pos.clone();
-    this.alertSquad(b);
+    b.stun = 0.18;
+    this.underFire(b);
+    if (this.time > b.hurtT) { b.hurtT = this.time + 2.6; this.talk.line(b, 'hit'); }
   }
   // a ring of coins round a defeated bear, on ground Fergs can reach
   dropCoins(b) {
@@ -1451,10 +1535,10 @@ export class Level {
       return true;
     };
     let want = this.def.extraPatrols ?? 5;
-    for (let i = 0; i < near.length && i < 3000 && want; i++) {
+    for (const gap of [24, 17]) for (let i = 0; i < near.length && i < 3000 && want; i++) { // well apart if there is room
       const a = near[i];
-      if (a.distanceTo(start) < 26 || taken.some((q) => Math.hypot(q.x - a.x, q.z - a.z) < 17)) continue;
-      const b = near.slice(i + 1, i + 900).find((q) => { const d = Math.hypot(q.x - a.x, q.z - a.z); return d > 8 && d < 16 && q.distanceTo(start) > 26 && clear(a, q); });
+      if (a.distanceTo(start) < 42 || taken.some((q) => Math.hypot(q.x - a.x, q.z - a.z) < gap)) continue;
+      const b = near.slice(i + 1, i + 900).find((q) => { const d = Math.hypot(q.x - a.x, q.z - a.z); return d > 8 && d < 16 && q.distanceTo(start) > 42 && clear(a, q); });
       if (!b) continue;
       out.push(Object.assign([{ p: a, wait: 1 }, { p: b, wait: 1 }], { y: null, size: this.B.squad }));
       taken.push(a, b); want--;
@@ -1590,7 +1674,7 @@ export class Level {
     const heat = THREE.MathUtils.clamp(1 - d / 70, 0, 1);
     const sense = heat > 0.9 ? '🔥 Burning hot!' : heat > 0.7 ? '♨️ Hot' : heat > 0.45 ? '🌤️ Warm' : heat > 0.2 ? '❄️ Cool' : '🧊 Freezing cold';
     const status = this.anyChasing ? '<span class="status-seen">🚨 SPOTTED — take cover or shoot back!</span>'
-      : this.anySearching ? '<span class="status-sus">❓ A guard is suspicious…</span>'
+      : this.anySearching ? '<span class="status-sus">❓ The guards are searching for you…</span>'
         : this.hidden() ? '<span class="status-hidden">🌿 Hidden in the bushes</span>'
           : this.sneaking ? '<span class="status-hidden">🤫 Sneaking</span>' : '<span>👀 Stay out of the guards\' sight</span>';
     if (this.time - (this._jt || 0) > Math.max(0.35, 3 - heat * 3)) { this._jt = this.time; if (heat > 0.2) audio.jingle(); }
