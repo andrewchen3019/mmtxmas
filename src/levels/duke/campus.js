@@ -16,6 +16,38 @@ import {
 // placed from satellite imagery and its tower front from street-level panoramas.
 data.buildings.push({ name: 'Davison Building', holes: [], pts: [[243.4, 150], [243.4, 159], [246, 159], [246, 180], [244, 180], [244, 189.6], [246, 189.6], [246, 213], [243.4, 213], [243.4, 222], [259, 222], [259, 150]] });
 
+// The west end stands on a terrace: the lawn below the clock tower and everything beyond it is a
+// flight of steps higher than the rest of the quad. A retaining wall holds its east edge, with
+// steps in the middle and an archway over a stair at either end.
+export const UP = 1.5;
+const EDGE = -185.4, BAND = [148.5, 224.6], RAMP = [-236, -210]; // outside the quad the ground slopes up instead
+export function groundHeight(x, z) {
+  if (x > EDGE) return 0;
+  if ((z > BAND[0] && z < BAND[1]) || x <= RAMP[0]) return UP;
+  if (x >= RAMP[1]) return 0;
+  const t = (RAMP[1] - x) / (RAMP[1] - RAMP[0]);
+  return UP * t * t * (3 - 2 * t);
+}
+// does the part of the residential quads at this point stand on the terrace?
+const onTerrace = (x, z) => x < -214 || (x < -190 && z > 147 && z < 225.5);
+const ARCHES = [[-195.42, 205.35, -185.59, 210.6, 207.6], [-192.12, 164.54, -185.16, 168.84, 166.4]]; // x0, z0, x1, z1, centre of the passage
+{ // the two archway blocks are built separately, so take them out of the ranges' footprints
+  const cut = (name, gone, add) => {
+    const b = data.buildings.find((q) => q.name === name), is = (p, q) => Math.abs(p[0] - q[0]) < 0.01 && Math.abs(p[1] - q[1]) < 0.01;
+    const at = b.pts.findIndex((p) => is(p, gone[0]));
+    b.pts = b.pts.filter((p) => !gone.some((q) => is(p, q)));
+    b.pts.splice(at, 0, ...add);
+  };
+  cut('res1', [[-192.12, 164.54], [-192.12, 168.84], [-185.16, 168.84]], [[-185.16, 164.54]]);
+  cut('res2', [[-185.59, 205.35], [-195.42, 205.35]], []);
+  // and lead the walks through the arches and to the foot of the stairs
+  const near = (p, x, z) => Math.hypot(p[0] - x, p[1] - z) < 0.6;
+  for (const w of data.ways) {
+    const p = w[1], S = (q) => near(q, -185.7, 205.5), N = (q) => near(q, -184.7, 162.5), gate = p.some((q) => near(q, -238.2, 184.6));
+    w[1] = p.flatMap((q) => (S(q) ? (gate ? [[-197, 207.6], [-185.6, 207.6]] : [[-181, 206.6]]) : N(q) ? (gate ? [[-185.6, 166.4], [-194, 166.4]] : [[-181, 166.4]]) : [q]));
+  }
+}
+
 let seed = 5;
 const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
@@ -40,8 +72,8 @@ const SPEC = {
     eave: 10.6,
     wings: [
       [-299.4, 148.7, -289.4, 179.6, 'z'], [-299.4, 189.6, -289.4, 219.4, 'z'], [-299.4, 179.6, -288.5, 189.6, 'x'], [-250.6, 140.5, -240.2, 179.7, 'z'], [-250.5, 190.7, -241.8, 227.9, 'z'],
-      [-288.5, 204.6, -250.6, 215, 'x'], [-241.8, 210.4, -78.9, 225, 'x'], [-79, 214.5, -41.6, 224.8, 'x'], [-51.8, 212.4, -41.6, 259.2, 'z'],
-      [-195.4, 205.4, -185.6, 225, 'z'], [-174, 208.5, -162.7, 227.8, 'z'], [-132.4, 212.1, -121.7, 227.6, 'z'], [-108.5, 222.3, -96.8, 251.9, 'z'],
+      [-288.5, 204.6, -250.6, 215, 'x'], [-241.8, 210.4, -190.5, 225, 'x'], [-190.5, 210.4, -78.9, 225, 'x'], [-79, 214.5, -41.6, 224.8, 'x'], [-51.8, 212.4, -41.6, 259.2, 'z'],
+      [-195.4, 210.4, -185.6, 225, 'z'], [-174, 208.5, -162.7, 227.8, 'z'], [-132.4, 212.1, -121.7, 227.6, 'z'], [-108.5, 222.3, -96.8, 251.9, 'z'],
       [-207.3, 225, -198, 272.1, 'z'], [-163, 225, -153.2, 273.3, 'z'], [-207.3, 258.7, -150.5, 270.1, 'x'],
       [-240.2, 147.4, -182.2, 158.9, 'x'], [-233.1, 145.7, -223.8, 158.9, 'z'], [-172.5, 143, -115, 153.9, 'x'], [-163.3, 96.6, -151.2, 160, 'z'],
       [-128.1, 137.5, -117.7, 157.2, 'z'], [-208.8, 97.6, -196.1, 147, 'z'], [-212, 100, -151.2, 110.7, 'x'],
@@ -93,7 +125,7 @@ const SPEC = {
 
 // doorways: the nearest wall bay to each point gets a carved entrance
 const DOORS = [
-  [-190.5, 205], [-168.3, 208.3], [-127, 212], [-60, 214.3], [-228.5, 159], [-188.7, 169], [-165.4, 160], [-122.8, 157.3], [-299.5, 170], [-289, 198], [-270, 215], [-268, 164.5],
+  [-168.3, 208.3], [-127, 212], [-60, 214.3], [-228.5, 159], [-165.4, 160], [-122.8, 157.3], [-299.5, 170], [-289, 198], [-270, 215], [-268, 164.5],
   [-268, 204.5], [-250.6, 172], [-203, 272.2], [-158, 273.4], [-103.8, 252], [-41.5, 235], [-262, 270.7], [-131, 270.3], [-105, 317.6],
   [-70, 154], [-58, 157.2], [-41.3, 126], [-36.3, 106], [-28.7, 87], [-39, 91.6], [60.5, 157], [36.2, 108], [46.4, 160.3], [92, 161.6], [118, 155.1], [102, 161.6], [202.2, 159.1], [178, 164.9], [222, 165.2],
   [44, 214.1], [39.3, 240], [112, 214.7], [134.6, 209.9], [196, 211.3], [220, 203.8], [32.6, 79], [48, 93.4], [191.6, 116.6], [145.8, 88], [-60, 72.4],
@@ -111,12 +143,20 @@ export function buildCampus(B, o) {
   const T = new Batch();
   T.B = B;
   for (const b of data.buildings) building(B, T, b, SPEC[b.name] || {}, o);
-  crowellTwinGate(B, T);
-  crowellClockTower(B, T);
+  lifted(B, T, UP, () => { crowellTwinGate(B, T); crowellClockTower(B, T); for (const a of ARCHES) archBlock(B, T, a); });
+  terraceEdge(B, T);
   chapel(B, T);
   grounds(B, T);
   T.emit(B);
   return T;
+}
+
+// run a builder written for level ground, then raise everything it made
+function lifted(B, T, dy, fn) {
+  const c = B.colliders.length, l = (B._lights || []).length;
+  T.dy = dy; fn(); T.dy = 0;
+  for (const k of B.colliders.slice(c)) { k.min.y += dy; k.max.y += dy; }
+  B._lights = (B._lights || []).map((p, i) => (i < l ? p : [p[0], p[1] + dy, p[2]]));
 }
 
 // ---------------------------------------------------------------- one building from its footprint
@@ -125,20 +165,27 @@ function building(B, T, b, sp, o) {
   const wings = (sp.wings || []).filter(mine), towers = (sp.towers || []).filter(mine);
   const wallM = style === 'brick' ? G.brick() : style === 'concrete' ? G.concrete() : G.stone(), t = G.trim();
   const gothic = style === 'house' || style === 'big' || style === 'hall';
+  const quads = /^res[12]$/.test(b.name), whole = b.pts.reduce((a, p) => a + p[0], 0) / b.pts.length < -222;
+  const baseAt = (x, z) => ((quads ? onTerrace(x, z) : whole) ? UP : 0);
   const rings = [b.pts, ...b.holes];
   for (const ring of rings) for (let i = 0; i < ring.length; i++) {
-    const a = ring[i], c = ring[(i + 1) % ring.length], F = frame(a, c), L = F.L;
+    const a = ring[i], c = ring[(i + 1) % ring.length], F = frame(a, c), L = F.L, inner = F.at(L / 2, 0, -1), base = F.y = baseAt(inner[0], inner[2]);
     // the stretch of wall in front of the walk-in dorm is left out (the dorm builds its own)
     const g = o.gap, skip = Math.abs(F.rx) > 0.99 && g.z.some((z) => Math.abs(a[1] - z) < 0.3) && Math.min(a[0], c[0]) < g.x[0] && Math.max(a[0], c[0]) > g.x[1];
     const U = (x) => (x - a[0]) / F.rx, spans = skip ? [[0, Math.min(U(g.x[0]), U(g.x[1]))], [Math.max(U(g.x[0]), U(g.x[1])), L]] : [[0, L]];
+    if (skip && base) { // foundation under the dorm where the ground outside falls away
+      const e = spans.flat().slice(1, 3), q = F.at((e[0] + e[1]) / 2, 0, -0.5), hx = (e[1] - e[0]) / 2;
+      F.quad(T, wallM, e[0], e[1], -base, 0.02); F.box(T, t, e[0], e[1], -0.12, 0.02, 0, 0.12);
+      B.block(q[0] - hx, 0, q[2] - 0.5, q[0] + hx, base, q[2] + 0.5, true, 'stone');
+    }
     for (const [u0, u1] of spans) {
       // solid: a thick strip just inside the wall face
       const p = F.at((u0 + u1) / 2, 0, -0.5), l = u1 - u0;
       if (Math.abs(F.rx) > 0.999 || Math.abs(F.rz) > 0.999) {
         const hx = Math.abs(F.rx) > 0.5 ? l / 2 : 0.5, hz = Math.abs(F.rx) > 0.5 ? 0.5 : l / 2;
-        B.block(p[0] - hx, 0, p[2] - hz, p[0] + hx, eave, p[2] + hz, true, 'stone');
-      } else B.oblock(p[0], p[2], l, 1, Math.atan2(-F.rz, F.rx), 0, eave, true, 'stone');
-      F.quad(T, wallM, u0, u1, 0, eave);
+        B.block(p[0] - hx, 0, p[2] - hz, p[0] + hx, eave + base, p[2] + hz, true, 'stone');
+      } else B.oblock(p[0], p[2], l, 1, Math.atan2(-F.rz, F.rx), 0, eave + base, true, 'stone');
+      F.quad(T, wallM, u0, u1, -base, eave);
       if (gothic) { F.box(T, t, u0, u1, 0, 0.55, 0, 0.12); F.wedge(T, t, u0, u1, 0.55, 0.72, 0, 0.12); }
     }
     if (gothic) {
@@ -164,7 +211,8 @@ function building(B, T, b, sp, o) {
   for (let i = 0; i < I.count; i += 3) T.poly(G.lead(), [0, 1, 2].map((k) => [P.getX(I.getX(i + k)), eave - 0.05, -P.getY(I.getX(i + k))]));
 
   for (const w of wings) {
-    const R = gable(T, w, eave, { dir: w[4], rnd, pitch: 1.05 });
+    const top = eave + baseAt((w[0] + w[2]) / 2, (w[1] + w[3]) / 2);
+    const R = gable(T, w, top, { dir: w[4], rnd, pitch: 1.05 });
     // stone wall-dormers and chimneys wherever the long side is an outside wall
     for (const F of [R.S, R.N]) {
       const n = Math.floor(R.len / 7.2);
@@ -173,15 +221,15 @@ function building(B, T, b, sp, o) {
         const clear = [-1.8, 0, 1.8].every((d) => { const q = F.at(u + d, 0, 1.2), p = F.at(u + d, 0, -1); return !inB(b, q[0], q[2]) && inB(b, p[0], p[2]) && ![...wings, ...towers].some((v) => v !== w && inR(v, p[0], p[2])); });
         if (!clear) continue;
         const D = Object.assign(Object.create(Object.getPrototypeOf(F)), F, { y: 0 });
-        wallDormer(T, D, u, eave, 1.05, () => pickGlass('rect', rnd, 0.5), k % 3 === 1 ? 3.3 : 2.6);
+        wallDormer(T, D, u, top, 1.05, () => pickGlass('rect', rnd, 0.5), k % 3 === 1 ? 3.3 : 2.6);
       }
     }
     for (let u = 11; u < R.len - 6; u += 19) {
       const q = R.S.at(u, 0, -R.span / 2 + 1.6);
-      if (![...wings, ...towers].some((v) => v !== w && inR(v, q[0], q[2], 1))) chimney(T, q[0], q[2], eave + R.rise * 0.5, eave + R.rise + 1.3, R.alongX);
+      if (![...wings, ...towers].some((v) => v !== w && inR(v, q[0], q[2], 1))) chimney(T, q[0], q[2], top + R.rise * 0.5, top + R.rise + 1.3, R.alongX);
     }
   }
-  for (const [x0, z0, x1, z1, h, op] of towers) tower(B, T, x0, z0, x1, z1, eave, h, op);
+  for (const [x0, z0, x1, z1, h, op] of towers) { const b0 = baseAt((x0 + x1) / 2, (z0 + z1) / 2); tower(B, T, x0, z0, x1, z1, eave + b0, h + b0, op); }
   for (const [x0, z0, x1, z1, h] of sp.blocks || []) {
     T.box(gothic && style !== 'glass' ? G.concrete() : wallM, x0, eave - 0.1, z0, x1, h, z1);
     T.box(G.lead(), x0 - 0.2, h, z0 - 0.2, x1 + 0.2, h + 0.3, z1 + 0.2);
@@ -361,6 +409,65 @@ function crowellTwinGate(B, T) {
     F.box(T, t, 0, 0.9, 0, 0.6, 0, 0.12); F.box(T, t, L - 0.9, L, 0, 0.6, 0, 0.12);
   }
   T.poly(G.lead(), [[x0, H, z1], [x1, H, z1], [x1, H, z0], [x0, H, z0]]);
+}
+// The low block at each side of the lawn: a moulded archway at the head of a stair, a two-light
+// window over it, and a steep roof with a coped end
+function archBlock(B, T, [x0, z0, x1, z1, zc]) {
+  const w = 2.4, h = 3.5, H = 6.3, s = G.stone(), t = G.trim(), south = zc > 184;
+  passages(B, T, x0, x1, z0, z1, [zc], w, h, H);
+  for (const F of [frame([x0, z0], [x0, z1]), frame([x1, z1], [x1, z0])]) {
+    const u = (zc - z0) * F.rz > 0 ? zc - z0 : z1 - zc;
+    if (F.nx > 0) F.quad(T, s, 0, F.L, -UP, 0);
+    archWall(T, F, s, 0, F.L, H, [[u, w, h]]);
+    for (let k = 0; k < 3; k++) archBand(T, F, t, u, 0, w + k * 0.32, h + k * 0.18, 0.16, k ? 0 : -0.5, 0.08 + k * 0.08);
+    mullioned(T, F, u, 4.35, 1.3, 1.45, 2, () => pickGlass('rect', rnd, 0.8));
+    F.box(T, G.copper(), 0, F.L, H - 0.12, H + 0.02, 0, 0.22);
+    wallLantern(T, F, u + (F.L - u > u ? 1.75 : -1.75), 2.5);
+  }
+  const E = south ? frame([x1, z0], [x0, z0]) : frame([x0, z1], [x1, z1]);
+  E.quad(T, s, 0, E.L, -UP, H); E.box(T, t, 0, E.L, 0.55, 0.7, 0, 0.08);
+  for (const u of [0.45, E.L - 0.45]) buttress(T, E, u, H, { w: 0.8, d: 0.45 });
+  gable(T, [x0, z0, x1, z1], H, { dir: 'z', pitch: 0.95, attic: false, ends: south ? [true, false] : [false, true] });
+  // a lantern hangs in the vault
+  T.box(G.lantern(), (x0 + x1) / 2 - 0.14, 2.75, zc - 0.14, (x0 + x1) / 2 + 0.14, 3.1, zc + 0.14);
+}
+// Steps climbing west from x = EDGE + `out` to a landing level with the terrace, between sloping parapets
+function terraceSteps(B, T, zc, w) {
+  const n = 9, run = 0.34, t = G.trim(), s = G.stone(), top = EDGE + 0.7, r = w / 2;
+  B.box((EDGE - 0.5 + top) / 2, 0, zc, top - EDGE + 0.5, UP + 0.01, w, t, { occlude: false, surf: 'stone' });
+  for (let i = 1; i < n; i++) B.box(top + (i - 0.5) * run, 0, zc, run, UP * (n - i) / n, w, t, { occlude: false, surf: 'stone' });
+  for (const c of B.colliders.slice(-n)) c.step = true; // bears can climb these
+  const x1 = top + (n - 1) * run + 0.35;
+  for (const q of [-1, 1]) { // Duke stone parapet following the slope, limestone coping, square end pier
+    const a = zc + q * r, b = zc + q * (r + 0.42), z0 = Math.min(a, b), z1 = Math.max(a, b), y0 = UP + 0.55, y1 = 0.55;
+    const F = frame([EDGE, z1], [x1, z1]), K = frame([x1, z0], [EDGE, z0]), d = top - EDGE;
+    T.poly(s, [F.at(0, 0), F.at(F.L, 0), F.at(F.L, y1), F.at(d, y0), F.at(0, y0)]);
+    T.poly(s, [K.at(0, 0), K.at(K.L, 0), K.at(K.L, y0), K.at(K.L - d, y0), K.at(0, y1)]);
+    T.box(t, EDGE, y0, z0 - 0.05, top, y0 + 0.12, z1 + 0.05);
+    const c = 0.12, A = [top, y0], Z = [x1, y1], e = 0.05;
+    T.poly(t, [[A[0], A[1] + c, z1 + e], [Z[0], Z[1] + c, z1 + e], [Z[0], Z[1] + c, z0 - e], [A[0], A[1] + c, z0 - e]]);
+    T.poly(t, [[A[0], A[1], z1 + e], [Z[0], Z[1], z1 + e], [Z[0], Z[1] + c, z1 + e], [A[0], A[1] + c, z1 + e]]);
+    T.poly(t, [[Z[0], Z[1], z0 - e], [A[0], A[1], z0 - e], [A[0], A[1] + c, z0 - e], [Z[0], Z[1] + c, z0 - e]]);
+    T.box(s, x1 - 0.1, 0, z0 - 0.04, x1 + 0.4, 0.75, z1 + 0.04); T.box(t, x1 - 0.16, 0.75, z0 - 0.1, x1 + 0.46, 0.88, z1 + 0.1);
+    for (let k = 0; k < 4; k++) { // solid, stepped down with the slope
+      const xa = EDGE + (x1 + 0.4 - EDGE) * k / 4, xb = EDGE + (x1 + 0.4 - EDGE) * (k + 1) / 4, f = Math.max(0, (xa - top) / (x1 - top));
+      B.block(xa, 0, z0, xb, y0 + (y1 - y0) * Math.min(1, f) + c, z1, false, 'stone');
+    }
+  }
+}
+export const STEPS_Z = 187.6;
+function terraceEdge(B, T) {
+  const s = G.stone(), t = G.trim(), za = ARCHES[1][3], zb = ARCHES[0][1], g = 1.85, H = UP + 0.35, xw = EDGE, x0 = xw - 0.5;
+  for (const [a, b] of [[za, STEPS_Z - g], [STEPS_Z + g, zb]]) {
+    const F = frame([xw, b], [xw, a]), n = Math.max(2, Math.round(F.L / 4.6));
+    F.box(T, s, 0, F.L, 0, H, -0.5, 0, true);
+    for (const y of [0.42, 1.22]) F.box(T, t, 0, F.L, y, y + 0.13, 0, 0.05);
+    for (let i = 0; i <= n; i++) { const u = Math.min(F.L - 0.32, Math.max(0.32, i * F.L / n)); F.box(T, s, u - 0.32, u + 0.32, 0, H, 0, 0.16); }
+    F.box(T, t, 0, F.L, H, H + 0.14, -0.58, 0.22, true);
+    B.block(x0, 0, a, xw, H + 0.14, b, false, 'stone');
+  }
+  terraceSteps(B, T, STEPS_Z, 2.9);
+  for (const a of ARCHES) terraceSteps(B, T, a[4], 2.4);
 }
 // The clock tower over the gate between Crowell and the long quad
 function crowellClockTower(B, T) {
@@ -552,7 +659,7 @@ const WIDTH = { footway: 2.4, steps: 2.6, path: 2, pedestrian: 5, service: 5.5, 
 const walkCells = new Map(); // 1 m grid of paved ground, for footsteps and tree planting
 export const paved = (x, z) => walkCells.get(Math.floor(x) + ',' + Math.floor(z));
 export function inBuilding(x, z, e = 0) {
-  if (inR([-27, -42, 30, 53], x, z, e) || inR([-252.6, 179.7, -240.2, 190.7], x, z, e) || inR([-299.4, 179.6, -288.5, 189.6], x, z, e)) return true;
+  if (inR([-27, -42, 30, 53], x, z, e) || inR([-252.6, 179.7, -240.2, 190.7], x, z, e) || inR([-299.4, 179.6, -288.5, 189.6], x, z, e) || ARCHES.some((a) => inR(a, x, z, e))) return true;
   return data.buildings.some((b) => (e ? [[0, 0], [e, 0], [-e, 0], [0, e], [0, -e]] : [[0, 0]]).some(([a, c]) => inside(b.pts, x + a, z + c) && !b.holes.some((h) => inside(h, x + a, z + c))));
 }
 
@@ -560,15 +667,16 @@ function grounds(B, T) {
   const stone = G.flag(), tar = surface('asphalt', { color: new THREE.Color(2.3, 2.3, 2.35), snow: 0.18, sparkle: 0.2 });
   walkCells.clear();
   const mark = (x, z, w, s) => { for (let a = -w; a <= w; a += 0.7) for (let b = -w; b <= w; b += 0.7) if (a * a + b * b <= w * w) { const k = Math.floor(x + a) + ',' + Math.floor(z + b); if (walkCells.get(k) !== 'stone') walkCells.set(k, s); } };
-  const rise = (x, z) => (inR(TERRACE, x, z) ? TY : 0);
+  const rise = (x, z) => (inR(TERRACE, x, z) ? TY : groundHeight(x, z));
   const ribbon = (pts, w, m, y, s) => {
     for (let i = 0; i < pts.length - 1; i++) {
       const [ax, az] = pts[i], [bx, bz] = pts[i + 1], L = Math.hypot(bx - ax, bz - az); if (L < 0.05) continue;
       const nx = -(bz - az) / L * w / 2, nz = (bx - ax) / L * w / 2;
-      const near = Math.min(ax, bx) < TERRACE[2] + 2 && Math.max(ax, bx) > TERRACE[0] - 2 && Math.min(az, bz) < TERRACE[3] + 2 && Math.max(az, bz) > 40, n = near ? Math.ceil(L) : 1;
+      const near = Math.min(ax, bx) < TERRACE[2] + 2 && Math.max(ax, bx) > TERRACE[0] - 2 && Math.min(az, bz) < TERRACE[3] + 2 && Math.max(az, bz) > 40, slope = Math.min(ax, bx) < -183 && Math.max(ax, bx) > RAMP[0] - 3, n = near || slope ? Math.ceil(L) : 1;
       for (let k = 0; k < n; k++) {
-        const P = (f) => [ax + (bx - ax) * f, az + (bz - az) * f], [px, pz] = P(k / n), [qx, qz] = P((k + 1) / n), h = y + rise((px + qx) / 2, (pz + qz) / 2);
-        T.poly(m, [[px + nx, h, pz + nz], [qx + nx, h, qz + nz], [qx - nx, h, qz - nz], [px - nx, h, pz - nz]]);
+        const P = (f) => [ax + (bx - ax) * f, az + (bz - az) * f], [px, pz] = P(k / n), [qx, qz] = P((k + 1) / n), mid = rise((px + qx) / 2, (pz + qz) / 2), h = y + mid;
+        const lie = (x, z) => { const g = rise(x, z); return y + (Math.abs(g - mid) < 0.4 ? g : mid); }; // follow slopes, but not over a wall
+        T.poly(m, [[px + nx, pz + nz], [qx + nx, qz + nz], [qx - nx, qz - nz], [px - nx, pz - nz]].map(([x, z]) => [x, lie(x, z), z]));
         if (h > y) B.zone(Math.min(px, qx) - w / 2, Math.min(pz, qz) - w / 2, Math.max(px, qx) + w / 2, Math.max(pz, qz) + w / 2, 'stone', 0.5, 2);
       }
       for (let k = 0; k <= L; k += 0.8) mark(ax + (bx - ax) * k / L, az + (bz - az) * k / L, w / 2, s);
@@ -589,4 +697,8 @@ function grounds(B, T) {
   // the paved apron and carriage drive south of the crossing lawns, and the walk to House BB
   ribbon([[-19, 205], [19, 205]], 8, stone, 0.03, 'stone');
   ribbon([[-232.8, 206.3], [-232.8, 210]], 4, stone, 0.035, 'stone');
+  // walks round the raised lawn: across the foot of the clock tower and along both ranges to the arches
+  ribbon([[-237, 163.5], [-237, 206.8], [-197, 207.6]], 2.2, stone, 0.032, 'stone');
+  ribbon([[-237, 163.5], [-194, 166.4]], 2, stone, 0.031, 'stone');
+  ribbon([[-187.2, STEPS_Z], [-181, STEPS_Z]], 2.9, stone, 0.03, 'stone');
 }

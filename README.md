@@ -68,9 +68,10 @@ temperature, weather, guards and the briefing). Press **Start sneaking** when yo
    with its cloisters and floodlit tower, Abele Quad and the James B. Duke statue, West Union, the
    Crowell clock tower and twin-arched gate, Kilgo, Craven and Few quads, Rubenstein and Perkins
    libraries, Old Chem with its triple-arched loggia, Allen, Social Sciences, Reuben-Cooke and the
-   twin-turreted Davison Building. Façades, stonework, bluestone walks and planting were checked against
+   twin-turreted Davison Building. The lawn below the clock
+   tower is raised on a terrace, reached by central steps or through an archway at either side. Façades, stonework, bluestone walks and planting were checked against
    street-level panoramas. The tree is in a second-floor dorm
-   room in Craven quad (house BB): walk down the long quad towards the clock tower, go in through the
+   room in Craven quad (house BB): walk down the long quad towards the clock tower, climb the steps to the raised lawn, go in through the
    gothic doorway on the left, past the Magnolia Commons mural and up the stairs.
 3. **Mount Roarfire Observatory.** Climb the volcano. Rivers of flowing lava wrap around it and the
    crater and the hottest pools erupt in lava fountains. Cross on railed bridges or jump the stepping

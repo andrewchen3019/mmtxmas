@@ -73,7 +73,7 @@ export function pickGlass(style, rnd, litFrac) {
 
 // ---------------------------------------------------------------- batching
 export class Batch {
-  constructor() { this.cells = new Map(); this.tris = 0; }
+  constructor() { this.cells = new Map(); this.tris = 0; this.dy = 0; } // dy lifts everything written while it is set
   bucket(mat, x, z) {
     const k = mat.uuid + Math.floor(x / CHUNK) + ',' + Math.floor(z / CHUNK);
     let b = this.cells.get(k);
@@ -94,7 +94,7 @@ export class Batch {
     const a = pts[0];
     const k = this.bucket(mat, a[0], a[2]);
     for (let i = 1; i < pts.length - 1; i++) for (const j of [0, i, i + 1]) {
-      const q = pts[j]; k.p.push(q[0], q[1], q[2]); k.n.push(nx, ny, nz);
+      const q = pts[j]; k.p.push(q[0], q[1] + this.dy, q[2]); k.n.push(nx, ny, nz);
       const t = uvs ? uvs[j] : [0, 0]; k.uv.push(t[0], t[1]);
     }
     this.tris += pts.length - 2;
@@ -337,7 +337,7 @@ export function doorway(T, F, u, o = {}) {
     const a = u + s * (W + 0.55), c = F.at(a, 0, 1.35);
     if (a < 0.4 || a > F.L - 0.4) continue;
     F.box(T, G.stone(), a - 0.24, a + 0.24, 0, 0.5, 0.35, 2.35, true); F.box(T, G.flag(), a - 0.32, a + 0.32, 0.5, 0.6, 0.3, 2.43, true);
-    T.B.oblock(c[0], c[2], 0.6, 2.1, Math.atan2(-F.rz, F.rx), 0, 0.6, false, 'stone');
+    T.B.oblock(c[0], c[2], 0.6, 2.1, Math.atan2(-F.rz, F.rx), F.y, F.y + 0.6, false, 'stone');
   }
 }
 // Iron-framed amber lantern on a wall bracket

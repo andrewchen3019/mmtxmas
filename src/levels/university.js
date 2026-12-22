@@ -9,7 +9,7 @@ import { bench, wreath, bed, table, shelf, sofa, rug, ceilingLight, presentPile,
 import { surface } from '../materials.js';
 import { makeShrub } from '../flora.js';
 import { G } from './duke/gothic.js';
-import { buildCampus, paved, inBuilding, nearDoor } from './duke/campus.js';
+import { buildCampus, paved, inBuilding, nearDoor, groundHeight, UP, STEPS_Z } from './duke/campus.js';
 import campusData from './duke/campus.json';
 
 // The interior was laid out in its own coordinates; it is moved onto the surveyed footprint of
@@ -73,6 +73,7 @@ function oak(B, x, z, h = 10, seed = 1, fine = true) {
   let s = seed;
   const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   const m = barkM();
+  const y0 = B.groundAt(x, z);
   const branch = (p, dir, len, r, depth) => {
     const end = p.clone().addScaledVector(dir, len);
     const c = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.62, r, len, depth > 3 ? 7 : depth > 1 ? 4 : 3, 1, true), m);
@@ -87,11 +88,11 @@ function oak(B, x, z, h = 10, seed = 1, fine = true) {
       branch(end, nd, len * (0.62 + rnd() * 0.15), r * 0.62, depth - 1);
     }
   };
-  branch(new THREE.Vector3(x, 0, z), new THREE.Vector3(0, 1, 0), h * 0.3, h * 0.03, fine ? 6 : 4);
-  B.cyl(x, z, Math.max(0.3, h * 0.03), 0, 4, true, 'wood');
+  branch(new THREE.Vector3(x, y0, z), new THREE.Vector3(0, 1, 0), h * 0.3, h * 0.03, fine ? 6 : 4);
+  B.cyl(x, z, Math.max(0.3, h * 0.03), y0, y0 + 4, true, 'wood');
 }
 // evergreen southern magnolia
-function magnolia(B, x, z, h = 7, y = 0) {
+function magnolia(B, x, z, h = 7, y = B.groundAt(x, z)) {
   // a broad, dense dome of glossy leaves that sweeps almost to the ground
   const R = h * 0.42;
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(h * 0.025, h * 0.04, h * 0.5, 8), barkM());
@@ -168,7 +169,7 @@ export default {
   objective: 'Find the Christmas tree in a second-floor dorm room in the Craven quad and leave a present.',
   briefing: `<p>Snow is settling on the Duke stone of <b>Lion University</b>'s West Campus. The Chapel tower glows over the quad.</p>
     <p>The tree is in a <b>dorm room on the second floor of the Craven quad</b>, at the far west end of the residential quad.
-    Find the gothic doorway marked <b>BB</b>, go up the stairs and check the rooms.</p>`,
+    Climb the steps to the raised lawn below the clock tower, find the gothic doorway marked <b>BB</b>, go up the stairs and check the rooms.</p>`,
   success: 'Some Lion University students are going to come back from finals to a present under their dorm tree!',
   spawn: [-14, 204, -Math.PI / 2],
   // jump points for Explore (test) mode
@@ -179,9 +180,9 @@ export default {
     { name: 'East quad: Old Chem and Davison', at: [212, 186] },
     { name: 'West Union', at: [-108, 168] },
     { name: 'Crowell gate', at: [-233, 184.6] },
-    { name: 'BB doorway, Craven quad', at: [-232.8, 207.5], y: 0 },
-    { name: 'Craven vestibule', at: [-232.8, 212.8], y: 0 },
-    { name: 'Dorm corridor · 2nd floor', at: [-229.8, 217.1], y: 3.4 },
+    { name: 'BB doorway, Craven quad', at: [-232.8, 207.5], y: UP },
+    { name: 'Craven vestibule', at: [-232.8, 212.8], y: UP },
+    { name: 'Dorm corridor · 2nd floor', at: [-229.8, 217.1], y: UP + 3.4 },
   ],
   bounds: [-345, -130, 262, 322],
   info: { kicker: 'Delivery 2 · Lion University, West Campus', facts: ['🕛 12:15 AM', '🌡️ −1 °C', '🌨️ Light snow', '⛪ Chapel tower, 64 m'] },
@@ -195,14 +196,15 @@ export default {
       ambience: ['wind'], ground: 'snow', floorSurface: 'tile',
     };
 
-    B.ground(1100, 1100, surface('lawn', { snow: 0.95, sparkle: 0.25 }), 0, 90);
+    B.terrainFn = groundHeight;
+    campusGround(B);
     buildCampus(B, {
       gap: { x: CRAVEN_F, z: [DORM.z0 + OFF[1], DORM.z1 + OFF[1]] },
       isDoor: ([x, , z]) => Math.abs(x + 232.8) < 3 && z < 212,
     });
 
     // ---------------------------------------------- the Craven wing interior (house BB)
-    placed(B, OFF[0], OFF[1], () => buildDorm(B));
+    placed(B, OFF[0], OFF[1], () => buildDorm(B), UP);
 
     furniture(B);
 
@@ -211,30 +213,30 @@ export default {
     B.block(-356, 0, -142, 272, 40, -132); B.block(-356, 0, 322, 272, 40, 334);
 
     // ---------------------------------------------- the tree: one of the second-floor rooms
-    for (const s of B._dormSpots) B.tree(s[0] + OFF[0], s[1] + OFF[1], 0, F2);
+    for (const s of B._dormSpots) B.tree(s[0] + OFF[0], s[1] + OFF[1], 0, F2 + UP);
 
     // ---------------------------------------------- campus security bears (if switched back on)
-    B.patrol([[-220, 184, 1], [-120, 184, 1]]);
+    B.patrol([[-176, 184, 1], [-120, 184, 1]]);
     B.patrol([[-19, 110, 1], [-19, 200, 1]]);
     B.patrol([[-235.8, 217.3, 1], [-211.8, 217.3, 1]]);
     return B;
   },
-  indoor(x, z, y) { const a = x - OFF[0], b = z - OFF[1]; return a > DORM.x0 && a < DORM.x1 && b > DORM.z0 && b < DORM.z1 && y < 8 ? 1 : 0; },
+  indoor(x, z, y) { const a = x - OFF[0], b = z - OFF[1]; return a > DORM.x0 && a < DORM.x1 && b > DORM.z0 && b < DORM.z1 && y < 8 + UP ? 1 : 0; },
   groundSurface(x, z) { return paved(x, z) || 'snow'; },
 };
 
 // Run a builder function, then shift everything it added by (dx, dz)
-function placed(B, dx, dz, fn) {
+function placed(B, dx, dz, fn, dy = 0) {
   const n = B.scene.children.length, c = B.colliders.length, z = B.zones.length, h = B.hiding.length;
   fn();
-  for (const o of B.scene.children.slice(n)) { o.position.x += dx; o.position.z += dz; }
+  for (const o of B.scene.children.slice(n)) { o.position.x += dx; o.position.y += dy; o.position.z += dz; }
   for (const k of B.colliders.slice(c)) {
-    for (const v of [k.min, k.max]) { v.x += dx; v.z += dz; }
+    for (const v of [k.min, k.max]) { v.x += dx; v.y += dy; v.z += dz; }
     if (k.obb) { k.obb.cx += dx; k.obb.cz += dz; }
     if (k.cyl) { k.cyl.x += dx; k.cyl.z += dz; }
   }
-  for (const k of B.zones.slice(z)) { k.minX += dx; k.maxX += dx; k.minZ += dz; k.maxZ += dz; }
-  for (const k of B.hiding.slice(h)) { k.x += dx; k.z += dz; }
+  for (const k of B.zones.slice(z)) { k.minX += dx; k.maxX += dx; k.minZ += dz; k.maxZ += dz; k.minY += dy; k.maxY += dy; }
+  for (const k of B.hiding.slice(h)) { k.x += dx; k.z += dz; if (k.y !== undefined) k.y += dy; }
 }
 
 // ---------------------------------------------------------------- statue, trees, lamps, benches
@@ -293,7 +295,8 @@ function furniture(B) {
   }
   for (const [x, z] of lamps) B.lamp(x, z, 3.8, '#ffe0a0', null, 8);
   for (const [x, y, z] of B._lights || []) { const l = new THREE.PointLight('#ffd8a0', 22, 20, 1.5); l.position.set(x, y, z); B.scene.add(l); }
-  for (const [x, z, r] of [[-7, 178, Math.PI / 2], [7, 178, -Math.PI / 2], [-7, 191, Math.PI / 2], [7, 191, -Math.PI / 2], [-200, 180, 0], [-150, 188.5, Math.PI], [-100, 180, 0], [90, 180, 0], [150, 188.5, Math.PI]]) if (!paved(x, z)) bench(B, x, z, r);
+  for (const [x, z, r] of [[-7, 178, Math.PI / 2], [7, 178, -Math.PI / 2], [-7, 191, Math.PI / 2], [7, 191, -Math.PI / 2], [-200, 180, 0], [-150, 188.5, Math.PI], [-100, 180, 0], [90, 180, 0], [150, 188.5, Math.PI]]) if (!paved(x, z)) bench(B, x, z, r, B.groundAt(x, z));
+  terraceFurniture(B);
   // the Chapel tower is floodlit from the lawn
   for (const x of [-20, 21]) {
     const f = new THREE.SpotLight('#ffe2b4', 620, 0, 0.42, 0.7, 1.25);
@@ -301,11 +304,46 @@ function furniture(B) {
   }
   // clipped hedges beside the lower lawn, and a garland on the Chapel door
   for (let z = 222; z < 262; z += 2.6) for (const x of [-14.5, 14.5]) if (!paved(x, z)) B.bush(x, z, 0.9, null, '#2e5e34', z % 5 < 2.6);
-  for (const [x, z] of [[-236.2, 208.6], [-229.4, 208.6], [-28, 60], [28, 60]]) if (!paved(x, z)) B.bush(x, z, 0.9);
+  for (const [x, z] of [[-236.2, 208.9], [-229.4, 208.9], [-28, 60], [28, 60]]) if (!paved(x, z)) B.bush(x, z, 0.9);
   wreath(B, -0.4, 3, 46.45); wreath(B, 1.5, 3, 46.45);
   B.lights(new THREE.Vector3(-3, 12.2, 48.2), new THREE.Vector3(4.1, 12.2, 48.2), 18, 0.5);
   foundationPlanting(B);
   B.snowman(-196, 190); B.snowman(9, 170);
+}
+
+// Snowy ground: level lawns either side of the terrace edge, sloping between them behind the buildings
+function campusGround(B) {
+  const p = [], idx = [], X = [-560, -236, -210, -185.4, 560], Z = [-460, 148.5, 224.6, 640];
+  const patch = (x0, z0, x1, z1, h0, h1 = h0) => { const n = p.length / 3; p.push(x0, h0, z0, x0, h0, z1, x1, h1, z1, x1, h1, z0); idx.push(n, n + 1, n + 2, n, n + 2, n + 3); };
+  patch(X[0], Z[0], X[1], Z[3], UP); patch(X[1], Z[1], X[3], Z[2], UP); patch(X[3], Z[0], X[4], Z[3], 0);
+  for (const [z0, z1] of [[Z[0], Z[1]], [Z[2], Z[3]]]) {
+    patch(X[2], z0, X[3], z1, 0);
+    for (let x = X[1]; x < X[2]; x += 1) patch(x, z0, x + 1, z1, groundHeight(x, z0), groundHeight(x + 1, z0));
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(p.length / 3 * 2), 2));
+  g.setIndex(idx); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, surface('lawn', { snow: 0.95, sparkle: 0.25 })); m.receiveShadow = true; B.scene.add(m);
+}
+
+// Along the terrace wall: benches, a litter bin and parked bicycles below, shrubs spilling over from above
+function terraceFurniture(B) {
+  for (const z of [196.6, 193.6, 177.5]) bench(B, -184.75, z, Math.PI / 2);
+  const iron = surface('metal', { color: '#23272a', roughness: 0.6, metalness: 0.6 });
+  const bin = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.26, 0.95, 16), iron); bin.position.set(-184.8, 0.475, 198.6); bin.castShadow = true; B.scene.add(bin); B.cyl(-184.8, 198.6, 0.3, 0, 0.95);
+  const rubber = mat('#17181a', { roughness: 0.9 });
+  ['#4fa9c4', '#2b6fa8', '#c79a2c', '#8fc3cf'].forEach((c, i) => {
+    const b = new THREE.Group(), paint = mat(c, { roughness: 0.35 });
+    const tube = (ax, ay, bx, by, r = 0.022, m = paint) => { const a = new THREE.Vector3(ax, ay, 0), e = new THREE.Vector3(bx, by, 0), o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, a.distanceTo(e), 6), m); o.position.copy(a).add(e).multiplyScalar(0.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), e.sub(a).normalize()); o.castShadow = true; b.add(o); };
+    for (const x of [-0.52, 0.52]) { const w = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.022, 6, 24), rubber); w.position.set(x, 0.34, 0); w.castShadow = true; b.add(w); for (let k = 0; k < 4; k++) { const a = k * Math.PI / 4; tube(x - Math.cos(a) * 0.31, 0.34 - Math.sin(a) * 0.31, x + Math.cos(a) * 0.31, 0.34 + Math.sin(a) * 0.31, 0.004, iron); } }
+    tube(-0.52, 0.34, -0.05, 0.3); tube(-0.05, 0.3, -0.2, 0.82); tube(-0.52, 0.34, -0.17, 0.72); tube(-0.17, 0.72, 0.38, 0.76); tube(-0.05, 0.3, 0.38, 0.72); tube(0.52, 0.34, 0.36, 0.95);
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.05, 0.13), rubber); seat.position.set(-0.22, 0.86, 0); b.add(seat);
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.5, 6), iron); bar.rotation.x = Math.PI / 2; bar.position.set(0.36, 0.96, 0); b.add(bar);
+    b.position.set(-184.55, 0, 200.2 + i * 0.62); b.rotation.set(0.09 * (i % 2 ? 1 : -1), 0.08 * i, 0); B.scene.add(b);
+  });
+  B.block(-185.3, 0, 199.9, -183.7, 0.9, 202.4, false);
+  for (let z = 170.5; z < 204.5; z += 1.9) if (Math.abs(z - STEPS_Z) > 3) B.bush(-187.2, z, 0.85 + (Math.round(z) % 3) * 0.12, null, '#2e5e34', false);
 }
 
 // evergreen shrubs along the foot of the walls facing the two main quads and Abele Quad
@@ -319,7 +357,7 @@ function foundationPlanting(B) {
       const main = (z > 155 && z < 216 && x > -240 && x < 245) || (Math.abs(x) < 45 && z > 60 && z < 270);
       if (!main || n >= 150 || Math.abs(x + 232.8) < 5 || inBuilding(x, z, 0.5) || nearDoor(x, z, 3.2)) continue;
       if ([[0, 0], [0.9, 0], [-0.9, 0], [0, 0.9], [0, -0.9]].some(([p, q]) => paved(x + p, z + q))) continue;
-      B.bush(x, z, 0.62 + ((k * 7 + i) % 3) * 0.1, 0, '#2e5e34', false); n++;
+      B.bush(x, z, 0.62 + ((k * 7 + i) % 3) * 0.1, null, '#2e5e34', false); n++;
     }
   }
 }

@@ -335,7 +335,8 @@ export class Level {
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
         const k = j * nx + i;
         const g = H[k];
-        if (c.max.y > g + P.stepUp && c.min.y < g + 1.8) ok[k] = 0;
+        if (c.step) H[k] = Math.max(g, c.max.y); // part of a flight of stairs: findPath checks the rise between cells
+        else if (c.max.y > g + P.stepUp && c.min.y < g + 1.8) ok[k] = 0;
         else if (c.max.y <= g + P.stepUp && c.max.y > g) H[k] = c.max.y; // low steps
       }
     }
