@@ -59,11 +59,13 @@ temperature, weather, guards and the briefing). Press **Start sneaking** when yo
 
 **The four scenes**
 
-1. **Mew Mew Tower.** A twisting white tower modelled on Vancouver House (BIG), standing on a snowy
-   plaza beside an elevated highway, in a Manhattan-style grid of art-deco setbacks, glass towers,
-   pencil-thin supertalls and brick walk-ups with water tanks. Take the low-rise lift from the lobby
-   to the Sky Lounge on floor 20, cross the lounge to the penthouse lift and ride it to floor 49:
-   the tree is in one of the four penthouses.
+1. **Mew Mew Tower.** Modelled on Vancouver House (BIG) from its permit drawings and photographs: a thin
+   triangle at the ground, squeezed between a bridge and the street, that grows floor by floor into a full
+   rectangle at the top. Shifting boxes on the west side, stepped terraces on the east and a white screen on the
+   south, all with copper soffits; wedge-shaped podium buildings, and a spinning chandelier under the bridge.
+   Walk up Howl Street to the front door, take the low-rise lift to floor 20 (pool, library, gym and
+   bar), walk around the core to the penthouse lift and ride it to floor 49: the tree is in one of the
+   four penthouses. The code is in `src/levels/vhouse.js` and `src/levels/vancouver/`.
 2. **Lion University.** Duke University's West Campus at 1:1 scale on its surveyed plan: the Chapel
    with its cloisters and floodlit tower, Abele Quad and the James B. Duke statue, West Union, the
    Crowell clock tower and twin-arched gate, Kilgo, Craven and Few quads, Rubenstein and Perkins

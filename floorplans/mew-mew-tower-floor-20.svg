@@ -1,195 +1,206 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd" width="748" height="1120" viewBox="0 -40 748 1120">
-<rect x="0" y="-40" width="748" height="1120" fill="white"/>
-<text x="16" y="-14" font-family="Helvetica, Arial, sans-serif" font-size="20" font-weight="700" fill="#222">Mew Mew Tower — Floor 20 · Sky Lounge</text>
-<g id="layer-grid" inkscape:groupmode="layer" inkscape:label="Grid" sodipodi:insensitive="true">
-<line x1="0.0" y1="0" x2="0.0" y2="990" stroke="#eef1f4"/>
-<line x1="22.0" y1="0" x2="22.0" y2="990" stroke="#eef1f4"/>
-<line x1="44.0" y1="0" x2="44.0" y2="990" stroke="#d5dbe2"/>
-<line x1="66.0" y1="0" x2="66.0" y2="990" stroke="#eef1f4"/>
-<line x1="88.0" y1="0" x2="88.0" y2="990" stroke="#eef1f4"/>
-<line x1="110.0" y1="0" x2="110.0" y2="990" stroke="#eef1f4"/>
-<line x1="132.0" y1="0" x2="132.0" y2="990" stroke="#eef1f4"/>
-<line x1="154.0" y1="0" x2="154.0" y2="990" stroke="#d5dbe2"/>
-<line x1="176.0" y1="0" x2="176.0" y2="990" stroke="#eef1f4"/>
-<line x1="198.0" y1="0" x2="198.0" y2="990" stroke="#eef1f4"/>
-<line x1="220.0" y1="0" x2="220.0" y2="990" stroke="#eef1f4"/>
-<line x1="242.0" y1="0" x2="242.0" y2="990" stroke="#eef1f4"/>
-<line x1="264.0" y1="0" x2="264.0" y2="990" stroke="#d5dbe2"/>
-<line x1="286.0" y1="0" x2="286.0" y2="990" stroke="#eef1f4"/>
-<line x1="308.0" y1="0" x2="308.0" y2="990" stroke="#eef1f4"/>
-<line x1="330.0" y1="0" x2="330.0" y2="990" stroke="#eef1f4"/>
-<line x1="352.0" y1="0" x2="352.0" y2="990" stroke="#eef1f4"/>
-<line x1="374.0" y1="0" x2="374.0" y2="990" stroke="#d5dbe2"/>
-<line x1="396.0" y1="0" x2="396.0" y2="990" stroke="#eef1f4"/>
-<line x1="418.0" y1="0" x2="418.0" y2="990" stroke="#eef1f4"/>
-<line x1="440.0" y1="0" x2="440.0" y2="990" stroke="#eef1f4"/>
-<line x1="462.0" y1="0" x2="462.0" y2="990" stroke="#eef1f4"/>
-<line x1="484.0" y1="0" x2="484.0" y2="990" stroke="#d5dbe2"/>
-<line x1="506.0" y1="0" x2="506.0" y2="990" stroke="#eef1f4"/>
-<line x1="528.0" y1="0" x2="528.0" y2="990" stroke="#eef1f4"/>
-<line x1="550.0" y1="0" x2="550.0" y2="990" stroke="#eef1f4"/>
-<line x1="572.0" y1="0" x2="572.0" y2="990" stroke="#eef1f4"/>
-<line x1="594.0" y1="0" x2="594.0" y2="990" stroke="#d5dbe2"/>
-<line x1="616.0" y1="0" x2="616.0" y2="990" stroke="#eef1f4"/>
-<line x1="638.0" y1="0" x2="638.0" y2="990" stroke="#eef1f4"/>
-<line x1="660.0" y1="0" x2="660.0" y2="990" stroke="#eef1f4"/>
-<line x1="682.0" y1="0" x2="682.0" y2="990" stroke="#eef1f4"/>
-<line x1="704.0" y1="0" x2="704.0" y2="990" stroke="#d5dbe2"/>
-<line x1="726.0" y1="0" x2="726.0" y2="990" stroke="#eef1f4"/>
-<line x1="748.0" y1="0" x2="748.0" y2="990" stroke="#eef1f4"/>
-<line x1="0" y1="0.0" x2="748" y2="0.0" stroke="#eef1f4"/>
-<line x1="0" y1="22.0" x2="748" y2="22.0" stroke="#d5dbe2"/>
-<line x1="0" y1="44.0" x2="748" y2="44.0" stroke="#eef1f4"/>
-<line x1="0" y1="66.0" x2="748" y2="66.0" stroke="#eef1f4"/>
-<line x1="0" y1="88.0" x2="748" y2="88.0" stroke="#eef1f4"/>
-<line x1="0" y1="110.0" x2="748" y2="110.0" stroke="#eef1f4"/>
-<line x1="0" y1="132.0" x2="748" y2="132.0" stroke="#d5dbe2"/>
-<line x1="0" y1="154.0" x2="748" y2="154.0" stroke="#eef1f4"/>
-<line x1="0" y1="176.0" x2="748" y2="176.0" stroke="#eef1f4"/>
-<line x1="0" y1="198.0" x2="748" y2="198.0" stroke="#eef1f4"/>
-<line x1="0" y1="220.0" x2="748" y2="220.0" stroke="#eef1f4"/>
-<line x1="0" y1="242.0" x2="748" y2="242.0" stroke="#d5dbe2"/>
-<line x1="0" y1="264.0" x2="748" y2="264.0" stroke="#eef1f4"/>
-<line x1="0" y1="286.0" x2="748" y2="286.0" stroke="#eef1f4"/>
-<line x1="0" y1="308.0" x2="748" y2="308.0" stroke="#eef1f4"/>
-<line x1="0" y1="330.0" x2="748" y2="330.0" stroke="#eef1f4"/>
-<line x1="0" y1="352.0" x2="748" y2="352.0" stroke="#d5dbe2"/>
-<line x1="0" y1="374.0" x2="748" y2="374.0" stroke="#eef1f4"/>
-<line x1="0" y1="396.0" x2="748" y2="396.0" stroke="#eef1f4"/>
-<line x1="0" y1="418.0" x2="748" y2="418.0" stroke="#eef1f4"/>
-<line x1="0" y1="440.0" x2="748" y2="440.0" stroke="#eef1f4"/>
-<line x1="0" y1="462.0" x2="748" y2="462.0" stroke="#d5dbe2"/>
-<line x1="0" y1="484.0" x2="748" y2="484.0" stroke="#eef1f4"/>
-<line x1="0" y1="506.0" x2="748" y2="506.0" stroke="#eef1f4"/>
-<line x1="0" y1="528.0" x2="748" y2="528.0" stroke="#eef1f4"/>
-<line x1="0" y1="550.0" x2="748" y2="550.0" stroke="#eef1f4"/>
-<line x1="0" y1="572.0" x2="748" y2="572.0" stroke="#d5dbe2"/>
-<line x1="0" y1="594.0" x2="748" y2="594.0" stroke="#eef1f4"/>
-<line x1="0" y1="616.0" x2="748" y2="616.0" stroke="#eef1f4"/>
-<line x1="0" y1="638.0" x2="748" y2="638.0" stroke="#eef1f4"/>
-<line x1="0" y1="660.0" x2="748" y2="660.0" stroke="#eef1f4"/>
-<line x1="0" y1="682.0" x2="748" y2="682.0" stroke="#d5dbe2"/>
-<line x1="0" y1="704.0" x2="748" y2="704.0" stroke="#eef1f4"/>
-<line x1="0" y1="726.0" x2="748" y2="726.0" stroke="#eef1f4"/>
-<line x1="0" y1="748.0" x2="748" y2="748.0" stroke="#eef1f4"/>
-<line x1="0" y1="770.0" x2="748" y2="770.0" stroke="#eef1f4"/>
-<line x1="0" y1="792.0" x2="748" y2="792.0" stroke="#d5dbe2"/>
-<line x1="0" y1="814.0" x2="748" y2="814.0" stroke="#eef1f4"/>
-<line x1="0" y1="836.0" x2="748" y2="836.0" stroke="#eef1f4"/>
-<line x1="0" y1="858.0" x2="748" y2="858.0" stroke="#eef1f4"/>
-<line x1="0" y1="880.0" x2="748" y2="880.0" stroke="#eef1f4"/>
-<line x1="0" y1="902.0" x2="748" y2="902.0" stroke="#d5dbe2"/>
-<line x1="0" y1="924.0" x2="748" y2="924.0" stroke="#eef1f4"/>
-<line x1="0" y1="946.0" x2="748" y2="946.0" stroke="#eef1f4"/>
-<line x1="0" y1="968.0" x2="748" y2="968.0" stroke="#eef1f4"/>
-<line x1="0" y1="990.0" x2="748" y2="990.0" stroke="#eef1f4"/>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="752.4000000000001" height="1123.3" viewBox="0 -40 752.4000000000001 1123.3" font-family="Helvetica, Arial, sans-serif">
+<rect y="-40" width="752.4000000000001" height="1123.3" fill="#fff"/><text x="16" y="-14" font-size="20" font-weight="700" fill="#222">Mew Mew Tower — Floor 20 · Sky Lounge</text>
+<g id="layer-grid" inkscape:groupmode="layer" inkscape:label="Grid">
+<path d="M0 0V993.3" stroke="#eef1f4"/>
+<path d="M22 0V993.3" stroke="#eef1f4"/>
+<path d="M44 0V993.3" stroke="#eef1f4"/>
+<path d="M66 0V993.3" stroke="#eef1f4"/>
+<path d="M88 0V993.3" stroke="#eef1f4"/>
+<path d="M110 0V993.3" stroke="#eef1f4"/>
+<path d="M132 0V993.3" stroke="#eef1f4"/>
+<path d="M154 0V993.3" stroke="#eef1f4"/>
+<path d="M176 0V993.3" stroke="#eef1f4"/>
+<path d="M198 0V993.3" stroke="#eef1f4"/>
+<path d="M220 0V993.3" stroke="#eef1f4"/>
+<path d="M242 0V993.3" stroke="#eef1f4"/>
+<path d="M264 0V993.3" stroke="#eef1f4"/>
+<path d="M286 0V993.3" stroke="#eef1f4"/>
+<path d="M308 0V993.3" stroke="#eef1f4"/>
+<path d="M330 0V993.3" stroke="#eef1f4"/>
+<path d="M352 0V993.3" stroke="#eef1f4"/>
+<path d="M374 0V993.3" stroke="#eef1f4"/>
+<path d="M396 0V993.3" stroke="#eef1f4"/>
+<path d="M418 0V993.3" stroke="#eef1f4"/>
+<path d="M440 0V993.3" stroke="#eef1f4"/>
+<path d="M462 0V993.3" stroke="#eef1f4"/>
+<path d="M484 0V993.3" stroke="#eef1f4"/>
+<path d="M506 0V993.3" stroke="#eef1f4"/>
+<path d="M528 0V993.3" stroke="#eef1f4"/>
+<path d="M550 0V993.3" stroke="#eef1f4"/>
+<path d="M572 0V993.3" stroke="#eef1f4"/>
+<path d="M594 0V993.3" stroke="#eef1f4"/>
+<path d="M616 0V993.3" stroke="#eef1f4"/>
+<path d="M638 0V993.3" stroke="#eef1f4"/>
+<path d="M660 0V993.3" stroke="#eef1f4"/>
+<path d="M682 0V993.3" stroke="#eef1f4"/>
+<path d="M704 0V993.3" stroke="#eef1f4"/>
+<path d="M726 0V993.3" stroke="#eef1f4"/>
+<path d="M748 0V993.3" stroke="#eef1f4"/>
+<path d="M0 0H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 22H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 44H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 66H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 88H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 110H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 132H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 154H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 176H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 198H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 220H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 242H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 264H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 286H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 308H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 330H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 352H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 374H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 396H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 418H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 440H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 462H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 484H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 506H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 528H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 550H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 572H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 594H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 616H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 638H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 660H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 682H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 704H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 726H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 748H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 770H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 792H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 814H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 836H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 858H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 880H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 902H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 924H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 946H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 968H752.4000000000001" stroke="#eef1f4"/>
+<path d="M0 990H752.4000000000001" stroke="#eef1f4"/>
 </g>
-<g id="layer-floor" inkscape:groupmode="layer" inkscape:label="Floor" sodipodi:insensitive="true">
-<rect x="44.0" y="881.6" width="429.0" height="64.4" fill="#f6efe2"/>
-<rect x="44.0" y="817.1" width="462.0" height="64.4" fill="#f6efe2"/>
-<rect x="44.0" y="752.7" width="495.0" height="64.4" fill="#f6efe2"/>
-<rect x="44.0" y="688.3" width="561.0" height="64.4" fill="#f6efe2"/>
-<rect x="44.0" y="623.9" width="594.0" height="64.4" fill="#f6efe2"/>
-<rect x="44.0" y="559.4" width="660.0" height="64.4" fill="#f6efe2"/>
-<rect x="44.0" y="495.0" width="660.0" height="64.4" fill="#f6efe2"/>
-<rect x="44.0" y="430.6" width="141.5" height="64.4" fill="#f6efe2"/>
-<rect x="254.5" y="430.6" width="449.5" height="64.4" fill="#f6efe2"/>
-<rect x="44.0" y="366.1" width="141.5" height="64.4" fill="#f6efe2"/>
-<rect x="254.5" y="366.1" width="449.5" height="64.4" fill="#f6efe2"/>
-<rect x="44.0" y="301.7" width="660.0" height="64.4" fill="#f6efe2"/>
-<rect x="44.0" y="237.3" width="660.0" height="64.4" fill="#f6efe2"/>
-<rect x="44.0" y="172.9" width="660.0" height="64.4" fill="#f6efe2"/>
-<rect x="44.0" y="108.4" width="660.0" height="64.4" fill="#f6efe2"/>
-<rect x="44.0" y="44.0" width="660.0" height="64.4" fill="#f6efe2"/>
+<g id="layer-floor" inkscape:groupmode="layer" inkscape:label="Floor">
+<rect x="81" y="873.9" width="141.2" height="75.4" fill="#f6eee1"/>
+<rect x="222.2" y="873.9" width="45.3" height="75.4" fill="#f6eee1"/>
+<rect x="81" y="798.4" width="141.2" height="75.4" fill="#f6eee1"/>
+<rect x="222.2" y="798.4" width="48.4" height="75.4" fill="#f6eee1"/>
+<rect x="81" y="723" width="141.2" height="75.4" fill="#f6eee1"/>
+<rect x="222.2" y="723" width="124.9" height="75.4" fill="#f6eee1"/>
+<rect x="81" y="647.5" width="141.2" height="75.4" fill="#f6eee1"/>
+<rect x="222.2" y="647.5" width="128.0" height="75.4" fill="#f6eee1"/>
+<rect x="81" y="572.1" width="141.2" height="75.4" fill="#f6eee1"/>
+<rect x="222.2" y="572.1" width="204.5" height="75.4" fill="#f6eee1"/>
+<rect x="81" y="496.6" width="141.2" height="75.4" fill="#f6eee1"/>
+<rect x="222.2" y="496.6" width="207.6" height="75.4" fill="#f6eee1"/>
+<rect x="81" y="421.2" width="141.2" height="75.4" fill="#f6eee1"/>
+<rect x="222.2" y="421.2" width="284.1" height="75.4" fill="#f6eee1"/>
+<rect x="81" y="345.8" width="141.2" height="75.4" fill="#f6eee1"/>
+<rect x="222.2" y="345.8" width="287.2" height="75.4" fill="#f6eee1"/>
+<rect x="81" y="270.3" width="141.2" height="75.4" fill="#f6eee1"/>
+<rect x="222.2" y="270.3" width="363.7" height="75.4" fill="#f6eee1"/>
+<rect x="81" y="194.9" width="141.2" height="75.4" fill="#f6eee1"/>
+<rect x="222.2" y="194.9" width="366.8" height="75.4" fill="#f6eee1"/>
+<rect x="81" y="119.4" width="141.2" height="75.4" fill="#f6eee1"/>
+<rect x="222.2" y="119.4" width="443.3" height="75.4" fill="#f6eee1"/>
+<rect x="81" y="81" width="141.2" height="38.5" fill="#f6eee1"/>
+<rect x="222.2" y="81" width="446.4" height="38.5" fill="#f6eee1"/>
+<rect x="299.2" y="216.7" width="48.4" height="281.6" fill="#f6eee1"/>
+<rect x="123.2" y="240.9" width="79.2" height="387.2" fill="#8fd6e8" stroke="#2a7f98"/>
+</g>
+<g id="layer-furniture" inkscape:groupmode="layer" inkscape:label="Furniture">
+<g inkscape:label="Sofa"><rect x="119.1" y="108.7" width="21.9" height="21.9" rx="2" fill="#c9d8ef" stroke="#4a6ea5"/><rect x="141.5" y="108.7" width="21.9" height="21.9" rx="2" fill="#c9d8ef" stroke="#4a6ea5"/><rect x="163.9" y="108.7" width="21.9" height="21.9" rx="2" fill="#c9d8ef" stroke="#4a6ea5"/><rect x="186.4" y="108.7" width="21.9" height="21.9" rx="2" fill="#c9d8ef" stroke="#4a6ea5"/></g>
+<g inkscape:label="Table"><rect x="145.2" y="148.5" width="35.2" height="17.6" rx="2" fill="#e7cfa8" stroke="#8a6234"/></g>
+<g inkscape:label="Island"><rect x="471.9" y="136.4" width="134.2" height="12.1" rx="2" fill="#d9d9d9" stroke="#555555"/><rect x="470.8" y="135.3" width="1.3" height="19.8" rx="2" fill="#d9d9d9" stroke="#555555"/><rect x="605.9" y="135.3" width="1.3" height="19.8" rx="2" fill="#d9d9d9" stroke="#555555"/><rect x="470.8" y="135.3" width="136.4" height="19.8" rx="2" fill="#d9d9d9" stroke="#555555"/><rect x="478.4" y="155.5" width="7.5" height="7.0" rx="2" fill="#d9d9d9" stroke="#555555"/><rect x="501.2" y="155.5" width="7.5" height="7.0" rx="2" fill="#d9d9d9" stroke="#555555"/><rect x="523.9" y="155.5" width="7.5" height="7.0" rx="2" fill="#d9d9d9" stroke="#555555"/><rect x="546.6" y="155.5" width="7.5" height="7.0" rx="2" fill="#d9d9d9" stroke="#555555"/><rect x="569.4" y="155.5" width="7.5" height="7.0" rx="2" fill="#d9d9d9" stroke="#555555"/><rect x="592.1" y="155.5" width="7.5" height="7.0" rx="2" fill="#d9d9d9" stroke="#555555"/></g>
+<g inkscape:label="Books"><rect x="224.4" y="661.1" width="110.0" height="7.5" rx="2" fill="#dcc3a2" stroke="#6b4a28"/></g>
+<g inkscape:label="Sofa"><rect x="108.1" y="883.1" width="21.9" height="21.9" rx="2" fill="#c9d8ef" stroke="#4a6ea5"/><rect x="108.1" y="860.7" width="21.9" height="21.9" rx="2" fill="#c9d8ef" stroke="#4a6ea5"/><rect x="108.1" y="838.2" width="21.9" height="21.9" rx="2" fill="#c9d8ef" stroke="#4a6ea5"/></g>
+<g inkscape:label="Table"><rect x="145.2" y="859.1" width="17.6" height="26.4" rx="2" fill="#e7cfa8" stroke="#8a6234"/></g>
+<g inkscape:label="Sofa"><rect x="174.1" y="874.3" width="21.9" height="21.9" rx="2" fill="#c9d8ef" stroke="#4a6ea5"/><rect x="174.1" y="851.9" width="21.9" height="21.9" rx="2" fill="#c9d8ef" stroke="#4a6ea5"/></g>
+<g inkscape:label="Plant"><rect x="287.8" y="733.3" width="14.1" height="14.1" rx="2" fill="#c4e8c2" stroke="#2c7a34"/></g>
+<g inkscape:label="Plant"><rect x="89.8" y="194.3" width="14.1" height="14.1" rx="2" fill="#c4e8c2" stroke="#2c7a34"/></g>
+<g inkscape:label="Plant"><rect x="626.6" y="167.9" width="14.1" height="14.1" rx="2" fill="#c4e8c2" stroke="#2c7a34"/></g>
+<g inkscape:label="Plant"><rect x="468.2" y="458.3" width="14.1" height="14.1" rx="2" fill="#c4e8c2" stroke="#2c7a34"/></g>
+<g inkscape:label="Plant"><rect x="424.2" y="211.9" width="14.1" height="14.1" rx="2" fill="#c4e8c2" stroke="#2c7a34"/></g>
 </g>
 <g id="layer-walls" inkscape:groupmode="layer" inkscape:label="Walls">
-<rect x="41.8" y="44.0" width="4.4" height="902.0" fill="#9fd3f0"/>
-<rect x="44.0" y="943.8" width="402.6" height="4.4" fill="#9fd3f0"/>
-<rect x="444.4" y="881.6" width="4.4" height="64.4" fill="#9fd3f0"/>
-<rect x="446.6" y="879.4" width="33.0" height="4.4" fill="#9fd3f0"/>
-<rect x="477.4" y="817.1" width="4.4" height="64.4" fill="#9fd3f0"/>
-<rect x="479.6" y="814.9" width="33.0" height="4.4" fill="#9fd3f0"/>
-<rect x="510.4" y="752.7" width="4.4" height="64.4" fill="#9fd3f0"/>
-<rect x="512.6" y="750.5" width="66.0" height="4.4" fill="#9fd3f0"/>
-<rect x="576.4" y="688.3" width="4.4" height="64.4" fill="#9fd3f0"/>
-<rect x="578.6" y="686.1" width="33.0" height="4.4" fill="#9fd3f0"/>
-<rect x="609.4" y="623.9" width="4.4" height="64.4" fill="#9fd3f0"/>
-<rect x="611.6" y="621.7" width="66.0" height="4.4" fill="#9fd3f0"/>
-<rect x="675.4" y="559.4" width="4.4" height="64.4" fill="#9fd3f0"/>
-<rect x="675.4" y="495.0" width="4.4" height="64.4" fill="#9fd3f0"/>
-<rect x="675.4" y="430.6" width="4.4" height="64.4" fill="#9fd3f0"/>
-<rect x="675.4" y="366.1" width="4.4" height="64.4" fill="#9fd3f0"/>
-<rect x="675.4" y="301.7" width="4.4" height="64.4" fill="#9fd3f0"/>
-<rect x="675.4" y="237.3" width="4.4" height="64.4" fill="#9fd3f0"/>
-<rect x="675.4" y="172.9" width="4.4" height="64.4" fill="#9fd3f0"/>
-<rect x="675.4" y="108.4" width="4.4" height="64.4" fill="#9fd3f0"/>
-<rect x="675.4" y="44.0" width="4.4" height="64.4" fill="#9fd3f0"/>
-<rect x="44.0" y="41.8" width="633.6" height="4.4" fill="#9fd3f0"/>
-<rect x="66.0" y="330.0" width="119.5" height="220.0" fill="#3d4450"/>
-<rect x="185.5" y="474.5" width="69.1" height="75.5" fill="#3d4450"/>
-<rect x="185.5" y="330.0" width="69.1" height="75.5" fill="#3d4450"/>
-<rect x="264.0" y="349.8" width="44.0" height="4.4" fill="#3d4450"/>
-<rect x="360.8" y="349.8" width="316.8" height="4.4" fill="#3d4450"/>
+<rect x="411.2" y="219.6" width="5.5" height="69.1" fill="#3d4450"/>
+<rect x="353.1" y="219.6" width="58.1" height="5.5" fill="#3d4450"/>
+<rect x="353.1" y="283.1" width="58.1" height="5.5" fill="#3d4450"/>
+<rect x="347.6" y="219.6" width="5.5" height="18.2" fill="#3d4450"/>
+<rect x="347.6" y="270.5" width="5.5" height="18.2" fill="#3d4450"/>
+<rect x="411.2" y="426.4" width="5.5" height="69.1" fill="#3d4450"/>
+<rect x="353.1" y="426.4" width="58.1" height="5.5" fill="#3d4450"/>
+<rect x="353.1" y="489.9" width="58.1" height="5.5" fill="#3d4450"/>
+<rect x="347.6" y="426.4" width="5.5" height="18.2" fill="#3d4450"/>
+<rect x="347.6" y="477.3" width="5.5" height="18.2" fill="#3d4450"/>
+<rect x="222.2" y="216.7" width="77.0" height="281.6" fill="#3d4450"/>
+<rect x="347.6" y="495.4" width="72.6" height="2.9" fill="#3d4450"/>
+<rect x="416.7" y="426.4" width="3.5" height="69.1" fill="#3d4450"/>
+<rect x="347.6" y="288.6" width="72.6" height="137.7" fill="#3d4450"/>
+<rect x="416.7" y="219.6" width="3.5" height="69.1" fill="#3d4450"/>
+<rect x="347.6" y="216.7" width="72.6" height="2.9" fill="#3d4450"/>
+<rect x="299.2" y="375.5" width="48.4" height="1.8" fill="#3d4450"/>
+<rect x="81" y="214.5" width="7.0" height="4.4" fill="#3d4450"/>
+<rect x="118.8" y="214.5" width="103.4" height="4.4" fill="#3d4450"/>
+<rect x="81" y="656.7" width="7.0" height="4.4" fill="#3d4450"/>
+<rect x="118.8" y="656.7" width="103.4" height="4.4" fill="#3d4450"/>
+<rect x="462" y="92.4" width="154.0" height="14.3" fill="#3d4450"/>
 </g>
-<g id="layer-fixtures" inkscape:groupmode="layer" inkscape:label="Fixtures">
-<g id="pool-1" inkscape:label="Pool 1"><rect x="374.0" y="695.2" width="231.0" height="8.8" fill="#d9c7a8" stroke="#7a6040" stroke-width="0.8"/></g>
-<g id="pool-2" inkscape:label="Pool 2"><rect x="374.0" y="484.0" width="231.0" height="8.8" fill="#d9c7a8" stroke="#7a6040" stroke-width="0.8"/></g>
-<g id="pool-3" inkscape:label="Pool 3"><rect x="374.0" y="492.8" width="8.8" height="202.4" fill="#d9c7a8" stroke="#7a6040" stroke-width="0.8"/></g>
-<g id="pool-4" inkscape:label="Pool 4"><rect x="596.2" y="492.8" width="8.8" height="202.4" fill="#d9c7a8" stroke="#7a6040" stroke-width="0.8"/></g>
-<g id="pool-5" inkscape:label="Pool 5"><rect x="382.8" y="492.8" width="213.4" height="202.4" fill="#d9c7a8" stroke="#7a6040" stroke-width="0.8"/></g>
-<g id="sun-loungers-1" inkscape:label="Sun loungers 1"><rect x="374.0" y="739.2" width="15.4" height="39.6" fill="#d9c7a8" stroke="#7a6040" stroke-width="0.8"/><rect x="418.0" y="739.2" width="15.4" height="39.6" fill="#d9c7a8" stroke="#7a6040" stroke-width="0.8"/><rect x="462.0" y="739.2" width="15.4" height="39.6" fill="#d9c7a8" stroke="#7a6040" stroke-width="0.8"/><text x="425.7" y="763.0" text-anchor="middle" font-size="11" font-family="Helvetica, Arial, sans-serif" font-weight="600" fill="#5a4020" stroke="white" stroke-width="3" paint-order="stroke">Sun loungers</text></g>
-<g id="gym-equipment-1" inkscape:label="Gym equipment 1"><rect x="418.0" y="389.4" width="17.6" height="41.8" fill="#d9c7a8" stroke="#7a6040" stroke-width="0.8"/><rect x="466.4" y="389.4" width="17.6" height="41.8" fill="#d9c7a8" stroke="#7a6040" stroke-width="0.8"/><rect x="514.8" y="389.4" width="17.6" height="41.8" fill="#d9c7a8" stroke="#7a6040" stroke-width="0.8"/><text x="475.2" y="414.3" text-anchor="middle" font-size="11" font-family="Helvetica, Arial, sans-serif" font-weight="600" fill="#5a4020" stroke="white" stroke-width="3" paint-order="stroke">Gym equipment</text></g>
-<g id="gym-equipment-2" inkscape:label="Gym equipment 2"><rect x="594.0" y="396.0" width="22.0" height="44.0" fill="#d9c7a8" stroke="#7a6040" stroke-width="0.8"/><text x="605.0" y="422.0" text-anchor="middle" font-size="11" font-family="Helvetica, Arial, sans-serif" font-weight="600" fill="#5a4020" stroke="white" stroke-width="3" paint-order="stroke">Gym equipment</text></g>
+<g id="layer-glass" inkscape:groupmode="layer" inkscape:label="Glass">
+<rect x="77.9" y="433.2" width="6.2" height="517.4" fill="#9fd3f0"/>
+<rect x="77.9" y="79.6" width="6.2" height="325.4" fill="#9fd3f0"/>
+<rect x="79.6" y="943.6" width="189.2" height="6.2" fill="#9fd3f0"/>
+<rect x="264.4" y="872.5" width="6.2" height="78.1" fill="#9fd3f0"/>
+<rect x="266.2" y="870.8" width="5.7" height="6.2" fill="#9fd3f0"/>
+<rect x="267.5" y="797.1" width="6.2" height="78.1" fill="#9fd3f0"/>
+<rect x="269.3" y="795.3" width="79.2" height="6.2" fill="#9fd3f0"/>
+<rect x="344" y="721.7" width="6.2" height="78.1" fill="#9fd3f0"/>
+<rect x="345.8" y="719.9" width="5.7" height="6.2" fill="#9fd3f0"/>
+<rect x="347.1" y="646.2" width="6.2" height="78.1" fill="#9fd3f0"/>
+<rect x="348.9" y="644.5" width="79.2" height="6.2" fill="#9fd3f0"/>
+<rect x="423.6" y="570.8" width="6.2" height="78.1" fill="#9fd3f0"/>
+<rect x="425.4" y="569" width="5.7" height="6.2" fill="#9fd3f0"/>
+<rect x="426.7" y="495.3" width="6.2" height="78.1" fill="#9fd3f0"/>
+<rect x="428.5" y="493.6" width="79.2" height="6.2" fill="#9fd3f0"/>
+<rect x="503.2" y="419.9" width="6.2" height="78.1" fill="#9fd3f0"/>
+<rect x="505" y="418.1" width="5.7" height="6.2" fill="#9fd3f0"/>
+<rect x="506.3" y="344.4" width="6.2" height="78.1" fill="#9fd3f0"/>
+<rect x="508.1" y="342.7" width="79.2" height="6.2" fill="#9fd3f0"/>
+<rect x="582.8" y="269" width="6.2" height="78.1" fill="#9fd3f0"/>
+<rect x="584.6" y="267.2" width="5.7" height="6.2" fill="#9fd3f0"/>
+<rect x="585.9" y="193.6" width="6.2" height="78.1" fill="#9fd3f0"/>
+<rect x="587.7" y="191.8" width="79.2" height="6.2" fill="#9fd3f0"/>
+<rect x="662.4" y="118.1" width="6.2" height="78.1" fill="#9fd3f0"/>
+<rect x="664.2" y="116.4" width="5.7" height="6.2" fill="#9fd3f0"/>
+<rect x="665.5" y="79.6" width="6.2" height="41.1" fill="#9fd3f0"/>
+<rect x="79.6" y="77.9" width="590.3" height="6.2" fill="#9fd3f0"/>
 </g>
-<g id="layer-room-names" inkscape:groupmode="layer" inkscape:label="Room names">
-<g id="lounge-1" inkscape:label="Lounge 1"><text x="154.0" y="693.0" text-anchor="middle" font-size="18" font-style="italic" font-family="Georgia, serif" fill="#a89270">Lounge</text></g>
-<g id="bar-1" inkscape:label="Bar 1"><text x="341.0" y="910.8" text-anchor="middle" font-size="18" font-style="italic" font-family="Georgia, serif" fill="#a89270">Bar</text></g>
-<g id="pool-6" inkscape:label="Pool 6"><text x="484.0" y="580.8" text-anchor="middle" font-size="18" font-style="italic" font-family="Georgia, serif" fill="#a89270">Pool</text></g>
-<g id="gym-1" inkscape:label="Gym 1"><text x="583.0" y="382.8" text-anchor="middle" font-size="18" font-style="italic" font-family="Georgia, serif" fill="#a89270">Gym</text></g>
-<g id="library-1" inkscape:label="Library 1"><text x="308.0" y="264.0" text-anchor="middle" font-size="18" font-style="italic" font-family="Georgia, serif" fill="#a89270">Library</text></g>
-<g id="tv-room-1" inkscape:label="TV room 1"><text x="154.0" y="165.0" text-anchor="middle" font-size="18" font-style="italic" font-family="Georgia, serif" fill="#a89270">TV room</text></g>
-<g id="core-1" inkscape:label="Core 1"><text x="154.0" y="440.0" text-anchor="middle" font-size="18" font-style="italic" font-family="Georgia, serif" fill="#a89270">Core</text></g>
+<g id="layer-lifts" inkscape:groupmode="layer" inkscape:label="Lifts">
+<rect x="355.7" y="227.7" width="52.8" height="52.8" fill="#dfe2e8" stroke="#333"/><text x="382.1" y="258.1" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3" font-size="11" font-weight="700" fill="#222">Low-rise lift</text>
+<rect x="355.7" y="434.5" width="52.8" height="52.8" fill="#dfe2e8" stroke="#333"/><text x="382.1" y="464.9" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3" font-size="11" font-weight="700" fill="#222">Penthouse lift</text>
 </g>
-<g id="layer-furniture-and-objects" inkscape:groupmode="layer" inkscape:label="Furniture and objects">
-<g id="rug-1" inkscape:label="Rug 1"><rect x="105.6" y="726.0" width="123.2" height="118.8" rx="2" fill="#f3d9d9" stroke="#b98080" stroke-width="1.2" stroke-dasharray="4 3"/><text x="167.2" y="841.1" text-anchor="middle" font-size="10" font-family="Helvetica, Arial, sans-serif" font-weight="600" fill="#b98080" stroke="white" stroke-width="3" paint-order="stroke">Rug</text></g>
-<g id="low-rise-lift-1" inkscape:label="Low-rise lift 1"><rect x="192.5" y="412.5" width="55.0" height="55.0" rx="2" fill="#dfe3e8" stroke="#333" stroke-width="1.2"/><path d="M192.5 412.5 L247.5 467.5 M247.5 412.5 L192.5 467.5" stroke="#333"/><text x="220.0" y="444.0" text-anchor="middle" font-size="11" font-family="Helvetica, Arial, sans-serif" font-weight="600" fill="#333" stroke="white" stroke-width="3" paint-order="stroke">Low-rise lift</text></g>
-<g id="sofa-1" inkscape:label="Sofa 1"><rect x="129.1" y="825.5" width="49.7" height="20.4" rx="2" fill="#c9d7ef" stroke="#4a6a9a" stroke-width="1.2"/><text x="154.0" y="839.7" text-anchor="middle" font-size="11" font-family="Helvetica, Arial, sans-serif" font-weight="600" fill="#4a6a9a" stroke="white" stroke-width="3" paint-order="stroke">Sofa</text></g>
-<g id="sofa-2" inkscape:label="Sofa 2"><rect x="129.1" y="724.9" width="49.7" height="20.4" rx="2" fill="#c9d7ef" stroke="#4a6a9a" stroke-width="1.2"/><text x="154.0" y="739.1" text-anchor="middle" font-size="11" font-family="Helvetica, Arial, sans-serif" font-weight="600" fill="#4a6a9a" stroke="white" stroke-width="3" paint-order="stroke">Sofa</text></g>
-<g id="sofa-3" inkscape:label="Sofa 3"><rect x="214.5" y="760.5" width="20.4" height="49.7" rx="2" fill="#c9d7ef" stroke="#4a6a9a" stroke-width="1.2"/><text x="224.7" y="789.4" text-anchor="middle" font-size="11" font-family="Helvetica, Arial, sans-serif" font-weight="600" fill="#4a6a9a" stroke="white" stroke-width="3" paint-order="stroke">Sofa</text></g>
-<g id="table-1" inkscape:label="Table 1"><rect x="138.6" y="775.5" width="30.8" height="19.8" rx="2" fill="#e6cfae" stroke="#8a6236" stroke-width="1.2"/><text x="154.0" y="789.4" text-anchor="middle" font-size="11" font-family="Helvetica, Arial, sans-serif" font-weight="600" fill="#8a6236" stroke="white" stroke-width="3" paint-order="stroke">Table</text></g>
-<g id="fireplace-1" inkscape:label="Fireplace 1"><rect x="48.8" y="763.4" width="18.6" height="44.0" rx="2" fill="#f0b49a" stroke="#9a3a1a" stroke-width="1.2"/><text x="58.1" y="789.4" text-anchor="middle" font-size="11" font-family="Helvetica, Arial, sans-serif" font-weight="600" fill="#9a3a1a" stroke="white" stroke-width="3" paint-order="stroke">Fireplace</text></g>
-<g id="counter-1" inkscape:label="Counter 1"><rect x="296.4" y="867.7" width="89.1" height="15.8" rx="2" fill="#d8d8d8" stroke="#555" stroke-width="1.2"/><text x="341.0" y="879.6" text-anchor="middle" font-size="11" font-family="Helvetica, Arial, sans-serif" font-weight="600" fill="#555" stroke="white" stroke-width="3" paint-order="stroke">Counter</text></g>
-<g id="shelf-1" inkscape:label="Shelf 1"><rect x="268.3" y="257.3" width="8.9" height="35.4" rx="2" fill="#d8c0a0" stroke="#6a4a2a" stroke-width="1.2"/><text x="272.7" y="279.0" text-anchor="middle" font-size="11" font-family="Helvetica, Arial, sans-serif" font-weight="600" fill="#6a4a2a" stroke="white" stroke-width="3" paint-order="stroke">Shelf</text></g>
-<g id="shelf-2" inkscape:label="Shelf 2"><rect x="268.3" y="208.9" width="8.9" height="35.4" rx="2" fill="#d8c0a0" stroke="#6a4a2a" stroke-width="1.2"/><text x="272.7" y="230.6" text-anchor="middle" font-size="11" font-family="Helvetica, Arial, sans-serif" font-weight="600" fill="#6a4a2a" stroke="white" stroke-width="3" paint-order="stroke">Shelf</text></g>
-<g id="shelf-3" inkscape:label="Shelf 3"><rect x="268.3" y="160.5" width="8.9" height="35.4" rx="2" fill="#d8c0a0" stroke="#6a4a2a" stroke-width="1.2"/><text x="272.7" y="182.2" text-anchor="middle" font-size="11" font-family="Helvetica, Arial, sans-serif" font-weight="600" fill="#6a4a2a" stroke="white" stroke-width="3" paint-order="stroke">Shelf</text></g>
-<g id="shelf-4" inkscape:label="Shelf 4"><rect x="334.3" y="52.7" width="35.4" height="8.9" rx="2" fill="#d8c0a0" stroke="#6a4a2a" stroke-width="1.2"/><text x="352.0" y="61.1" text-anchor="middle" font-size="11" font-family="Helvetica, Arial, sans-serif" font-weight="600" fill="#6a4a2a" stroke="white" stroke-width="3" paint-order="stroke">Shelf</text></g>
-<g id="shelf-5" inkscape:label="Shelf 5"><rect x="378.3" y="52.7" width="35.4" height="8.9" rx="2" fill="#d8c0a0" stroke="#6a4a2a" stroke-width="1.2"/><text x="396.0" y="61.1" text-anchor="middle" font-size="11" font-family="Helvetica, Arial, sans-serif" font-weight="600" fill="#6a4a2a" stroke="white" stroke-width="3" paint-order="stroke">Shelf</text></g>
-<g id="table-2" inkscape:label="Table 2"><rect x="347.6" y="184.8" width="52.8" height="26.4" rx="2" fill="#e6cfae" stroke="#8a6236" stroke-width="1.2"/><text x="374.0" y="202.0" text-anchor="middle" font-size="11" font-family="Helvetica, Arial, sans-serif" font-weight="600" fill="#8a6236" stroke="white" stroke-width="3" paint-order="stroke">Table</text></g>
-<g id="sofa-4" inkscape:label="Sofa 4"><rect x="129.1" y="110.5" width="49.7" height="20.4" rx="2" fill="#c9d7ef" stroke="#4a6a9a" stroke-width="1.2"/><text x="154.0" y="124.7" text-anchor="middle" font-size="11" font-family="Helvetica, Arial, sans-serif" font-weight="600" fill="#4a6a9a" stroke="white" stroke-width="3" paint-order="stroke">Sofa</text></g>
-<g id="tv-1" inkscape:label="TV 1"><rect x="138.6" y="47.9" width="30.8" height="9.9" rx="2" fill="#999" stroke="#222" stroke-width="1.2"/><text x="154.0" y="56.8" text-anchor="middle" font-size="11" font-family="Helvetica, Arial, sans-serif" font-weight="600" fill="#222" stroke="white" stroke-width="3" paint-order="stroke">TV</text></g>
-<g id="plant-1" inkscape:label="Plant 1"><rect x="238.9" y="902.1" width="32.1" height="35.0" rx="16.0" fill="#c4e8c4" stroke="#2e7a34" stroke-width="1.2"/><text x="255.0" y="923.6" text-anchor="middle" font-size="11" font-family="Helvetica, Arial, sans-serif" font-weight="600" fill="#2e7a34" stroke="white" stroke-width="3" paint-order="stroke">Plant</text></g>
-<g id="plant-2" inkscape:label="Plant 2"><rect x="380.9" y="352.1" width="31.1" height="33.5" rx="15.5" fill="#c4e8c4" stroke="#2e7a34" stroke-width="1.2"/><text x="396.4" y="372.9" text-anchor="middle" font-size="11" font-family="Helvetica, Arial, sans-serif" font-weight="600" fill="#2e7a34" stroke="white" stroke-width="3" paint-order="stroke">Plant</text></g>
-<g id="plant-3" inkscape:label="Plant 3"><rect x="637.4" y="353.8" width="27.9" height="31.2" rx="13.9" fill="#c4e8c4" stroke="#2e7a34" stroke-width="1.2"/><text x="651.4" y="373.4" text-anchor="middle" font-size="11" font-family="Helvetica, Arial, sans-serif" font-weight="600" fill="#2e7a34" stroke="white" stroke-width="3" paint-order="stroke">Plant</text></g>
-<g id="plant-4" inkscape:label="Plant 4"><rect x="62.1" y="559.3" width="34.4" height="34.6" rx="17.2" fill="#c4e8c4" stroke="#2e7a34" stroke-width="1.2"/><text x="79.3" y="580.7" text-anchor="middle" font-size="11" font-family="Helvetica, Arial, sans-serif" font-weight="600" fill="#2e7a34" stroke="white" stroke-width="3" paint-order="stroke">Plant</text></g>
-<g id="plant-5" inkscape:label="Plant 5"><rect x="547.4" y="711.0" width="27.1" height="30.6" rx="13.5" fill="#c4e8c4" stroke="#2e7a34" stroke-width="1.2"/><text x="560.9" y="730.3" text-anchor="middle" font-size="11" font-family="Helvetica, Arial, sans-serif" font-weight="600" fill="#2e7a34" stroke="white" stroke-width="3" paint-order="stroke">Plant</text></g>
-<g id="penthouse-lift-1" inkscape:label="Penthouse lift 1"><rect x="500.5" y="78.1" width="55.0" height="55.0" rx="2" fill="#dfe3e8" stroke="#333" stroke-width="1.2"/><path d="M500.5 78.1 L555.5 133.1 M555.5 78.1 L500.5 133.1" stroke="#333"/><text x="528.0" y="109.6" text-anchor="middle" font-size="11" font-family="Helvetica, Arial, sans-serif" font-weight="600" fill="#333" stroke="white" stroke-width="3" paint-order="stroke">Penthouse lift</text></g>
+<g id="layer-labels" inkscape:groupmode="layer" inkscape:label="Labels">
+<text x="163.7" y="123.7" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3" font-size="10" font-weight="700" fill="#4a6ea5">Sofa</text>
+<text x="162.8" y="161.3" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3" font-size="10" font-weight="700" fill="#8a6234">Table</text>
+<text x="539" y="152.9" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3" font-size="10" font-weight="700" fill="#555555">Island</text>
+<text x="279.4" y="668.8" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3" font-size="10" font-weight="700" fill="#6b4a28">Books</text>
+<text x="119" y="875.6" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3" font-size="10" font-weight="700" fill="#4a6ea5">Sofa</text>
+<text x="154" y="876.3" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3" font-size="10" font-weight="700" fill="#8a6234">Table</text>
+<text x="185" y="878.1" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3" font-size="10" font-weight="700" fill="#4a6ea5">Sofa</text>
+<text x="162.8" y="438.5" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3" font-size="17" font-style="italic" font-family="Georgia, serif" fill="#8d744c">Pool</text>
+<text x="352" y="170.1" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3" font-size="17" font-style="italic" font-family="Georgia, serif" fill="#8d744c">Lounge and bar</text>
+<text x="475.2" y="302.1" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3" font-size="17" font-style="italic" font-family="Georgia, serif" fill="#8d744c">Gym</text>
+<text x="255.2" y="887.3" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3" font-size="17" font-style="italic" font-family="Georgia, serif" fill="#8d744c">Library</text>
+<text x="167.2" y="720.1" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3" font-size="17" font-style="italic" font-family="Georgia, serif" fill="#8d744c">Games</text>
+<text x="413.6" y="623.3" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3" font-size="17" font-style="italic" font-family="Georgia, serif" fill="#8d744c">Golf</text>
+<text x="323.4" y="361.5" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3" font-size="17" font-style="italic" font-family="Georgia, serif" fill="#8d744c">Fire door</text>
 </g>
-<g id="layer-christmas-tree-spots" inkscape:groupmode="layer" inkscape:label="Christmas tree spots">
+<g id="layer-trees" inkscape:groupmode="layer" inkscape:label="Christmas tree spots">
 
 </g>
-<g id="layer-start" inkscape:groupmode="layer" inkscape:label="Start">
-
-</g>
-<rect width="748" height="990" fill="none" stroke="#999"/>
-<g id="layer-key" inkscape:groupmode="layer" inkscape:label="Key" sodipodi:insensitive="true">
-
-    <g transform="translate(16,1016)" font-family="Helvetica, Arial, sans-serif" font-size="12">
-      <rect width="110" height="6" fill="#333"/><text y="22">5 m</text>
-      <rect x="140" y="-4" width="22" height="12" fill="#3d4450"/><text x="168" y="6">Wall / solid</text>
-      <rect x="260" y="-4" width="22" height="12" fill="#9fd3f0"/><text x="288" y="6">Glass</text>
-      <polygon transform="translate(360,2)" points="0,-8 2.6,-2.4 8.6,-2.4 3.8,1.2 5.4,7 0,3.6 -5.4,7 -3.8,1.2 -8.6,-2.4 -2.6,-2.4" fill="#2fa84f"/><text x="374" y="6">Possible Christmas tree spot</text>
-      
-      <text y="44" fill="#555">Low-rise lift from the lobby arrives in the core; the penthouse lift is at the back.</text>
-    </g>
-</g>
+<rect width="752.4000000000001" height="993.3" fill="none" stroke="#999"/>
+<g transform="translate(16,1019.3)" font-size="12"><rect width="110" height="6" fill="#333"/><text y="22">5 m</text><rect x="140" y="-4" width="22" height="12" fill="#3d4450"/><text x="168" y="6">Wall / solid</text><rect x="260" y="-4" width="22" height="12" fill="#9fd3f0"/><text x="288" y="6">Glass</text><text y="46" fill="#555">A fire door splits the lift hall: walk around the core, past the pool or the gym, to the penthouse lift.</text></g>
 </svg>

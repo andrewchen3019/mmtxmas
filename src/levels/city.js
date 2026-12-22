@@ -1,48 +1,54 @@
-// Scene 1: Mew Mew City. Mew Mew Tower (modelled on Vancouver House) stands on a snowy plaza
-// beside an elevated highway, in a Manhattan-like grid of art-deco setbacks, glass towers,
-// pencil-thin supertalls and brick walk-ups with wooden water tanks on their roofs.
-// The tree is up in one of the penthouses on floor 49: lobby -> low-rise lift -> sky lounge
-// (walk across it) -> penthouse lift -> penthouse corridor.
+// Scene 1: Mew Mew City. Mew Mew Tower (modelled on Vancouver House) grows out of the gap between
+// a bridge and Howe Street ("Howl Street" on the signs), with three wedge-shaped podium buildings
+// and a spinning chandelier under the bridge deck, in a Manhattan-like grid of taller towers.
+// The tree is up in one of the penthouses on floor 49: Howe Street door -> low-rise lift -> floor 20
+// (walk around the core past the pool, library or gym) -> penthouse lift -> penthouse hall.
 import * as THREE from 'three';
 import { mat, glow } from '../models.js';
 import { car, bench, facadeTextures, M } from './common.js';
 import { surface } from '../materials.js';
 import { buildTower, yOf, SKY, PH } from './vhouse.js';
+import { wedge, block, bent, chandelier } from './vancouver/site.js';
+import { concrete } from './vancouver/geo.js';
 import { Builder } from '../builder.js';
 
-const TX = -15, TZ = -8;
-// the elevated highway runs parallel to the tower's slanted face (that setback is what makes
+const TX = -15, TZ = -38; // the tower's north-west corner
+// the elevated bridge runs parallel to the tower's slanted face (keeping clear of it is what makes
 // the tower a triangle at the bottom)
 const VD = new THREE.Vector2(0.5906, -0.8071), VN = new THREE.Vector2(0.8071, 0.5906);
-const V0 = new THREE.Vector2(-15, -8).addScaledVector(VN, 19);
+const V0 = new THREE.Vector2(0.33, 3.22);
 const viaductDist = (x, z) => Math.abs((x - V0.x) * VN.x + (z - V0.y) * VN.y);
-const ROAD_Z = [0, 12], AVE_X = [24, 38];
-const onRoad = (x, z) => (z > ROAD_Z[0] && z < ROAD_Z[1]) || (x > AVE_X[0] && x < AVE_X[1]);
+const ROAD_Z = [0, 12], AVE_X = [50, 64], HOWE_X = [-28, -19]; // the cross street, the avenue, and Howe Street past the front door
+const onRoad = (x, z) => (z > ROAD_Z[0] && z < ROAD_Z[1]) || (x > AVE_X[0] && x < AVE_X[1]) || (z < 0 && x > HOWE_X[0] && x < HOWE_X[1]);
 
 export default {
   id: 'city',
   title: 'Mew Mew Tower',
   objective: 'Ride up Mew Mew Tower, find the Christmas tree in one of the penthouses and leave a present.',
   briefing: `<p>The sleigh lands on a snowy street in <b>Mew Mew City</b>. Skyscrapers glitter all around.</p>
-    <p>The tree is in a penthouse at the very top of <b>Mew Mew Tower</b>, the twisting white tower by the highway.
-    Get into the lobby, take the low-rise lift to the <b>Sky Lounge on floor ${SKY}</b>, cross the lounge to the
+    <p>The tree is in a penthouse at the very top of <b>Mew Mew Tower</b>, the white tower that starts as a sliver beside the bridge and widens as it climbs.
+    Walk up Howl Street to the front door, take the low-rise lift to the <b>Sky Lounge on floor ${SKY}</b>, cross the lounge to the
     <b>penthouse lift</b> and ride it to <b>floor ${PH}</b>.</p>`,
   success: 'A present is waiting under the tree, 49 floors above Mew Mew City. Someone is going to have a very happy morning!',
-  spawn: [3, 14, Math.PI * 0.92],
+  spawn: [-23.5, 14.2, Math.PI * 0.94],
   // jump points for Explore (test) mode
   explore: [
-    { name: 'Street (start)', at: [3, 14] },
-    { name: 'Lobby', at: [-1, -38], y: 0 },
-    { name: 'Sky Lounge · floor 20', at: [-4, -31], y: yOf(SKY) },
-    { name: 'Penthouses · floor 49', at: [7, -43], y: yOf(PH) },
+    { name: 'Street (start)', at: [-23.5, 14.2] },
+    { name: 'Howe Street, front door', at: [-20.5, -66] },
+    { name: 'Under the bridge, chandelier', at: [10, -12] },
+    { name: 'Lobby', at: [-3, -73.6], y: 0 },
+    { name: 'Sky Lounge · floor 20', at: [-3, -73.2], y: yOf(SKY) },
+    { name: 'Penthouse hall · floor 49', at: [-2.3, -52], y: yOf(PH) },
+    { name: 'Penthouse 4901, cedar court', at: [-4, -46.4], y: yOf(PH) },
+    { name: 'Penthouse 4904, south', at: [7, -73], y: yOf(PH) },
   ],
-  bounds: [-56, -95, 62, 36],
+  bounds: [-31.5, -96, 66, 19],
   info: { kicker: 'Delivery 1 · Downtown Mew Mew City', facts: ['🕛 11:48 PM', '🌡️ −4 °C', '🌨️ Light snow', '🏙️ Mew Mew Tower, 52 floors'] },
-  establish: { from: [70, 175, 80], via: [40, 80, 55], to: [8, 5, 26], look: [0, 150, -28], lookTo: [0, 14, -18], dur: 9 },
+  establish: { from: [78, 150, 62], via: [30, 70, 78], to: [-34, 4, 26], look: [2, 118, -56], lookTo: [-3, 52, -52], dur: 10 },
   build() {
     const B = new Builder();
     B.config = {
-      vision: 10, fog: ['#1c2238', 60, 900], fogDensity: 1 / 650, sky: '#03050d', weather: 'snow', ambient: 0.4, moon: 0.8,
+      vision: 10, fog: ['#1c2238', 60, 900], fogDensity: 1 / 650, sky: '#03050d', weather: 'snow', ambient: 0.55, moon: 1.2, moonColor: '#c4cfe8', moonDir: [-0.62, 0.5, 0.6],
       hemi: ['#5a6c9a', '#2a2016'], env: 1.2, exposure: 1.35,
       skyOpts: { glow: '#ff9a55', glowAmt: 0.5, milky: 0.1, stars: 0.4 }, // city light pollution
       ambience: 'city', ground: 'snow', killY: -20,
@@ -53,6 +59,9 @@ export default {
     const plaza = surface('pavers', { color: '#c8c2b8', snow: 0.85, sparkle: 1 });
     const walk = surface('pavers', { color: '#b8b4ac', snow: 0.8, sparkle: 1 });
     const road = surface('asphalt', { snow: 0.35, sparkle: 0.5 });
+    // from the air these thin layers are closer together than the depth buffer can tell apart
+    const lift = (m, n) => { m.polygonOffset = true; m.polygonOffsetFactor = -n; m.polygonOffsetUnits = -n * 4; };
+    lift(plaza, 1); lift(road, 2);
     const plane = (x0, z0, x1, z1, m, y = 0.01) => {
       const p = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), m);
       p.rotation.x = -Math.PI / 2; p.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); p.receiveShadow = true;
@@ -60,16 +69,20 @@ export default {
     };
     plane(-300, ROAD_Z[0], 300, ROAD_Z[1], road, 0.012);
     plane(AVE_X[0], -400, AVE_X[1], 300, road, 0.011);
-    plane(-56, -95, 20, -4, plaza, 0.008);
-    for (const [x0, z0, x1, z1] of [[-300, -4, AVE_X[0], 0], [AVE_X[1], -4, 300, 0], [-300, 12, AVE_X[0], 16], [AVE_X[1], 12, 300, 16],
-      [20, -400, AVE_X[0], -4], [20, 16, AVE_X[0], 300], [AVE_X[1], -400, 42, -4], [AVE_X[1], 16, 42, 300]]) {
+    plane(-60, -130, 50, -4, plaza, 0.008);
+    plane(HOWE_X[0], -300, HOWE_X[1], ROAD_Z[0], road, 0.013);
+    for (const [x0, z0, x1, z1] of [[-300, -4, HOWE_X[0], 0], [HOWE_X[1], -4, AVE_X[0], 0], [AVE_X[1], -4, 300, 0], [-300, 12, AVE_X[0], 16], [AVE_X[1], 12, 300, 16],
+      [AVE_X[0] - 4, -400, AVE_X[0], -4], [AVE_X[0] - 4, 16, AVE_X[0], 300], [AVE_X[1], -400, AVE_X[1] + 4, -4], [AVE_X[1], 16, AVE_X[1] + 4, 300],
+      [HOWE_X[0] - 4, -300, HOWE_X[0], -4]]) {
       B.box((x0 + x1) / 2, 0, (z0 + z1) / 2, x1 - x0, 0.15, z1 - z0, walk, { occlude: false, shadow: false, surf: 'snow' });
     }
     // lane markings, crosswalks
     const paint = mat('#e8e2c8', { roughness: 0.8 });
     const yel = mat('#d6b23a', { roughness: 0.8 });
+    lift(paint, 3); lift(yel, 3);
     for (let x = -120; x <= 120; x += 6) if (x < AVE_X[0] - 1 || x > AVE_X[1] + 1) plane(x - 1.2, 5.9, x + 1.2, 6.1, yel, 0.02);
-    for (let z = -200; z <= 120; z += 6) if (z < ROAD_Z[0] - 1 || z > ROAD_Z[1] + 1) plane(30.9, z - 1.2, 31.1, z + 1.2, yel, 0.02);
+    for (let z = -200; z <= 120; z += 6) if (z < ROAD_Z[0] - 1 || z > ROAD_Z[1] + 1) plane(AVE_X[0] + 6.9, z - 1.2, AVE_X[0] + 7.1, z + 1.2, yel, 0.02);
+    for (let z = -120; z <= -10; z += 6) plane(-23.6, z - 1.2, -23.4, z + 1.2, yel, 0.021);
     for (let k = 0; k < 7; k++) {
       plane(AVE_X[0] - 3.6, 0.6 + k * 1.6, AVE_X[0] - 0.4, 1.2 + k * 1.6, paint, 0.021);
       plane(AVE_X[0] + 0.6 + k * 1.95, -3.4, AVE_X[0] + 1.3 + k * 1.95, -0.4, paint, 0.021);
@@ -82,17 +95,23 @@ export default {
       b.scale.set(sx, 0.3 + Math.random() * 0.15, sz); b.position.set(x, 0.05, z);
       b.receiveShadow = true; B.scene.add(b);
     };
+    for (let k = 0; k < 6; k++) plane(HOWE_X[0] + 0.5 + k * 1.5, -3.4, HOWE_X[0] + 1.2 + k * 1.5, -0.4, paint, 0.022);
+    for (let z = -100; z < -6; z += 2.4) if (Math.abs(z + 73.5) > 5) { bank(HOWE_X[1] - 0.45, z, 0.5, 1.4); bank(HOWE_X[0] + 0.45, z, 0.5, 1.4); }
     for (let x = -54; x < 60; x += 2.4) {
       if (x > AVE_X[0] - 3 && x < AVE_X[1] + 3) continue;
-      if (Math.abs(x - 3) > 3) bank(x + Math.random(), 0.45, 1.4, 0.5);
+      if (Math.abs(x + 23.5) > 6) bank(x + Math.random(), 0.45, 1.4, 0.5);
       bank(x + Math.random(), 11.55, 1.4, 0.5);
     }
 
     // ------------------------------------------------ Mew Mew Tower
     this._tower = buildTower(B, TX, TZ);
+    // the wedge-shaped podium buildings of the site plan, tucked up against the bridge
+    wedge(B, [[-14, -6.5, 9], [-3.3, -6.5, 7.4], [17, -34.2, 13.5], [-14, -34.2, 11]], { seed: 1, sign: { text: "FROSTY'S MARKET", x: -8.7, y: 3.6, z: -6.24, w: 8 } });
+    wedge(B, [[16.8, -5.5, 7], [45.5, -5.5, 12.5], [45.5, -43.5, 21]], { seed: 2, sign: { text: 'LION UNIVERSITY · DOWNTOWN', x: 31, y: 5.6, z: -5.2, w: 13 } });
+    wedge(B, [[19.6, -38, 15], [45, -74, 25], [19.6, -74, 21]], { seed: 3, style: 'resi', storey: 3.0, bay: 4 });
 
     // ------------------------------------------------ the elevated highway, on concrete piers
-    const conc = surface('plaster', { color: '#9a9890', scale: 2.4 });
+    const conc = concrete('#a39f96');
     const deckA = Math.atan2(-VD.y, VD.x);
     for (let t = -70; t <= 170; t += 12) {
       const cx = V0.x + VD.x * (t + 6), cz = V0.y + VD.y * (t + 6);
@@ -100,16 +119,18 @@ export default {
       B.box(cx, 10.2, cz, 12.2, 0.02, 12, road, { rotY: deckA, collide: false, shadow: false });
       for (const s of [-1, 1]) B.box(cx + VN.x * s * 6.3, 10.2, cz + VN.y * s * 6.3, 12.2, 1.0, 0.35, conc, { rotY: deckA, collide: false });
     }
-    for (let t = -66; t <= 170; t += 24) {
+    // portal frames, with girders and cross-ribs under the slab
+    const bentM = concrete('#a39f96');
+    for (let t = -64; t <= 170; t += 19) {
       const px = V0.x + VD.x * t, pz = V0.y + VD.y * t;
-      if (onRoad(px, pz)) continue;
-      for (const s of [-3.5, 3.5]) {
-        const x = px + VN.x * s, z = pz + VN.y * s;
-        const pier = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.0, 9, 20), conc);
-        pier.position.set(x, 4.5, z); pier.castShadow = true; pier.receiveShadow = true; B.scene.add(pier);
-        B.cyl(x, z, 1.0, 0, 9, true, 'stone');
-      }
-      B.box(px, 8.2, pz, 1.4, 0.8, 9.5, conc, { rotY: deckA, collide: false });
+      if ([-4.1, 4.1].some((k) => onRoad(px + VN.x * k, pz + VN.y * k))) continue;
+      bent(B, px, pz, deckA, bentM);
+      for (const k of [-5.9, 5.9]) { const l = new THREE.PointLight('#ffc080', 9, 11, 1.4); l.position.set(px + VN.x * k, 0.6, pz + VN.y * k); B.scene.add(l); B.box(px + VN.x * k, 0, pz + VN.y * k, 0.3, 0.12, 0.3, glow('#ffd9a0', 5), { collide: false }); }
+    }
+    for (let t = -70; t <= 170; t += 12) {
+      const cx = V0.x + VD.x * (t + 6), cz = V0.y + VD.y * (t + 6);
+      for (const k of [-4.6, -2.3, 0, 2.3, 4.6]) B.box(cx + VN.x * k, 7.95, cz + VN.y * k, 12.05, 1.06, 0.5, bentM, { rotY: deckA, collide: false });
+      for (const k of [0, 6]) B.box(cx + VD.x * (k - 3), 8.3, cz + VD.y * (k - 3), 0.35, 0.7, 10, bentM, { rotY: deckA, collide: false });
     }
     // highway lamps and moving traffic on the deck
     for (let t = -60; t <= 170; t += 20) {
@@ -119,36 +140,33 @@ export default {
     }
     B.animated.push(traffic(B));
     // under the bridge: a huge crystal chandelier that slowly turns (a nod to the real one)
-    B.animated.push(chandelier(B, V0.x + VD.x * 30, 8.3, V0.y + VD.y * 30));
+    B.animated.push(chandelier(B, V0.x + VD.x * 21.5, 7.9, V0.y + VD.y * 21.5));
 
     // ------------------------------------------------ Manhattan around the tower
     const F = facadeSet();
-    // nearby blocks (solid, with colliders)
-    setback(B, F, -46, 27, 16, 20, 150, 2);
-    walkup(B, F, -3, 52, 10, 18, 18);
-    glassTower(B, F, 12, 28, 16, 22, 95, 0);
-    chrysler(B, F, 52, -18, 20, 178);
-    pencil(B, 52, 28, 15, 232);
-    walkup(B, F, 47, -93, 10, 18, 20); walkup(B, F, 58, -93, 10, 18, 14);
-    glassTower(B, F, -40, -30, 24, 34, 74, 1);
-    setback(B, F, -38, -78, 26, 22, 110, 3);
-    glassTower(B, F, 52, 60, 18, 18, 120, 4);
+    // nearby blocks: kept low, so the tower stands clear above its neighbours as the real one does
+    block(B, -43, -23, 20, 30, 36, { tone: '#8c9094' });
+    walkup(B, F, -42, -56, 18, 24, 20);
+    block(B, -45, -88, 22, 30, 63, { style: 'resi', tone: '#77615a' });
+    walkup(B, F, -44, 28, 18, 20, 17); walkup(B, F, -18, 28, 18, 20, 22); block(B, 9, 30, 22, 22, 33, { tone: '#9a9c9a' }); walkup(B, F, 35, 28, 18, 20, 18);
+    chrysler(B, F, 110, -22, 20, 178); block(B, 80, -20, 20, 28, 48, { tone: '#7d8388' }); block(B, 80, -62, 20, 26, 66, { style: 'resi', tone: '#8a7468' }); block(B, 82, 32, 20, 20, 54, { tone: '#a5a49e' });
+    walkup(B, F, -6, -112, 18, 20, 18); walkup(B, F, 16, -112, 18, 20, 24); block(B, 37, -114, 18, 22, 45, { tone: '#868b90' });
     // invisible city limits round the playable streets
-    B.block(-62, 0, -100, -56, 30, 40);
-    B.block(-62, 0, -100, 70, 30, -95);
-    B.block(62, 0, -100, 70, 30, 40);
-    B.block(-62, 0, 36, 70, 30, 42);
+    B.block(-40, 0, -110, -32, 30, 40);
+    B.block(-62, 0, -110, 80, 30, -97);
+    B.block(67, 0, -110, 80, 30, 40);
+    B.block(-62, 0, 18, 80, 30, 30);
     // the skyline beyond (no colliders): a street grid out to the horizon
     const rnd = mulberry(7);
-    for (let gx = -368; gx <= 368; gx += 46) {
-      for (let gz = -468; gz <= 364; gz += 52) {
-        if (Math.abs(gx) < 80 && gz > -120 && gz < 80) continue;
+    for (let gx = -380; gx <= 400; gx += 46) {
+      for (let gz = -520; gz <= 364; gz += 52) {
+        if (gx > -80 && gx < 125 && gz > -165 && gz < 90) continue;
         for (const [ox, oz] of [[-11, -12], [11, -12], [-11, 12], [11, 12]]) {
           const x = gx + ox + (rnd() - 0.5) * 3, z = gz + oz + (rnd() - 0.5) * 3;
-          if (viaductDist(x, z) < 16) continue;
-          const d = Math.hypot(x, z), r = rnd();
+          if (viaductDist(x, z) < 18 || Math.abs(x - 57) < 18 || Math.abs(x + 23.5) < 15 || Math.abs(z - 6) < 16) continue;
+          const d = Math.hypot(x, z + 50), r = rnd();
           if (rnd() < 0.25) continue; // the odd low lot / plaza
-          const hMax = d < 220 ? 100 : 210;
+          const hMax = d < 200 ? 60 : d < 300 ? 110 : 210;
           const w = 12 + rnd() * 8, dd = 12 + rnd() * 10, h = 20 + Math.pow(rnd(), 2.2) * hMax;
           if (r < 0.14 && h > 70) setback(B, F, x, z, w + 4, dd + 4, h * 1.2, Math.floor(rnd() * 6), false);
           else if (r < 0.22 && h > 90) pencil(B, x, z, 11, h * 1.5, false);
@@ -159,33 +177,36 @@ export default {
     }
     // a few famous-looking giants on the horizon
     setback(B, F, -170, -300, 40, 30, 300, 2, false, true);
-    chrysler(B, F, -60, -250, 24, 240, false);
+    chrysler(B, F, -75, -290, 24, 240, false);
     oneTower(B, 150, -420, 44, 380);
     oneTower(B, -280, 220, 30, 230);
 
     // ------------------------------------------------ street furniture
-    for (const x of [-48, -36, -24, -12, 8, 18, 46, 56]) { B.lamp(x, -2.6, 5, '#ffd27a', 0.15, 12); B.lamp(x + 6, 14.6, 5, '#ffd8a0', 0.15, 12); }
-    for (const z of [-24, -44, -64, -84, 24]) { B.lamp(21.6, z, 5, '#ffd27a', 0.15, 12); B.lamp(40.4, z + 8, 5, '#ffd27a', 0.15, 12); }
-    for (const [x, z, r] of [[-30, 2.2, Math.PI / 2], [-16, 9.8, -Math.PI / 2], [12, 2.2, Math.PI / 2], [26.2, -20, 0], [35.8, -36, Math.PI], [50, 9.8, -Math.PI / 2]]) taxi(B, x, z, r);
-    for (const [x, z, r, c] of [[-44, 2.2, Math.PI / 2, '#1d2a44'], [-6, 9.8, -Math.PI / 2, '#8a1c1c'], [26.2, -60, 0, '#d8d8d8'], [56, 2.2, Math.PI / 2, '#2a2a2a']]) car(B, x, z, r, c);
-    trafficLights(B, AVE_X[0] - 1, -1); trafficLights(B, AVE_X[1] + 1, 13, Math.PI);
-    subway(B, -30, -3.8);
-    newsstand(B, 16, 14.2);
-    for (const [x, z] of [[-20, -2.8], [6, -2.8], [41, -10], [-46, 14.6]]) hydrant(B, x, z);
-    for (const [x, z, r] of [[-8, 14.8, Math.PI], [30.2 + 10, -28, -Math.PI / 2], [-50, -2.4, 0]]) bench(B, x, z, r, 0.15);
-    steam(B, 31, 4); steam(B, -12, 6.5);
-    // strings of lights across the street and wreaths on the lamp posts
-    for (const x of [-40, -20, 0, 46]) B.lights(new THREE.Vector3(x, 6.5, -2.6), new THREE.Vector3(x + 6, 6.5, 14.6), 24, 1.0);
-    // plaza: planters with lit shrubs, benches, a snowman, the tower's name on a low wall
-    for (const [x, z] of [[10, -10], [14, -18], [18, -26], [-2, -6], [22, -34], [-36, -6], [-30, -50], [8, -56]]) B.bush(x, z, 1.0, 0.0);
-    B.snowman(4, -6);
-    B.snowman(-24, -56);
-    nameWall(B, 6, -2.2);
+    const [A0, A1] = AVE_X;
+    for (const x of [-46, -34, -8, 6, 20, 34, 44]) { B.lamp(x, -2.6, 5, '#ffd27a', 0.15, 12); B.lamp(x + 6, 14.6, 5, '#ffd8a0', 0.15, 12); }
+    for (const z of [-24, -44, -64, -84]) { B.lamp(A0 - 2.4, z, 5, '#ffd27a', 0.15, 12); B.lamp(A1 + 2.4, z + 8, 5, '#ffd27a', 0.15, 12); }
+    for (const z of [-14, -30, -46, -62, -88]) { B.lamp(-17.4, z, 5, '#ffd8a0', 0, 12); B.lamp(-29.6, z + 7, 5, '#ffd8a0', 0.15, 12); }
+    for (const [x, z, r] of [[-40, 2.2, Math.PI / 2], [-2, 9.8, -Math.PI / 2], [28, 2.2, Math.PI / 2], [A0 + 2.2, -20, 0], [A1 - 2.2, -36, Math.PI], [40, 9.8, -Math.PI / 2], [-20.4, -58, 0]]) taxi(B, x, z, r);
+    for (const [x, z, r, c] of [[-6, 2.2, Math.PI / 2, '#1d2a44'], [14, 9.8, -Math.PI / 2, '#8a1c1c'], [A0 + 2.2, -60, 0, '#d8d8d8'], [-20.4, -20, 0, '#30343a'], [-20.4, -38, 0, '#7a1f22'], [-26.6, -28, Math.PI, '#c9ccd0'], [-26.6, -49, Math.PI, '#22344f'], [-26.6, -84, Math.PI, '#1b1c1e']]) car(B, x, z, r, c);
+    trafficLights(B, A0 - 1, -1); trafficLights(B, A1 + 1, 13, Math.PI); trafficLights(B, HOWE_X[1] + 1, -1);
+    streetSign(B, HOWE_X[1] + 1, -1, 'HOWL ST');
+    subway(B, 38, 14); newsstand(B, 2, 14.2);
+    for (const [x, z] of [[-14, -2.8], [6, -2.8], [A0 - 2.6, -10], [-16.4, -52]]) hydrant(B, x, z);
+    for (const [x, z, r] of [[-8, 14.8, Math.PI], [A1 + 2.2, -28, -Math.PI / 2], [-15.9, -26, -Math.PI / 2], [9, -86, 0], [-8, -86, 0]]) bench(B, x, z, r, 0.02);
+    steam(B, 31, 4); steam(B, -24.8, -46);
+    // strings of lights across the streets
+    for (const x of [-12, 8, 30]) B.lights(new THREE.Vector3(x, 6.5, -2.6), new THREE.Vector3(x + 6, 6.5, 14.6), 24, 1.0);
+    for (const z of [-30, -46, -62]) B.lights(new THREE.Vector3(-17.4, 5.6, z), new THREE.Vector3(-29.6, 5.6, z + 7), 18, 0.8);
+    // street trees and planting along Howe Street and in the back court
+    for (const [x, z, h] of [[-30.6, -14, 7], [-30.8, -36, 8.5], [-30.6, -70, 7.5], [-30.8, -92, 8], [-17, -84, 6], [4, -90, 7], [16, -88, 8.5], [28, -84, 7]]) B.fir(x, z, h, 0);
+    for (const [x, z] of [[-16.2, -40], [-16.2, -56], [17.4, -46], [17.6, -62], [-2, -84], [22, -82]]) B.bush(x, z, 0.9, 0.0);
+    B.snowman(12, -84); B.snowman(-16, -10);
+    nameWall(B, -5.5, -82.6);
 
     // ------------------------------------------------ (bear security guards, if they are switched back on)
-    B.patrol([[-50, -2, 1.5], [18, -2, 1.5]]);
-    B.patrol([[22, -80, 1], [22, -6, 1]]);
-    B.patrol([[8, -30, 1], [12, -40, 0]]);
+    B.patrol([[-17, -2, 1.5], [12, -2, 1.5]]);
+    B.patrol([[-17, -12, 1], [-17, -60, 1]]);
+    B.patrol([[17.4, -40, 1], [17.4, -78, 0]]);
     return B;
   },
   groundSurface(x, z) { return onRoad(x, z) ? 'asphalt' : 'snow'; },
@@ -198,12 +219,12 @@ function mulberry(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = 
 
 // ---------------------------------------------------------------- facades (shared, world-scaled)
 function facadeSet() {
-  const styles = [['office', 0.5], ['office', 0.35], ['resi', 0.55], ['resi', 0.45], ['office', 0.6], ['resi', 0.4]];
+  const styles = [['office', 0.22], ['office', 0.14], ['resi', 0.3], ['resi', 0.24], ['office', 0.28], ['resi', 0.2]]; // it's nearly midnight
   const tints = ['#ffffff', '#cfe0ff', '#fff2dc', '#e8d8c8', '#d8e8f0', '#f4e2d0'];
   return styles.map(([st, lit], i) => {
     const T = facadeTextures(8, 16, lit, st);
     const m = new THREE.MeshPhysicalMaterial({
-      color: tints[i], map: T.map, emissive: '#ffffff', emissiveMap: T.emissiveMap, emissiveIntensity: 1.25,
+      color: tints[i], map: T.map, emissive: '#ffffff', emissiveMap: T.emissiveMap, emissiveIntensity: 0.7,
       roughnessMap: T.roughnessMap, roughness: 1, metalness: st === 'office' ? 0.45 : 0.15, clearcoat: 0.6, clearcoatRoughness: 0.08,
     });
     return m;
@@ -287,10 +308,10 @@ function pencil(B, x, z, s, h, solid = true) {
   if (!pencilMat) {
     const mk = (fn) => { const c = document.createElement('canvas'); c.width = 128; c.height = 128; fn(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t; };
     const lit = [];
-    for (let k = 0; k < 4; k++) lit.push(Math.random() < 0.45);
+    for (let k = 0; k < 4; k++) lit.push(Math.random() < 0.3);
     const map = mk((g) => { g.fillStyle = '#e6e2da'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#121a24'; for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) g.fillRect(i * 64 + 10, j * 64 + 10, 44, 44); });
     const em = mk((g) => { g.fillStyle = '#000'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) if (lit[i * 2 + j]) { g.fillStyle = '#ffd6a0'; g.fillRect(i * 64 + 10, j * 64 + 10, 44, 44); } });
-    pencilMat = new THREE.MeshStandardMaterial({ map, emissive: '#ffffff', emissiveMap: em, emissiveIntensity: 0.9, roughness: 0.5, metalness: 0.1 });
+    pencilMat = new THREE.MeshStandardMaterial({ map, color: '#8f8d8a', emissive: '#ffffff', emissiveMap: em, emissiveIntensity: 0.32, roughness: 0.5, metalness: 0.1 });
   }
   const g = new THREE.BoxGeometry(s, h, s);
   const uv = g.attributes.uv;
@@ -305,7 +326,7 @@ function walkup(B, F, x, z, w, d, h, solid = true) {
   const brick = surface('brick', { color: ['#9a5a44', '#7a4a3a', '#a86a50', '#6a4a40'][Math.abs(Math.round(x * 7 + z)) % 4], scale: 2.4 });
   addBox(B, new THREE.BoxGeometry(w, h, d), brick, x, h / 2, z, solid);
   // windows: lit and dark panes on the street faces
-  if (!walkupWin) walkupWin = [0, 1, 2, 3].map(() => { const T = facadeTextures(3, 6, 0.55, 'resi'); return new THREE.MeshStandardMaterial({ map: T.map, emissive: '#ffffff', emissiveMap: T.emissiveMap, emissiveIntensity: 1.1, roughness: 0.4, metalness: 0.2 }); });
+  if (!walkupWin) walkupWin = [0, 1, 2, 3].map(() => { const T = facadeTextures(3, 6, 0.32, 'resi'); return new THREE.MeshStandardMaterial({ map: T.map, emissive: '#ffffff', emissiveMap: T.emissiveMap, emissiveIntensity: 0.7, roughness: 0.4, metalness: 0.2 }); });
   const wm = walkupWin[Math.abs(Math.round(x * 3 + z * 5)) % 4];
   for (const s of [-1, 1]) {
     const pg = new THREE.PlaneGeometry(w * 0.84, h - 2);
@@ -451,21 +472,12 @@ function traffic(B) {
   };
   return grp;
 }
-function chandelier(B, x, y, z) {
-  const g = new THREE.Group(); g.position.set(x, y, z);
-  const crystal = new THREE.MeshPhysicalMaterial({ color: '#ffffff', metalness: 0, roughness: 0.02, transmission: 0.6, thickness: 0.2, emissive: '#ffe6b0', emissiveIntensity: 1.2, clearcoat: 1 });
-  const ringM = surface('metal', { color: '#c9a24a', metalness: 1, roughness: 0.3 });
-  for (const [r, yy, n] of [[2.4, -1.2, 28], [1.7, -2.0, 20], [1.0, -2.7, 12], [0.4, -3.2, 6]]) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.05, 6, 48), ringM); ring.rotation.x = Math.PI / 2; ring.position.y = yy; g.add(ring);
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2;
-      const drop = new THREE.Mesh(new THREE.OctahedronGeometry(0.11), crystal); drop.scale.y = 2.2; drop.position.set(Math.cos(a) * r, yy - 0.3, Math.sin(a) * r); g.add(drop);
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), glow('#ffe0a0', 8)); bulb.position.set(Math.cos(a) * r, yy + 0.08, Math.sin(a) * r); g.add(bulb);
-    }
-  }
-  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.2, 6), ringM); rod.position.y = -0.6; g.add(rod);
-  const l = new THREE.PointLight('#ffe0b0', 14, 22, 1.4); l.position.y = -2.4; g.add(l);
-  B.scene.add(g);
-  g.userData.update = (t) => { g.rotation.y = t * 0.12; };
-  return g;
+
+function streetSign(B, x, z, text) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+  const g = c.getContext('2d'); g.fillStyle = '#0c5a3c'; g.fillRect(0, 0, 512, 128); g.strokeStyle = '#e8f4ee'; g.lineWidth = 6; g.strokeRect(6, 6, 500, 116);
+  g.font = '600 80px "Helvetica Neue", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff'; g.fillText(text, 256, 68);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.42, 1.7), new THREE.MeshStandardMaterial({ map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.35, roughness: 0.4 }));
+  m.position.set(x, 5.75, z + 1.5); m.rotation.y = 0; B.scene.add(m);
 }
