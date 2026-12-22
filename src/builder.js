@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mat, glow, makeChristmasTree, makeSantaHat } from './models.js';
 import { surface } from './materials.js';
 import { makeShrub, makeConifer } from './flora.js';
-import { obbCollider, cylCollider } from './collide.js';
+import { obbCollider, cylCollider, rockCollider } from './collide.js';
 
 // Soft additive cone of light under a lamp: makes the light visible in the night haze.
 const beamMat = new THREE.ShaderMaterial({
@@ -31,6 +31,20 @@ export function lightBeam(color, h, r) {
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.12, r, h, 24, 1, true), m);
   beam.renderOrder = 5;
   return beam;
+}
+
+// Height of the triangulated terrain mesh (same grid and diagonals as PlaneGeometry) at any point.
+function meshHeights(fn, sizeX, sizeZ, res, cx, cz) {
+  const nx = Math.round(sizeX / res), nz = Math.round(sizeZ / res), dx = sizeX / nx, dz = sizeZ / nz, x0 = cx - sizeX / 2, z0 = cz - sizeZ / 2;
+  const H = new Float32Array((nx + 1) * (nz + 1));
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) H[j * (nx + 1) + i] = fn(x0 + i * dx, z0 + j * dz);
+  return (x, z) => {
+    const u = (x - x0) / dx, v = (z - z0) / dz;
+    if (!(u >= 0 && v >= 0 && u <= nx && v <= nz)) return fn(x, z);
+    const i = Math.min(nx - 1, Math.floor(u)), j = Math.min(nz - 1, Math.floor(v)), fu = u - i, fv = v - j, k = j * (nx + 1) + i;
+    const a = H[k], d = H[k + 1], b = H[k + nx + 1], c = H[k + nx + 2];
+    return fu + fv <= 1 ? a + fu * (d - a) + fv * (b - a) : c + (1 - fu) * (b - c) + (1 - fv) * (d - c);
+  };
 }
 
 export class Builder {
@@ -78,6 +92,23 @@ export class Builder {
   oblock(cx, cz, w, d, a, y0, y1, occlude = false, surf) { this.colliders.push(obbCollider(cx, cz, w, d, a, y0, y1, { occlude, surf })); }
   // invisible upright cylinder blocker
   cyl(x, z, r, y0, y1, occlude = false, surf) { this.colliders.push(cylCollider(x, z, r, y0, y1, { occlude, surf })); }
+  // a boulder: collides with its actual (placed, scaled and rotated) mesh. Returns the collider.
+  // With `bed` it is first lowered until its downhill side sits in the ground too.
+  rock(mesh, { occlude = true, surf = 'rock', bed = false } = {}) {
+    if (bed) {
+      const p = mesh.position, r = Math.max(mesh.scale.x, mesh.scale.z) * 0.85, lift = p.y - this.groundAt(p.x, p.z);
+      let low = Infinity;
+      for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; low = Math.min(low, this.groundAt(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r)); }
+      // on steep ground not so deep that the boulder disappears
+      p.y = Math.max(low + lift, p.y - mesh.scale.y * 0.5);
+    }
+    mesh.castShadow = mesh.receiveShadow = true;
+    this.scene.add(mesh);
+    const c = rockCollider(mesh, { occlude, surf });
+    c.min.y -= 4; // nobody squeezes in underneath
+    this.colliders.push(c);
+    return c;
+  }
   zone(minX, minZ, maxX, maxZ, surf, minY = -1e9, maxY = 1e9) { this.zones.push({ minX, minZ, maxX, maxZ, surf, minY, maxY }); }
 
   // Wall running along X at depth z, from x1 to x2, with door gaps [[a,b], ...]
@@ -141,7 +172,8 @@ export class Builder {
 
   // Heightfield terrain mesh. fn(x,z)->height, colorFn(x,z,h,slope)->THREE.Color
   terrain(fn, sizeX, sizeZ, res, colorFn, cx = 0, cz = 0, material = null) {
-    this.terrainFn = fn;
+    // `res` finer than 1: the ground Fergs walks on is the triangulated mesh itself, so his feet meet what is drawn
+    this.terrainFn = res < 1 ? meshHeights(fn, sizeX, sizeZ, res, cx, cz) : fn;
     this.terrainInfo = { sizeX, sizeZ, cx, cz, colorFn, material };
     const geo = new THREE.PlaneGeometry(sizeX, sizeZ, Math.round(sizeX / res), Math.round(sizeZ / res));
     geo.rotateX(-Math.PI / 2);

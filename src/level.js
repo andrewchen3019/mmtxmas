@@ -9,7 +9,7 @@ import { ui } from './ui.js';
 import { audio } from './audio.js';
 import { makeSky, skyEnvironment } from './sky.js';
 import { Pipeline } from './render.js';
-import { ColliderGrid, touches, pushOut, rayCollider, closest } from './collide.js';
+import { ColliderGrid, touches, pushOut, rayCollider, closest, topUnder } from './collide.js';
 import { Footprints } from './footprints.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -268,25 +268,29 @@ export class Level {
     let h = this.ground(x, z);
     this.supportC = null;
     for (const c of this.near(x - r, z - r, x + r, z + r)) {
-      if (c.max.y > y + P.stepUp || c.max.y <= h || c.off) continue;
-      if (!touches(c, x, z, r)) continue;
-      h = c.max.y;
+      if (c.max.y <= h || c.off) continue;
+      const t = topUnder(c, x, z, r, y + P.stepUp);
+      if (t <= h) continue;
+      h = t;
       this.supportC = c;
     }
     return h;
   }
 
-  // push a circle out of blocking shapes (those taller than a step); two passes for corners
+  // push a circle out of blocking shapes (those taller than a step); a few passes for corners.
+  // Returns false if there wasn't room (wedged between two shapes).
   collide(pos, r, height) {
     const list = this.near(pos.x - r - 0.5, pos.z - r - 0.5, pos.x + r + 0.5, pos.z + r + 0.5);
-    for (let pass = 0; pass < 2; pass++) {
-      let moved = false;
+    let moved = false;
+    for (let pass = 0; pass < 4; pass++) {
+      moved = false;
       for (const c of list) {
         if (c.off || c.max.y <= pos.y + P.stepUp || c.min.y >= pos.y + height) continue;
-        if (pushOut(c, pos, r)) moved = true;
+        if (pushOut(c, pos, r, pos.y + P.stepUp)) moved = true;
       }
-      if (!moved) break;
+      if (!moved) return true;
     }
+    return !list.some((c) => c.rock && touches(c, pos.x, pos.z, r));
   }
 
   // true if nothing blocks the segment a->b
@@ -338,6 +342,8 @@ export class Level {
       const i0 = Math.max(0, Math.floor((c.min.x - r - b[0]) / cs)), i1 = Math.min(nx - 1, Math.floor((c.max.x + r - b[0]) / cs));
       const j0 = Math.max(0, Math.floor((c.min.z - r - b[1]) / cs)), j1 = Math.min(nz - 1, Math.floor((c.max.z + r - b[1]) / cs));
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        // the real footprint, not the bounding box: a rotated rail or a boulder only blocks what it covers
+        if ((c.obb || c.cyl || c.rock) && !touches(c, b[0] + (i + 0.5) * cs, b[1] + (j + 0.5) * cs, r)) continue;
         const k = j * nx + i;
         const g = H[k];
         if (c.step) H[k] = Math.max(g, c.max.y); // part of a flight of stairs: findPath checks the rise between cells
@@ -585,14 +591,15 @@ export class Level {
     const mx = this.vel.x * dt, mz = this.vel.z * dt;
     const nSub = Math.max(1, Math.ceil(Math.hypot(mx, mz) / 0.1));
     for (let i = 0; i < nSub; i++) {
-      const sx = mx / nSub, sz = mz / nSub;
+      const sx = mx / nSub, sz = mz / nSub, px = this.pos.x, pz = this.pos.z;
       if (!tryMove(sx, sz)) {
         if (!tryMove(sx, 0)) this.vel.x *= 0.2;
         if (!tryMove(0, sz)) this.vel.z *= 0.2;
       }
-      if (i < nSub - 1) this.collide(this.pos, P.radius, P.height);
+      const fits = this.collide(this.pos, P.radius, P.height);
+      // no room between two boulders: stay put rather than be squeezed into one
+      if (!fits && this.fitted) { this.pos.x = px; this.pos.z = pz; this.vel.x *= 0.2; this.vel.z *= 0.2; } else this.fitted = fits;
     }
-    this.collide(this.pos, P.radius, P.height);
     const b = this.def.bounds;
     this.pos.x = THREE.MathUtils.clamp(this.pos.x, b[0] + 0.5, b[2] - 0.5);
     this.pos.z = THREE.MathUtils.clamp(this.pos.z, b[1] + 0.5, b[3] - 0.5);
@@ -607,7 +614,7 @@ export class Level {
     const support = this.supportAt(this.pos.x, this.pos.z, this.pos.y);
     let ny = this.pos.y + this.velY * dt;
     const wasGround = this.onGround;
-    if (ny <= support || (this.onGround && this.velY <= 0 && this.pos.y - support < 0.3)) {
+    if (ny <= support || (this.onGround && this.velY <= 0 && this.pos.y - support <= P.stepUp)) { // stays on its feet going down steps
       ny = support;
       this.velY = 0;
       this.onGround = true;

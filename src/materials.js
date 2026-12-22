@@ -64,7 +64,7 @@ export async function preloadTextures(onProgress) {
   const files = [];
   for (const k of Object.keys(SURFACES)) files.push([`${k}_c.jpg`, true], [`${k}_n.jpg`, false], [`${k}_orm.jpg`, false]);
   files.push(['needles.png', true], ['needles_snow.png', true], ['leaves.png', true], ['water_n.jpg', false],
-    ['lava_c.jpg', true], ['lava_noise.jpg', false], ['moon.jpg', true]);
+    ['lava_crust.jpg', false], ['lava_crust_n.jpg', false], ['moon.jpg', true]);
   let done = 0;
   await Promise.all(files.map(([f, srgb]) => new Promise((res) => {
     const t = tex(f, srgb);
@@ -348,62 +348,190 @@ export function foliage(kind = 'needles', color = '#ffffff') {
 }
 
 // ------------------------------------------------------------------ molten lava
-// Flowing, self-lit lava with a dark cooling crust that cracks open to show the glow beneath.
+// Colour of glowing rock by temperature (0 = cold, 1 = fresh from the vent), in HDR so the hot parts bloom.
+const LAVA_HEAT = /* glsl */`
+vec3 lavaHeat(float t) {
+  t = clamp(t, 0.0, 1.0);
+  vec3 c = mix(vec3(0.0), vec3(0.16, 0.008, 0.001), smoothstep(0.0, 0.25, t));
+  c = mix(c, vec3(0.95, 0.085, 0.006), smoothstep(0.2, 0.48, t));
+  c = mix(c, vec3(2.1, 0.38, 0.028), smoothstep(0.45, 0.72, t));
+  return mix(c, vec3(3.6, 1.35, 0.2), smoothstep(0.7, 1.0, t));
+}
+`;
+// Lava as it looks in a real channel: rafts of dark, ropy, cooling crust ride on the melt, torn apart
+// along incandescent cracks. The fast middle of a stream stays open and bright, the slow edges skin over.
+// Geometry attributes: lavaFlow (world velocity in m/s, xz) and lavaEdge (metres from the shore, > 0 inside).
+// `vents` holds up to 6 fountains as (x, z, radius, level): the surface domes up and runs hot round them.
+export const LAVA_VENTS = 6;
 export function lavaMaterial() {
   const u = {
     lavaTime: { value: 0 },
-    lavaCol: { value: tex('lava_c.jpg', true) },
-    lavaNoise: { value: tex('lava_noise.jpg') },
+    lavaCrustT: { value: tex('lava_crust.jpg') },
+    lavaCrustN: { value: tex('lava_crust_n.jpg') },
+    lavaVents: { value: Array.from({ length: LAVA_VENTS }, () => new THREE.Vector4(0, 0, 1, 0)) },
   };
-  const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.8, emissive: '#ffffff', side: THREE.DoubleSide });
-  // Geometry may carry a `lavaFlow` attribute (world-space flow velocity in m/s, xz); the surface is
-  // advected along it with a two-phase flow map, so channels visibly stream downhill / round the cone.
+  const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6, emissive: '#ffffff' });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vLavaPos; varying vec2 vLavaFlow; attribute vec2 lavaFlow;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLavaPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vLavaFlow = lavaFlow;');
+      .replace('#include <common>', `#include <common>
+        attribute vec2 lavaFlow; attribute float lavaEdge;
+        uniform float lavaTime; uniform vec4 lavaVents[${LAVA_VENTS}];
+        varying vec3 vLavaPos; varying vec2 vLavaFlow; varying float vLavaEdge; varying float vLavaVent;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        {
+          vec3 p = (modelMatrix * vec4(transformed, 1.0)).xyz;
+          vLavaPos = p; vLavaFlow = lavaFlow; vLavaEdge = lavaEdge; vLavaVent = 0.0;
+          float deep = smoothstep(0.2, 1.4, lavaEdge);
+          // slow heavy swells carried along with the stream
+          vec2 q = p.xz;
+          float sw = sin(q.x * 1.1 + q.y * 0.7 - lavaTime * 0.9) * sin(q.y * 1.3 - q.x * 0.5 + lavaTime * 0.7);
+          transformed.y += sw * 0.05 * deep;
+          for (int i = 0; i < ${LAVA_VENTS}; i++) {
+            vec4 v = lavaVents[i];
+            float r = length(p.xz - v.xy) / v.z;
+            float k = exp(-r * r);
+            transformed.y += (k * 0.55 * v.w + sin(r * 7.0 - lavaTime * 7.0) * 0.05 * exp(-r * 0.9) * v.w) * deep;
+            vLavaVent += exp(-r * r * 0.35) * (0.25 + 0.75 * v.w);
+          }
+        }`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vLavaPos; varying vec2 vLavaFlow;
-        uniform float lavaTime; uniform sampler2D lavaCol; uniform sampler2D lavaNoise;
-        float lavaCrust; vec3 lavaHot;
-        // one phase of the flow-mapped lava field
-        vec4 lavaField(vec2 uv, vec2 flow, float ph, float t) {
-          vec2 o = flow * ph;
-          vec2 drift = vec2(t * 0.013, t * 0.019);
-          float n1 = texture2D(lavaNoise, uv * 0.6 - o * 0.6 + drift).r;
-          float n2 = texture2D(lavaNoise, uv * 1.7 - o * 1.7 - drift * 1.6 + n1 * 0.25).r;
-          float n3 = texture2D(lavaNoise, uv * 4.3 - o * 3.0 + drift * 2.4).r;
-          vec3 lc = texture2D(lavaCol, uv * 1.6 - o * 1.2 + (n1 - 0.5) * 0.2).rgb;
-          return vec4(lc, n2 * 0.65 + n1 * 0.35 + (n3 - 0.5) * 0.18);
-        }`)
+        varying vec3 vLavaPos; varying vec2 vLavaFlow; varying float vLavaEdge; varying float vLavaVent;
+        uniform float lavaTime; uniform sampler2D lavaCrustT; uniform sampler2D lavaCrustN;
+        float lavaSkin, lavaRough; vec3 lavaGlow, lavaNrm;
+        ${LAVA_HEAT}`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         {
-          vec2 uv = vLavaPos.xz * 0.07;
-          vec2 flow = vLavaFlow * 0.07 + vec2(0.004, 0.006);
-          const float P = 2.6;
-          float t0 = fract(lavaTime / P), t1 = fract(lavaTime / P + 0.5);
-          float w = abs(1.0 - 2.0 * t0);
-          vec4 A = lavaField(uv, flow, t0 * P, lavaTime);
-          vec4 Bf = lavaField(uv + 0.37, flow, t1 * P, lavaTime);
-          vec4 F = mix(A, Bf, 1.0 - w);
-          float c = (F.a - 0.5) * 1.45 + 0.5; // re-sharpen after blending the two phases
-          lavaCrust = smoothstep(0.43, 0.5, c);
-          // waves of heat travelling down the channel, and a slow breathing glow
-          float wave = 0.5 + 0.5 * sin(dot(vLavaPos.xz, normalize(vLavaFlow + 1e-4)) * 0.9 - lavaTime * 3.2 * min(1.0, length(vLavaFlow)));
-          float pulse = 0.8 + 0.2 * sin(lavaTime * 1.7 + c * 9.0) + 0.25 * wave;
-          lavaHot = (F.rgb * F.rgb * vec3(2.8, 0.95, 0.26) + vec3(0.75, 0.13, 0.02)) * pulse;
-          float rim = smoothstep(0.34, 0.42, c) * (1.0 - lavaCrust);
-          lavaHot += vec3(1.8, 0.5, 0.07) * rim * (0.8 + 0.4 * wave);
-          diffuseColor.rgb = mix(vec3(0.35, 0.06, 0.01), vec3(0.05, 0.04, 0.04), lavaCrust);
+          const float P = 5.0, S = 0.105;       // seconds per flow phase, texture tiles per metre
+          vec3 vd = normalize(cameraPosition - vLavaPos);
+          vec2 par = vd.xz / max(vd.y, 0.35) * 0.09;
+          vec2 vel = vLavaFlow, p = vLavaPos.xz;
+          // edge distance roughened, so the shore of the melt is ragged
+          float slow0 = texture2D(lavaCrustT, p * 0.021).b;
+          // two copies of the crust drift with the stream and take turns being reset (flow map)
+          vec2 ph = vec2(fract(lavaTime / P), fract(lavaTime / P + 0.5));
+          vec4 F[2]; vec4 N[2];
+          for (int i = 0; i < 2; i++) {
+            float t = ph[i] - 0.5;
+            float id = floor(lavaTime / P + (i == 0 ? 0.0 : 0.5));
+            vec2 uv = (p - vel * t * P) * S + vec2(0.37, 0.71) * float(i) + vec2(0.31, 0.17) * mod(id, 13.0);
+            float h0 = texture2D(lavaCrustN, uv).b;
+            uv += par * S * (h0 - 0.4);         // crust stands proud of the melt
+            N[i] = texture2D(lavaCrustN, uv);
+            F[i] = texture2D(lavaCrustT, uv);
+            F[i].b = texture2D(lavaCrustT, uv * 0.23 + 0.4).b;
+            // finer cracks and grain for close up
+            vec4 fine = texture2D(lavaCrustN, uv * 5.3);
+            F[i].r += (fine.b - 0.5) * 0.16; F[i].g += (fine.b - 0.5) * 0.3;
+            N[i].xy += (fine.xy - 0.5) * 0.6;
+          }
+          float w1 = abs(2.0 * ph.x - 1.0);     // weight of the second copy
+          // the higher crust wins, so rafts sink and surface instead of cross-fading
+          float k = smoothstep(-0.16, 0.16, (w1 - 0.5) * 1.6 + (N[1].b - N[0].b) * 0.8 * (1.0 - abs(2.0 * w1 - 1.0)));
+          vec4 f = mix(F[0], F[1], k), n = mix(N[0], N[1], k);
+          // fine churning detail
+          vec2 duv = p * 0.37 + vec2(lavaTime * 0.013, -lavaTime * 0.017);
+          vec4 fd = texture2D(lavaCrustT, duv + f.rg * 0.12);
+
+          // how much of the surface has skinned over
+          float edge = vLavaEdge + (slow0 - 0.5) * 1.1 + (f.g - 0.5) * 0.5;
+          float speed = length(vel);
+          float open = 0.1 + 0.34 * smoothstep(0.3, 2.4, edge) * smoothstep(0.2, 1.3, speed) + (f.b - 0.5) * 0.75 + vLavaVent * 0.75;
+          open = clamp(open - 0.5 * (1.0 - smoothstep(-0.1, 0.8, edge)), 0.0, 1.2);
+          float d = f.r * (0.85 + 0.3 * fd.g);  // distance from a crack
+          float lim = open * 0.62 + 0.015;
+          float aa = fwidth(d) + 0.012;
+          lavaSkin = smoothstep(lim - aa, lim + aa + 0.035, d);
+
+          // open melt: hottest where it wells up, streaked and mottled
+          float swirl = f.g * 0.55 + fd.g * 0.3 + f.b * 0.15;
+          float melt = 0.50 + 0.62 * (swirl - 0.45) + 0.08 * smoothstep(0.0, 0.5, open) + vLavaVent * 0.12 - 0.12 * smoothstep(0.0, lim + 0.01, d);
+          melt -= 0.16 * (1.0 - smoothstep(0.0, 0.9, edge));
+          // crust: glows dull red next to the cracks and cools to black in the middle of a raft
+          float gap = max(0.0, d - lim);
+          float cool = 0.40 * exp(-gap * 15.0) + 0.24 * exp(-gap * 4.0) * (0.5 + open) + (0.12 * fd.g - 0.06);
+          cool *= 0.75 + 0.35 * sin(lavaTime * 0.8 + f.b * 20.0) * f.g; // breathing embers
+          float T = mix(melt, cool, lavaSkin);
+          lavaGlow = lavaHeat(T);
+          diffuseColor.rgb = mix(vec3(0.03, 0.008, 0.003), mix(vec3(0.035, 0.032, 0.034), vec3(0.11, 0.1, 0.1), n.b * f.g), lavaSkin);
+          lavaRough = mix(1.0, 0.66 + 0.3 * fd.g, lavaSkin);
+          vec2 nx = (n.xy * 2.0 - 1.0) * mix(0.3, 1.0, lavaSkin);
+          lavaNrm = vec3(nx.x, 0.0, -nx.y);
         }`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.35, 0.95, lavaCrust);')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance = mix(lavaHot, lavaHot * 0.03, lavaCrust);');
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = lavaRough;')
+      .replace('#include <normal_fragment_maps>', 'normal = normalize(normal + (viewMatrix * vec4(lavaNrm, 0.0)).xyz);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance = lavaGlow;');
   };
-  m.customProgramCacheKey = () => 'lava2';
+  m.customProgramCacheKey = () => 'lava3';
+  m.userData.update = (t) => { u.lavaTime.value = t; };
+  m.userData.vents = u.lavaVents.value;
+  return m;
+}
+
+// Ground beside the lava, lit by its glow. `lavaGlow` (a vertex attribute, 0..1) is how strongly it is lit;
+// right at the shore the gaps between the stones are themselves red hot.
+export function lavaLit(m) {
+  if (m.userData.lavaLit) return m;
+  m.userData.lavaLit = true;
+  const prev = m.onBeforeCompile, key = m.customProgramCacheKey();
+  const u = { lavaTime: { value: 0 } };
+  m.onBeforeCompile = (sh, r) => {
+    prev(sh, r);
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float lavaGlow; varying float vLavaGlow;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLavaGlow = lavaGlow;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vLavaGlow; uniform float lavaTime;\n' + LAVA_HEAT)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        {
+          float fl = 0.88 + 0.12 * sin(lavaTime * 1.9 + vTpPos.x * 0.35) * sin(lavaTime * 1.3 + vTpPos.z * 0.3);
+          float g = vLavaGlow * fl;
+          totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.2, 0.03) * g * g * 1.7 * mix(1.0, tpOrm.r, 0.7);
+          float ember = smoothstep(0.80, 1.0, vLavaGlow + (tpNoise(vTpPos * 1.7) - 0.5) * 0.25);
+          totalEmissiveRadiance += lavaHeat(ember * 0.56 * fl * (1.15 - tpOrm.b));
+        }`);
+  };
+  m.customProgramCacheKey = () => key + 'lavaLit';
   m.userData.update = (t) => { u.lavaTime.value = t; };
   return m;
+}
+
+// Gobbets of molten rock thrown up by a fountain: quads stretched along their flight, torn into
+// ragged shapes, cooling from yellow to dark clots. Attributes: gPos, gVel, gInfo (size, heat, seed).
+export function lavaSprayMaterial() {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: /* glsl */`
+      attribute vec3 gPos; attribute vec3 gVel; attribute vec3 gInfo;
+      varying vec2 vQ; varying vec3 vInfo; varying float vLen;
+      void main() {
+        vec4 c = viewMatrix * vec4(gPos, 1.0);
+        vec2 v = (viewMatrix * vec4(gVel, 0.0)).xy;
+        float sp = length(v);
+        vec2 a = sp > 0.01 ? v / sp : vec2(0.0, 1.0);
+        vLen = 1.0 + min(sp * 0.16, 2.2);
+        vQ = position.xy * 2.0; vInfo = gInfo;
+        c.xy += (a * position.y * vLen + vec2(-a.y, a.x) * position.x) * gInfo.x;
+        gl_Position = projectionMatrix * c;
+      }`,
+    fragmentShader: /* glsl */`
+      varying vec2 vQ; varying vec3 vInfo; varying float vLen;
+      ${LAVA_HEAT}
+      float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
+      void main() {
+        vec2 q = vec2(vQ.x * (1.0 + 0.45 * vQ.y), vQ.y);   // tapers towards the tail
+        float n = n2(vec2(q.x * 2.2, q.y * 1.6 * vLen) + vInfo.z * 57.0);
+        float r = length(q) + (n - 0.5) * 0.85;
+        float a = 1.0 - smoothstep(0.55, 0.72, r);
+        if (a < 0.02) discard;
+        // the skin cools first and the core stays bright
+        float t = vInfo.y - 0.16 * smoothstep(0.1, 0.7, r) + (n - 0.5) * 0.25;
+        gl_FragColor = vec4(lavaHeat(t) + vec3(0.012, 0.01, 0.01), a);
+      }`,
+  });
 }
 
 // Lumpy natural rock geometry (noise-displaced sphere), cached variants.
@@ -425,6 +553,14 @@ export function rockGeometry(variant = 0) {
   }
   g.computeVertexNormals();
   rockGeoCache.set(variant, g);
+  return g;
+}
+
+// A boulder with its top worn flat enough to stand on
+export function steppingStoneGeometry(variant = 0) {
+  const g = rockGeometry(variant).clone(), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) if (p.getY(i) > 0.3) p.setY(i, 0.3 + (p.getY(i) - 0.3) * 0.12);
+  g.computeVertexNormals();
   return g;
 }
 

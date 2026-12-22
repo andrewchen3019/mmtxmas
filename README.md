@@ -77,9 +77,10 @@ temperature, weather, guards and the briefing). Press **Start sneaking** when yo
    to the raised lawn, go in through the gothic doorway marked F on the left and take the stairs at the
    far end of the corridor. Craven follows its floor plans (`tools/gen_craven.py` turns the plan PDF into
    `src/levels/duke/craven.json`); the first two floors of houses E and F can be explored.
-3. **Mount Roarfire Observatory.** Climb the volcano. Rivers of flowing lava wrap around it and the
-   crater and the hottest pools erupt in lava fountains. Cross on railed bridges or jump the stepping
-   stones. Lava sends you back to the last safe spot, and the guards won't step in it either.
+3. **Mount Roarfire Observatory.** Climb the volcano. Rivers of lava run round it in carved channels,
+   with rafts of dark crust drifting and cracking open over the glowing melt, and the
+   crater and the hottest pools erupt in lava fountains. Cross on railed stair-bridges or jump the stepping
+   stones. Boulders are solid to their exact shape. Lava sends you back to the last safe spot, and the guards won't step in it either.
 4. **Pika's Castle.** Balintore Castle in Angus (William Burn, 1860), rebuilt at full size on the summit
    of a jagged, snowy mountain. Climb the switchback trail and go in through the Jacobean doorway. Room
    sizes, storey heights, windows, turrets and roofs follow the 2007 measured survey, and the stone and

@@ -204,6 +204,40 @@ def basalt():
     save('basalt', base, h, rough, 30)
 
 
+# ------------------------------------------------------------------ lava crust (pahoehoe rafts)
+def lavacrust():
+    """Two data maps for the lava shader, not a colour texture:
+    lava_crust.jpg   R = distance from the nearest crack (0 in the crack), G = fine heat mottling, B = slow noise
+    lava_crust_n.jpg RG = normal, B = height
+    """
+    wx, wy = noise(N, 1.7, 50, hi=24) - 0.5, noise(N, 1.7, 51, hi=24) - 0.5
+    fx, fy = noise(N, 1.2, 52, lo=10, hi=120) - 0.5, noise(N, 1.2, 53, lo=10, hi=120) - 0.5
+
+    def plates(count, seed, big, fine):
+        f1, f2, idx = voronoi(N, count, seed)
+        d = (f2 - f1) * np.sqrt(count)
+        return warp(warp(d, wx, wy, big), fx, fy, fine), np.random.default_rng(seed).random(count)[idx]
+    a, ida = plates(38, 54, 190, 34)
+    b, _ = plates(420, 55, 120, 26)
+    crack = np.clip(np.minimum(a * 1.25, 0.16 + b * 1.1), 0, 1)
+    # ropes: the skin wrinkles into curved folds, stronger in some places than others
+    fold = noise(N, 2.3, 56, hi=9)
+    ropes = 0.5 + 0.5 * np.sin(fold * 150 + noise(N, 1.6, 57, hi=40) * 16)
+    ropes = ropes ** 0.7 * np.clip((noise(N, 2.0, 58, hi=10) - 0.35) * 3, 0.15, 1)
+    fine = noise(N, 1.1, 59, lo=6)
+    ida = blur(warp(ida, wx, wy, 190), 3)
+    h = norm(np.clip(crack * 3.2, 0, 1) ** 0.6 * (0.55 + 0.2 * ida + 0.2 * ropes) + 0.22 * fine)
+    nm = normal_map(blur(h, 0.8), 16)
+    mott = norm(noise(N, 1.5, 60, lo=3, hi=160))
+    slow = norm(noise(N, 2.4, 61, hi=6))
+
+    def put(ch, name):
+        Image.fromarray((np.clip(np.stack(ch, -1), 0, 1) * 255 + 0.5).astype(np.uint8)).save(f'{OUT}/{name}.jpg', quality=90, subsampling=0)
+    put([crack, mott, slow], 'lava_crust')
+    put([nm[..., 0], nm[..., 1], h], 'lava_crust_n')
+    print('wrote lava_crust')
+
+
 # ------------------------------------------------------------------ scoria / volcanic gravel ground
 def scoria():
     f1, f2, idx = voronoi(N, 2600, 30)
@@ -564,7 +598,7 @@ def leaves(name, seed, size=512):
 if __name__ == '__main__':
     import sys
     only = sys.argv[1:]
-    jobs = dict(snow=snow, rock=rock, basalt=basalt, scoria=scoria, asphalt=asphalt, pavers=pavers,
+    jobs = dict(snow=snow, rock=rock, basalt=basalt, lavacrust=lavacrust, scoria=scoria, asphalt=asphalt, pavers=pavers,
                 ashlar=ashlar, brick=brick, plaster=plaster, planks=planks, logs=logs, bark=bark,
                 fabric=fabric, metal=metal, slate=slate, lawn=lawn, marble=marble, detail=detail,
                 needles=lambda: (needles('needles', 0, 200), needles('needles_snow', 0.45, 201)),

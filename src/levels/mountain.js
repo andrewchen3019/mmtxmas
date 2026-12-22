@@ -198,9 +198,8 @@ export default {
       const rock = new THREE.Mesh(rockGeometry(placed % 6), rockM);
       rock.scale.set(s, s * (0.7 + rnd() * 0.5), s * (0.8 + rnd() * 0.4));
       rock.rotation.y = rnd() * 6;
-      rock.position.set(x, y + s * 0.15, z); rock.castShadow = rock.receiveShadow = true;
-      B.scene.add(rock);
-      B.cyl(x, z, s * 1.05, y - 1, y + s * 0.15 + rock.scale.y * 0.9, true, 'rock');
+      rock.position.set(x, y + s * 0.15, z);
+      B.rock(rock, { bed: true });
       placed++;
     }
     for (let i = 0, placed = 0; i < 600 && placed < 55; i++) {
