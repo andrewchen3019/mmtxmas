@@ -49,6 +49,20 @@ kbd {
   background: radial-gradient(ellipse at center, transparent 55%, rgba(255, 0, 0, 0.55) 100%);
 }
 
+/* jollyness meter, aiming mark and the flash when a Grinch gun hits */
+#jolly { top: 14px; left: 50%; transform: translateX(-50%); width: 270px; border-color: rgba(255, 215, 106, 0.55); }
+#jolly .row { display: flex; justify-content: space-between; font-size: 17px; font-variant-numeric: tabular-nums; }
+#jolly-coins { color: #ffd76a; font-weight: bold; }
+#jolly-bar { background: linear-gradient(90deg, #e53935, #ffd54f 45%, #43a047); background-size: 266px 100%; }
+#jolly.low { border-color: #ff5252; animation: jollyLow 0.7s ease-in-out infinite alternate; }
+@keyframes jollyLow { to { box-shadow: 0 0 22px #ff5252; } }
+#crosshair { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.75); box-shadow: 0 0 4px #000; }
+#crosshair::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #fff; }
+#crosshair.lock { border-color: #ff4d4d; transform: scale(1.25); box-shadow: 0 0 12px #ff4d4d; }
+#crosshair.lock::after { background: #ffd76a; }
+#grinch-flash { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, rgba(60, 255, 60, 0.08) 30%, rgba(50, 200, 30, 0.65) 100%); }
+@keyframes grinched { from { opacity: 1; } to { opacity: 0; } }
+
 #overlay {
   position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
   background: radial-gradient(ellipse at center, rgba(8, 16, 48, 0.78), rgba(2, 4, 14, 0.94));

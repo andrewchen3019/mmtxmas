@@ -301,7 +301,7 @@ export default {
     B.patrol([[ox + 16.5, oz - 4, 1], [ox + 16.5, oz + 9, 1]]);          // east sheds
     B.patrol([[ox - 15.5, oz - 4, 1], [ox - 15.5, oz + 11, 1]]);         // west sheds
     B.patrol([[-12, 47, 1], [8, 47, 1]]);                                // lower slope, between rings 1 and 2
-    B.patrol([[-8, 10, 1], [10, 8, 1], [14, -4, 1], [9, -12, 0], [-10, -10, 1], [-13, 2, 0]]); // around the crater rim
+    B.patrol([[-8, 10, 1], [10, 8, 1], [14, -4, 1], [9, -12, 0], [-12, -7, 1], [-13, 2, 0]]); // around the crater rim
     B.patrol([[-35, 35, 1], [-48, 10, 1]]);
     B.patrol([[30, 40, 1], [44, 24, 1]]);
 

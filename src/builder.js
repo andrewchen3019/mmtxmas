@@ -53,6 +53,7 @@ export class Builder {
     this.colliders = [];   // {min, max, occlude}
     this.hiding = [];      // {x, z, r}
     this.patrols = [];     // [[Vector3...], ...]
+    this.coinFloors = [];  // [{x, z, y, n, r}]
     this.treeSpots = [];   // [{x, z, y?, rot?}]
     this.checkpoints = []; // [{x, y, z, r}]
     this.lavas = [];       // hazard shapes
@@ -162,10 +163,13 @@ export class Builder {
     return g;
   }
 
-  patrol(points) {
-    this.patrols.push(points.map(([x, z, wait = 0]) => ({ p: new THREE.Vector3(x, 0, z), wait })));
+  // y: only for guards on an upper floor (they walk straight lines there, without path-finding)
+  patrol(points, y = null) {
+    this.patrols.push(Object.assign(points.map(([x, z, wait = 0]) => ({ p: new THREE.Vector3(x, y ?? 0, z), wait })), { y }));
   }
   tree(x, z, rot = 0, y = null) { this.treeSpots.push({ x, z, y, rot }); }
+  // n Jolly coins on an indoor floor at height y, anywhere that can be walked to from (x, z)
+  coinFloor(x, z, y, n = 8, r = 16) { this.coinFloors.push({ x, z, y, n, r }); }
   checkpoint(x, z, r = 3, y = null) { this.checkpoints.push({ x, z, r, y }); }
 
   groundAt(x, z) { return this.terrainFn ? this.terrainFn(x, z) : 0; }

@@ -99,6 +99,7 @@ export default {
     { name: 'Kitchen court', at: [-9, -28], y: 40 },
   ],
   bounds: [-75, -78, 75, 92],
+  coinRoute: [[-1, -14]], // up the trail to the forecourt
   info: { kicker: "Delivery 4 · Frostpaw Peaks", facts: ['🕛 1:40 AM', '🌡️ −17 °C', '🌨️ Light snow, gusting wind', '🏰 Pika\'s Castle, 3,050 m'] },
   establish: { from: [70, 95, 60], via: [40, 70, 95], to: [-4, 4, 92], look: [8, 50, -32], lookTo: [0, 3, 70], dur: 9 },
   build() {
@@ -241,11 +242,13 @@ export default {
     // ------------------------------------------ tree candidates (all at the castle)
     for (const t of C.trees) B.tree(t.x, t.z, 0, t.y);
 
-    // ------------------------------------------ bear guards (disabled for testing, kept for later)
+    // ------------------------------------------ bear guards 
     B.patrol([[-12, 60, 1], [16, 58, 1]]);
-    B.patrol([[-8, 18, 1], [12, 22, 1]]);
+    B.patrol([[-4, 23.3, 1], [10, 29.5, 1]]);
     B.patrol([[-20, -8, 1.5], [24, -8, 1.5]]);
-    B.patrol([[CASTLE.x - 5, CASTLE.z + 3, 1], [CASTLE.x + 1, CASTLE.z + 3, 1]]);
+    B.patrol([[2, -30.2, 2], [8, -30.2, 2]], oy + 2.1);   // Great Hall
+    B.coinFloor(4.6, -30.2, oy + 2.1, 12);                // principal floor
+    B.coinFloor(12.95, -27, oy + 6.7, 7);                 // bedroom floor
     return B;
   },
   groundSurface(x, z) { return 'snow'; },

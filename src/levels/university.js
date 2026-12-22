@@ -103,9 +103,13 @@ export default {
     // ---------------------------------------------- the tree: room F209
     B.tree(treeRoom[1] + 0.8, treeRoom[2] + 0.8, 0, FLOOR[2]);
 
-    // ---------------------------------------------- campus security bears (if switched back on)
+    // ---------------------------------------------- campus security bears
     B.patrol([[-176, 184, 1], [-120, 184, 1]]);
-    B.patrol([[-19, 110, 1], [-19, 200, 1]]);
+    B.patrol([[-60, 130, 1], [-60, 190, 1]]);
+    B.patrol([[-228, 192, 1], [-202, 192, 1]]);               // the raised lawn outside houses E and F
+    B.patrol([[-229, 215.65, 1.5], [-210, 215.65, 1.5]], FLOOR[2]); // House F, second-floor corridor
+    B.coinFloor(-214, 215.65, FLOOR[1], 5);
+    B.coinFloor(-214, 215.65, FLOOR[2], 8, 24);
     return B;
   },
   indoor(x, z, y) { return x > -235.6 && x < -183.3 && ((z > 210.6 && z < 220.1) || (z > 205.4 && z < 210.6 && x > -194.5 && x < -186.3) || (z >= 220.1 && z < 224.3 && x > -208 && x < -197)) && y < UP + 11 ? 1 : 0; },

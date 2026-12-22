@@ -1,5 +1,5 @@
 // Stealth level engine: Mini Fergs sneaks around at night looking for the Christmas
-// tree while bear security guards patrol. Shared by all four present-giving scenes.
+// tree while bear security guards patrol with Grinch guns. Shared by all four present-giving scenes.
 import * as THREE from 'three';
 import { makeFergs, animateFergs, makeBearGuard, makeChristmasTree, makePresent, mat } from './models.js';
 import { Weather } from './weather.js';
@@ -12,19 +12,39 @@ import { Pipeline } from './render.js';
 import { ColliderGrid, touches, pushOut, rayCollider, closest, topUnder } from './collide.js';
 import { Footprints } from './footprints.js';
 import { Burn } from './burn.js';
+import { JOLLY, Coins, Bolts, makeJollyGun, strike } from './jolly.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const tmp = new THREE.Vector3();
 
-// TESTING: no bear security guards in any scene. Set back to true to bring them back.
-const BEARS_ENABLED = false;
+// Set to false to test the scenes without bear security guards.
+const BEARS_ENABLED = true;
 
 const P = {
   radius: 0.3, height: 0.9, walk: 4.6, sneak: 2.1, jump: 7.4, gravity: 20, stepUp: 0.45,
 };
 const BEAR = {
   radius: 0.35, eye: 1.45, patrol: 1.6, chase: 4.0, search: 2.2, fov: THREE.MathUtils.degToRad(46),
+  height: 1.75, girth: 0.5, standOff: 5.5, reload: 1.25, // how near they come, and seconds between shots
 };
+
+// a bear's health bar, floating over its head
+function makeHealthBar() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 20;
+  const g = c.getContext('2d'), t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }));
+  s.scale.set(0.9, 0.14, 1);
+  s.position.y = 1.98;
+  s.renderOrder = 998;
+  s.userData.set = (k) => {
+    g.fillStyle = '#101010'; g.fillRect(0, 0, 128, 20);
+    g.fillStyle = k > 0.5 ? '#6adf4a' : k > 0.25 ? '#ffc030' : '#ff4a3a'; g.fillRect(3, 3, 122 * k, 14);
+    t.needsUpdate = true;
+  };
+  return s;
+}
 
 const _dir = new THREE.Vector3();
 const FAN = [0.05, 0.1, 0.16, 0.23, 0.31, 0.4, 0.5, 0.62, 0.76, 0.92, 1.1, 1.3, 1.5]; // radians either side of the view the camera checks for walls
@@ -36,7 +56,7 @@ export class Level {
     this.game = game;
     this.def = def;
     this.camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.05, 900);
-    this.arrests = 0;
+    this.entryJolly = game.jolly; this.entryCoins = game.coins; // what a restart goes back to
     this.load();
     const pp = this.cfg.post || {};
     this.pipeline = new Pipeline(renderer, this.scene, this.camera, { exposure: this.cfg.exposure ?? 1.0, ...pp });
@@ -100,10 +120,21 @@ export class Level {
     this.burn = new Burn(s, this.fergs, P.height);
     this.lightSpecs.push({ src: this.burn.light, pos: this.burn.light.position });
 
+    // the Jolly gun, the coins and everything that flies
+    this.fergs.rotation.order = 'YXZ';
+    this.gun = makeJollyGun();
+    this.gun.position.set(-0.27, 0.36, 0.16);
+    this.gun.visible = !this.explore;
+    this.fergs.add(this.gun);
+    this.bolts = new Bolts(s);
+
     // bears
     this.bears = (BEARS_ENABLED && !this.explore ? B.patrols : []).map((path, i) => {
       const mesh = makeBearGuard();
+      mesh.rotation.order = 'YXZ';
       s.add(mesh);
+      const bar = makeHealthBar();
+      mesh.add(bar);
       const cone = new THREE.Mesh(
         new THREE.CircleGeometry(1, 28, Math.PI / 2 - BEAR.fov, BEAR.fov * 2),
         new THREE.MeshBasicMaterial({ color: '#ffee58', transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }),
@@ -112,7 +143,7 @@ export class Level {
       cone.position.y = 0.12;
       cone.renderOrder = 2;
       mesh.add(cone);
-      return { mesh, cone, path, i, phase: Math.random() * 10 };
+      return { mesh, cone, bar, path, i, floor: path.y ?? null, phase: Math.random() * 10 };
     });
 
     // nav grid for chasing bears
@@ -120,6 +151,9 @@ export class Level {
 
     // the goal: one hidden Christmas tree at a random candidate spot (kept for retries)
     this.treeSpot = B.treeSpots[Math.floor(Math.random() * B.treeSpots.length)];
+    const spots = this.explore ? [] : this.coinSpots();
+    this.coins = new Coins(s, spots.length);
+    this.coins.set(spots);
     this.reset();
   }
 
@@ -167,12 +201,17 @@ export class Level {
     this.respawn = this.pos.clone();
     this.yaw = sp[2] ?? Math.PI;
     this.camYaw = this.yaw + Math.PI;
-    this.camPitch = 0.35;
+    this.camPitch = this.explore ? 0.35 : 0.22;
     this.camDist = 4.2;
     this.camCur = null;
     this.time = 0;
     this.state = 'play';
     this.burn.stop();
+    this.fergs.rotation.x = 0;
+    this.bolts.clear();
+    this.coins.reset();
+    this.aim = null;
+    this.reload = this.firedT = this.grinchT = 0;
     for (const c of B.checkpoints) c.reached = false;
     this.pendingHurt = null;
     this.fallFrom = undefined;
@@ -203,7 +242,12 @@ export class Level {
     for (const b of this.bears) {
       const p0 = b.path[0].p;
       b.pos = new THREE.Vector3(p0.x, 0, p0.z);
-      b.pos.y = this.navHeight(p0.x, p0.z);
+      b.pos.y = this.bearY(b, p0.x, p0.z, b.floor);
+      b.hp = JOLLY.bearHits;
+      b.downT = 0; b.shootT = 0; b.aimK = 0; b.flash = 0; b.returnTo = null; b.crumbs = [];
+      b.mesh.visible = b.cone.visible = true;
+      b.mesh.rotation.x = 0; b.mesh.scale.setScalar(1);
+      b.bar.visible = false;
       b.wp = 1 % b.path.length;
       b.state = 'patrol';
       b.sus = 0;
@@ -370,13 +414,16 @@ export class Level {
     const k = this.navCell(x, z);
     return k < 0 ? this.ground(x, z) : this.nav.H[k];
   }
+  // height a bear stands at: the nav grid outdoors, the real floor under it for upstairs guards
+  bearY(b, x, z, y = b.pos.y) { return b.floor === null ? this.navHeight(x, z) : this.supportAt(x, z, y, 0.2); }
   // BFS path from a to b over walkable cells; returns array of Vector3 or null
-  findPath(a, b, maxNodes = 30000) {
+  // (with `flood`, there is no goal: it is filled with every cell that can be reached)
+  findPath(a, b, maxNodes = 30000, flood = null) {
     const n = this.nav;
-    let s = this.navCell(a.x, a.z), g = this.navCell(b.x, b.z);
-    if (s < 0 || g < 0) return null;
+    let s = this.navCell(a.x, a.z), g = flood ? -1 : this.navCell(b.x, b.z);
+    if (s < 0 || (g < 0 && !flood)) return null;
     // if the goal is unwalkable (e.g. Fergs on a ledge), aim for the nearest walkable cell
-    if (!n.ok[g]) {
+    if (!flood && !n.ok[g]) {
       let best = -1, bd = 1e9;
       const gi = g % n.nx, gj = Math.floor(g / n.nx);
       for (let dj = -4; dj <= 4; dj++) for (let di = -4; di <= 4; di++) {
@@ -388,14 +435,15 @@ export class Level {
       if (best < 0) return null;
       g = best;
     }
-    const prev = new Int32Array(n.nx * n.nz).fill(-1);
-    const q = new Int32Array(n.nx * n.nz);
+    const prev = (n.prev ||= new Int32Array(n.nx * n.nz)).fill(-1);
+    const q = (n.queue ||= new Int32Array(n.nx * n.nz));
     let qh = 0, qt = 0;
     q[qt++] = s; prev[s] = s;
     const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
     let found = false, count = 0;
     while (qh < qt && count++ < maxNodes) {
       const c = q[qh++];
+      flood?.push(c);
       if (c === g) { found = true; break; }
       const ci = c % n.nx, cj = (c - ci) / n.nx;
       for (const [di, dj] of dirs) {
@@ -465,7 +513,9 @@ export class Level {
     this.camera.lookAt(l);
     // compose the subject in the right two-thirds, clear of the info card
     const settle = this.introT > I.dur ? Math.min(1, (this.introT - I.dur) / 2.2) : 0;
-    this.camera.rotateY(0.24 * (1 - settle * settle * (3 - 2 * settle)));
+    const settled = settle * settle * (3 - 2 * settle);
+    this.camera.rotateY(0.24 * (1 - settled));
+    this.offsetView(settled);
     this.introFocus = l;
   }
 
@@ -486,6 +536,7 @@ export class Level {
     audio.stopAmbience();
     ui.setPrompt(null);
     ui.setAlert(0);
+    ui.setCrosshair(null);
     if (document.pointerLockElement) document.exitPointerLock();
   }
 
@@ -499,11 +550,16 @@ export class Level {
       if (this.state === 'play') this.updateBears(dt);
     } else {
       if (this.state === 'burning') this.updateBurning(dt);
+      if (this.state === 'fallen') this.updateFallen(dt);
       // idle anims during overlays
-      for (const b of this.bears) this.animateBear(b, 0, dt);
+      for (const b of this.bears) if (b.hp > 0) this.animateBear(b, 0, dt); else this.animateDown(b, dt);
     }
     if (this.state === 'intro') this.updateIntro(dt);
-    else this.updateCamera(dt);
+    else { this.updateCamera(dt); this.offsetView(1); }
+    this.updateBolts(dt);
+    this.coins.update(this.time, dt, this.state === 'play' ? this.pos.clone().setY(this.pos.y + 0.45) : null, () => this.game.collectCoin());
+    if (this.state === 'play' && !this.explore) this.aim = this.findAim();
+    ui.setCrosshair(this.state === 'play' && !this.explore ? !!this.aim.bear : null);
     // debugging / screenshots: window.__cam = [px, py, pz, lx, ly, lz] pins the camera
     if (window.__cam) { this.camera.position.set(...window.__cam.slice(0, 3)); this.camera.lookAt(...window.__cam.slice(3, 6)); }
     this.weather.update(dt, this.camera.position);
@@ -683,7 +739,9 @@ export class Level {
     const squash = this.sneaking ? 0.78 : 1;
     this.fergs.scale.set(1, THREE.MathUtils.lerp(this.fergs.scale.y, squash, dt * 10), 1);
     this.fergs.position.y += this.onGround ? Math.abs(Math.sin(this.time * 11)) * 0.05 * Math.min(1, sp / 2) : 0;
-    this.fergs.visible = this.hurtTimer <= 0 || Math.floor(this.time * 15) % 2 === 0;
+    this.fergs.visible = (this.hurtTimer <= 0 && this.grinchT <= 0) || Math.floor(this.time * 15) % 2 === 0;
+
+    if (!this.explore) this.updateGun(dt);
 
     this.updateSteps(sp);
 
@@ -691,7 +749,7 @@ export class Level {
     const dTree = Math.hypot(this.pos.x - this.treePos.x, this.pos.z - this.treePos.z);
     if (dTree < 2.3 && Math.abs(this.pos.y - this.treePos.y) < 1.5) {
       ui.setPrompt('🎄 Press <kbd>E</kbd> to place the present under the tree!');
-      if (k.justPressed('KeyE') || k.clicks.length) this.placePresent();
+      if (k.justPressed('KeyE')) this.placePresent();
       return;
     }
     // things to use: lift buttons, doors…
@@ -728,7 +786,7 @@ export class Level {
     if (!this.burn.update(dt)) return;
     this.state = 'dead';
     if (document.pointerLockElement) document.exitPointerLock();
-    this.game.died(this);
+    this.game.died(this, 'lava');
   }
 
   // ------------------------------------------------------------ explore (test) mode
@@ -853,7 +911,7 @@ export class Level {
     audio.success();
     this.fergs.rotation.y = Math.atan2(this.treePos.x - this.pos.x, this.treePos.z - this.pos.z);
     if (document.pointerLockElement) document.exitPointerLock();
-    setTimeout(() => this.game.levelComplete(this.def.id, this.arrests), 1400);
+    setTimeout(() => this.game.levelComplete(this.def.id), 1400);
   }
 
   // ------------------------------------------------------------ bears
@@ -862,6 +920,7 @@ export class Level {
     const playerCenter = this.pos.clone().add(new THREE.Vector3(0, this.sneaking ? 0.35 : 0.55, 0));
     let maxAlert = 0;
     for (const b of this.bears) {
+      if (b.hp <= 0) { this.animateDown(b, dt); continue; }
       const eye = b.pos.clone().add(new THREE.Vector3(0, BEAR.eye, 0));
       const toP = playerCenter.clone().sub(eye);
       const dist = Math.hypot(toP.x, toP.z);
@@ -889,8 +948,9 @@ export class Level {
           if (b.sus >= 1) {
             b.state = 'chase';
             b.sus = 1;
+            b.shootT = 0.7;
             audio.alarm();
-            ui.toast('🚨 SPOTTED! Run and hide!', 1600);
+            ui.toast('🚨 SPOTTED! Take cover or shoot back!', 1600);
           }
         }
       } else {
@@ -910,12 +970,10 @@ export class Level {
         if (b.lastSeen) this.turnToward(b, b.lastSeen, dt, 3);
         if (b.sus > 0.5 && b.lastSeen) speed = this.walkTo(b, b.lastSeen, BEAR.patrol * 0.7, dt);
       } else if (b.state === 'chase') {
-        speed = this.chaseTo(b, sees ? this.pos : b.lastSeen, BEAR.chase, dt);
-        // caught?
-        if (Math.hypot(this.pos.x - b.pos.x, this.pos.z - b.pos.z) < 0.85 && Math.abs(this.pos.y - b.pos.y) < 1.2) {
-          this.arrest();
-          return;
-        }
+        const aiming = sees && this.shootAt(b, playerCenter, dt);
+        // close in until there is a clear shot from a few metres away
+        if (aiming && dist < BEAR.standOff) this.turnToward(b, this.pos, dt, 8);
+        else speed = this.chaseTo(b, sees ? this.pos : b.lastSeen, BEAR.chase, dt);
         // stuck chasing (e.g. Fergs is on a ledge the bear can't reach)
         if (b.pos.distanceTo(b.lastPos) < 0.05 * dt * 60) { b.stuck += dt; if (b.stuck > 2.5 && !sees) b.lost += 4; }
         else b.stuck = 0;
@@ -931,11 +989,18 @@ export class Level {
       maxAlert = Math.max(maxAlert, lvl);
     }
     this.alertLevel = maxAlert;
-    this.anyChasing = this.bears.some((b) => b.state === 'chase');
-    this.anySearching = this.bears.some((b) => b.state === 'search' || b.state === 'suspicious');
+    const up = this.bears.filter((b) => b.hp > 0);
+    this.anyChasing = up.some((b) => b.state === 'chase');
+    this.anySearching = up.some((b) => b.state === 'search' || b.state === 'suspicious');
   }
 
   patrolBear(b, dt) {
+    if (b.floor !== null && b.state === 'return' && b.crumbs.length) {
+      // upstairs there is no nav grid: retrace the steps of the chase
+      const c = b.crumbs[b.crumbs.length - 1];
+      if (Math.hypot(b.pos.x - c.x, b.pos.z - c.z) < 0.4) b.crumbs.pop();
+      return this.walkTo(b, c, BEAR.patrol, dt);
+    }
     if (b.path.length === 1) {
       // stationary guard: look around
       if (b.state === 'return') {
@@ -994,18 +1059,23 @@ export class Level {
     this.turnToward(b, target, dt);
     const step = Math.min(d, speed * dt);
     const nx = b.pos.x + (dx / d) * step, nz = b.pos.z + (dz / d) * step;
-    const ny = this.navHeight(nx, nz);
+    const ny = this.bearY(b, nx, nz);
     const k = this.navCell(nx, nz);
     if (k >= 0 && !this.nav.ok[k] && this.def.hazard && this.def.hazard(nx, nz, ny, this, true)) return 0; // never walks into lava
     if (Math.abs(ny - b.pos.y) > 0.6) return 0;
     b.pos.x = nx; b.pos.z = nz;
     this.collide(b.pos, BEAR.radius, 1.7);
-    b.pos.y += (this.navHeight(b.pos.x, b.pos.z) - b.pos.y) * Math.min(1, dt * 12);
+    b.pos.y += (this.bearY(b, b.pos.x, b.pos.z) - b.pos.y) * Math.min(1, dt * 12);
     return speed;
   }
 
   // path-finding pursuit
   chaseTo(b, target, speed, dt) {
+    if (b.floor !== null) {
+      const last = b.crumbs[b.crumbs.length - 1];
+      if ((b.state === 'chase' || b.state === 'search') && (!last || Math.hypot(b.pos.x - last.x, b.pos.z - last.z) > 0.8)) b.crumbs.push(b.pos.clone());
+      return this.walkTo(b, target, speed, dt);
+    }
     b.repath -= dt;
     if (b.repath <= 0 || !b.path2) {
       b.repath = 0.4;
@@ -1029,6 +1099,11 @@ export class Level {
     m.userData.body.position.y = Math.abs(s) * 0.06;
     m.userData.body.rotation.z = s * 0.08;
     m.userData.head.rotation.y = speed === 0 ? Math.sin(this.time * 1.5 + b.phase) * 0.5 : 0;
+    // swing the Grinch gun forward to aim, and light up when hit
+    b.aimK += ((b.state === 'chase' ? 1 : 0) - b.aimK) * Math.min(1, dt * 8);
+    m.userData.gun.rotation.y = THREE.MathUtils.lerp(-0.45, -Math.PI / 2, b.aimK);
+    b.flash = Math.max(0, b.flash - dt * 4);
+    m.scale.set(1 + b.flash * 0.12, 1 - b.flash * 0.1, 1 + b.flash * 0.12);
     // vision cone
     const range = this.cfg.vision * (this.sneaking ? 0.65 : 1);
     b.cone.scale.setScalar(range);
@@ -1042,16 +1117,223 @@ export class Level {
     icon.position.y = 2.25 + Math.sin(this.time * 6) * 0.05;
   }
 
-  arrest() {
-    this.state = 'arrested';
-    this.arrests++;
-    audio.arrested();
+  // ------------------------------------------------------------ Grinch guns
+  // Aim at Fergs and fire when loaded. Returns false while something solid is in the way.
+  shootAt(b, at, dt) {
+    const from = b.pos.clone().add(new THREE.Vector3(Math.sin(b.yaw) * 0.45, 1.0, Math.cos(b.yaw) * 0.45));
+    const dir = at.clone().sub(from), len = dir.length();
+    dir.divideScalar(len);
+    b.shootT -= dt;
+    if (this.reachOf(from, dir, len) < len - 0.35) return false;
+    const off = Math.atan2(dir.x, dir.z) - b.yaw;
+    if (b.shootT <= 0 && b.aimK > 0.8 && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < 0.4) {
+      b.shootT = BEAR.reload * (0.8 + Math.random() * 0.5);
+      const miss = 0.05;
+      dir.x += (Math.random() - 0.5) * miss * 2; dir.y += (Math.random() - 0.5) * miss; dir.z += (Math.random() - 0.5) * miss * 2;
+      this.bolts.fire('grinch', from, dir);
+      audio.grinchShot(Math.max(0.15, 1 - len / 20));
+    }
+    return true;
+  }
+
+  grinched() {
+    if (this.grinchT > 0) return;
+    this.grinchT = 0.5; // a moment's grace, so two bears can't drain Fergs at once
+    this.game.jolly = Math.max(0, this.game.jolly - JOLLY.grinch);
+    audio.hurt();
+    ui.grinched();
+    if (this.game.jolly > 0) return;
+    // out of jollyness: Fergs keels over
+    this.state = 'fallen';
+    this.fallT = 0;
+    this.bolts.clear();
+    ui.setJolly(0, JOLLY.max, this.game.coins);
     ui.setPrompt(null);
-    ui.setAlert(0.8);
+    ui.setAlert(0.7);
+    audio.stopMusic();
+    audio.outOfJolly();
+  }
+  updateFallen(dt) {
+    this.fallT += dt;
+    const u = Math.min(1, this.fallT / 0.6);
+    this.fergs.visible = true;
+    this.fergs.scale.set(1, 1, 1);
+    this.pos.y += (this.supportAt(this.pos.x, this.pos.z, this.pos.y) - this.pos.y) * Math.min(1, dt * 8); // shot in mid-jump
+    this.fergs.position.copy(this.pos);
+    this.fergs.position.y += u * 0.2;
+    this.fergs.rotation.x = -u * u * Math.PI / 2;
+    if (this.fallT < 1.7) return;
+    this.state = 'dead';
     if (document.pointerLockElement) document.exitPointerLock();
-    // bears face Fergs
-    for (const b of this.bears) if (b.pos.distanceTo(this.pos) < 8) this.turnToward(b, this.pos, 1, 100);
-    setTimeout(() => this.game.arrested(this), 900);
+    this.game.died(this, 'grinch');
+  }
+  // start the scene again, with what Fergs had when he arrived (but never less than a fresh start)
+  restart() {
+    this.game.jolly = Math.max(this.entryJolly, JOLLY.start);
+    this.game.coins = this.entryCoins;
+    this.game.bearsBeaten -= this.bears.filter((b) => b.hp <= 0).length;
+    this.reset();
+  }
+
+  // ------------------------------------------------------------ the Jolly gun
+  // How far a bolt flies from `o` along `dir` before it meets a wall, a prop or the ground
+  reachOf(o, dir, max) {
+    let d = max;
+    const ex = o.x + dir.x * max, ez = o.z + dir.z * max;
+    for (const c of this.near(Math.min(o.x, ex), Math.min(o.z, ez), Math.max(o.x, ex), Math.max(o.z, ez))) {
+      if (c.off) continue;
+      const t = rayCollider(o, dir, d, c);
+      if (t !== null && t < d) d = t;
+    }
+    for (let t = Math.min(0.3, d); ; t = Math.min(d, t + 0.3)) {
+      if (this.ground(o.x + dir.x * t, o.z + dir.z * t) > o.y + dir.y * t) return t;
+      if (t >= d) return d;
+    }
+  }
+  // the view is turned a little so Fergs stands left of the aiming mark instead of behind it
+  offsetView(k) {
+    if (this.explore) return;
+    this.camera.rotateY(-0.13 * k);
+    this.camera.rotateX(0.11 * k);
+  }
+  // What the aiming mark is on: the bear nearest to it (within a few degrees and in the clear), or a point in the world
+  findAim() {
+    this.camera.updateMatrixWorld();
+    const o = this.camera.position, d = this.camera.getWorldDirection(new THREE.Vector3());
+    const chest = this.pos.clone().setY(this.pos.y + 0.5);
+    const yaw = Math.atan2(d.x, d.z), pitch = Math.asin(d.y);
+    let bear = null, best = Infinity;
+    for (const b of this.bears) {
+      if (b.hp <= 0) continue;
+      const c = b.pos.clone().setY(b.pos.y + 0.95), v = c.clone().sub(o), r = v.length(), v2 = c.clone().sub(chest), r2 = v2.length();
+      if (r2 > 32) continue;
+      const dy = Math.atan2(v.x, v.z) - yaw, off = Math.abs(Math.atan2(Math.sin(dy), Math.cos(dy)));
+      if (off > Math.max(0.07, 0.6 / r) || off > best || Math.abs(Math.asin(v.y / r) - pitch) > 0.25) continue;
+      if (this.reachOf(chest, v2.divideScalar(r2), r2) < r2 - 0.4) continue;
+      best = off; bear = b;
+    }
+    if (bear) return { bear, at: bear.pos.clone().setY(bear.pos.y + 0.95) };
+    const t0 = o.distanceTo(chest) + 0.3, from = o.clone().addScaledVector(d, t0);
+    return { bear: null, at: from.addScaledVector(d, Math.max(1, this.reachOf(from, d, 40))) };
+  }
+  updateGun(dt) {
+    const k = input;
+    this.reload -= dt; this.firedT -= dt; this.grinchT -= dt;
+    if ((k.firing || (k.pointerLocked && k.clicks.length) || k.down('KeyF')) && this.reload <= 0 && this.aim) {
+      this.reload = 0.24;
+      if (this.game.jolly <= JOLLY.shot) { // never shoots away his last bit of jollyness
+        this.reload = 0.6;
+        audio.noJolly();
+        ui.toast('🪙 Not jolly enough to shoot! Collect Jolly coins.', 1200);
+      } else {
+        this.game.jolly -= JOLLY.shot;
+        this.firedT = 0.45;
+        const chest = this.pos.clone().setY(this.pos.y + 0.5), dir = this.aim.at.clone().sub(chest).normalize();
+        this.yaw = Math.atan2(dir.x, dir.z);
+        this.bolts.fire('jolly', chest.addScaledVector(dir, 0.3), dir, this.aim.bear);
+        audio.jollyShot();
+      }
+    }
+    // hold the gun out (over the last frame of the walk)
+    const arm = this.fergs.userData.limbs.armR;
+    if (this.firedT > 0) { this.fergs.rotation.y = this.yaw; if (arm) arm.rotation.x = -1.2; }
+    this.gun.rotation.x = this.firedT > 0.38 ? -0.35 : 0; // recoil
+  }
+
+  updateBolts(dt) {
+    this.bolts.update(dt, (b, len) => {
+      // jolly bolts bend towards the bear they were aimed at
+      if (b.target?.hp > 0) b.dir.lerp(_dir.set(b.target.pos.x, b.target.pos.y + 0.95, b.target.pos.z).sub(b.pos).normalize(), Math.min(1, dt * 10)).normalize();
+      const free = this.reachOf(b.pos, b.dir, len);
+      if (b.kind === 'grinch') {
+        const at = this.state === 'play' && strike(b.pos, b.dir, free, this.pos, P.height * (this.sneaking ? 0.78 : 1), 0.36);
+        if (at) { this.grinched(); return at; }
+      } else {
+        for (const t of this.bears) {
+          const at = t.hp > 0 && strike(b.pos, b.dir, free, t.pos, BEAR.height, BEAR.girth);
+          if (at) { this.hitBear(t); return at; }
+        }
+      }
+      return free < len ? b.pos.clone().addScaledVector(b.dir, free) : null;
+    });
+  }
+  hitBear(b) {
+    b.hp--;
+    b.flash = 1;
+    b.bar.visible = true;
+    b.bar.userData.set(b.hp / JOLLY.bearHits);
+    if (b.hp <= 0) {
+      this.game.bearsBeaten++;
+      b.bar.visible = b.cone.visible = b.mesh.userData.icon.visible = false;
+      audio.bearDown();
+      ui.toast('🎉 Bear defeated!', 1300);
+      this.bolts.splash('jolly', b.pos.clone().setY(b.pos.y + 1), 40, 4);
+      return;
+    }
+    audio.bearHit();
+    // now it knows where the shots come from
+    if (b.state !== 'chase') { b.state = 'chase'; b.shootT = 0.6; b.path2 = null; audio.alarm(); }
+    b.sus = 1; b.lost = 0; b.lastSeen = this.pos.clone();
+  }
+  // topples over, then vanishes in a puff of sparkles
+  animateDown(b, dt) {
+    if (!b.mesh.visible) return;
+    b.downT += dt;
+    const u = Math.min(1, b.downT / 0.55), out = THREE.MathUtils.clamp((b.downT - 2.2) / 0.4, 0, 1);
+    b.mesh.position.copy(b.pos);
+    b.mesh.position.y += u * 0.3;
+    b.mesh.rotation.x = -u * u * Math.PI / 2;
+    b.mesh.scale.setScalar(Math.max(0.001, 1 - out));
+    if (out >= 1) { b.mesh.visible = false; this.bolts.splash('jolly', b.pos.clone().setY(b.pos.y + 0.4), 24, 2); }
+  }
+
+  // ------------------------------------------------------------ Jolly coins
+  // Half the coins lead from the start towards the tree spots, the rest lie around that route;
+  // B.coinFloor adds some on floors that can only be reached by lift or stairs.
+  coinSpots() {
+    const n = this.nav, out = [], N = this.def.coins ?? 44;
+    const far = (x, y, z, gap) => out.every((c) => Math.abs(c.y - y) > 2 || Math.hypot(c.x - x, c.z - z) > gap);
+    const add = (x, y, z, gap) => { if (far(x, y, z, gap)) out.push(new THREE.Vector3(x, y, z)); };
+    const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    // every cell that can be walked to
+    const sp = this.def.spawn, cells = [], start = new THREE.Vector3(sp[0], 0, sp[1]);
+    this.findPath(start, null, Infinity, cells);
+    const at = (c) => { const i = c % n.nx; return [n.b[0] + (i + 0.5) * n.cs, n.H[c] + 0.5, n.b[1] + ((c - i) / n.nx + 0.5) * n.cs]; };
+    const ends = shuffle([...this.B.treeSpots]).slice(0, 4), route = [];
+    for (const e of [...ends, ...(this.def.coinRoute || []).map(([x, z]) => ({ x, z }))]) { const p = this.findPath(start, e, Infinity); if (p) route.push(...p); }
+    if (route.length) {
+      const step = Math.max(12, Math.floor(route.length / (N / 2)));
+      for (let i = 14; i < route.length && out.length < N / 2; i += step) add(route[i].x, route[i].y + 0.5, route[i].z, 5);
+    }
+    const near = route.length ? route.filter((_, i) => i % 12 === 0) : [start];
+    for (const c of shuffle(cells)) {
+      if (out.length >= N) break;
+      const [x, y, z] = at(c);
+      if (near.some((p) => Math.hypot(p.x - x, p.z - z) < 26)) add(x, y, z, 6);
+    }
+    for (const f of this.B.coinFloors) {
+      let left = f.n;
+      for (const p of shuffle(this.floorCells(f))) { if (!left) break; const k = out.length; add(p.x, p.y + 0.5, p.z, 2.5); left -= out.length - k; }
+    }
+    return out;
+  }
+  // spots on an indoor floor that can be walked to from (x, z), without leaving its storey
+  floorCells({ x, z, y, r }) {
+    const CS = 0.6, seen = new Set(['0,0']), res = [], q = [[0, 0, this.supportAt(x, z, y + 0.1)]];
+    while (q.length && seen.size < 6000) {
+      const [i, j, h] = q.shift();
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const a = i + di, b = j + dj, px = x + a * CS, pz = z + b * CS, key = `${a},${b}`;
+        if (seen.has(key) || Math.hypot(a, b) * CS > r) continue;
+        const ph = this.supportAt(px, pz, h, 0.15), moving = this.supportC?.dyn;
+        if (moving || Math.abs(ph - h) > 0.5 || Math.abs(ph - y) > 0.6) continue;
+        if (this.near(px - 0.3, pz - 0.3, px + 0.3, pz + 0.3).some((c) => !c.off && c.max.y > ph + P.stepUp && c.min.y < ph + P.height && touches(c, px, pz, 0.28))) continue;
+        seen.add(key);
+        q.push([a, b, ph]);
+        res.push(new THREE.Vector3(px, ph, pz));
+      }
+    }
+    return res;
   }
 
   // ------------------------------------------------------------ camera
@@ -1136,6 +1418,7 @@ export class Level {
   // ------------------------------------------------------------ HUD
   updateHUD() {
     if (this.explore) {
+      ui.setJolly(null);
       const pts = this.explorePoints().map((p, i) => `<kbd>${i + 1}</kbd> ${p.name}`).join('<br>');
       ui.setTopLeft(`<h3>🔍 Explore · ${this.def.title}</h3>Test mode: no guards and no tree to find.<br>
         <div style="margin-top:6px">${pts}</div>`);
@@ -1148,7 +1431,7 @@ export class Level {
     const d = Math.hypot(this.pos.x - this.treePos.x, this.pos.z - this.treePos.z);
     const heat = THREE.MathUtils.clamp(1 - d / 70, 0, 1);
     const sense = heat > 0.9 ? '🔥 Burning hot!' : heat > 0.7 ? '♨️ Hot' : heat > 0.45 ? '🌤️ Warm' : heat > 0.2 ? '❄️ Cool' : '🧊 Freezing cold';
-    const status = this.anyChasing ? '<span class="status-seen">🚨 SPOTTED — run & hide!</span>'
+    const status = this.anyChasing ? '<span class="status-seen">🚨 SPOTTED — take cover or shoot back!</span>'
       : this.anySearching ? '<span class="status-sus">❓ A guard is suspicious…</span>'
         : this.hidden() ? '<span class="status-hidden">🌿 Hidden in the bushes</span>'
           : this.sneaking ? '<span class="status-hidden">🤫 Sneaking</span>' : '<span>👀 Stay out of the guards\' sight</span>';
@@ -1156,8 +1439,10 @@ export class Level {
     ui.setTopLeft(`<h3>🎄 ${this.def.title}</h3>${this.def.objective}<br>
       <div style="margin-top:6px">🔔 Jingle sense: <b>${sense}</b></div><div class="meter"><div style="width:${Math.round(heat * 100)}%"></div></div>
       <div style="margin-top:6px">${status}</div>${this.iceNow ? '<div>🧊 Slippery ice!</div>' : ''}`);
-    ui.setTopRight(`<h3>🐻 Bear guards: ${this.bears.length}</h3>Times arrested: ${this.arrests}<br>Delivered: ${this.game.delivered.size}/4`);
-    ui.setBottom(`<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move &nbsp; mouse look (click to lock) &nbsp; <kbd>Shift</kbd> sneak / hide in bushes &nbsp; <kbd>Space</kbd> jump &nbsp; <kbd>E</kbd> place present &nbsp; <kbd>Q</kbd> back to sleigh`);
+    ui.setJolly(this.game.jolly, JOLLY.max, this.game.coins);
+    const left = this.bears.filter((b) => b.hp > 0).length;
+    ui.setTopRight(`<h3>🐻 Bear guards: ${left} of ${this.bears.length} left</h3>Delivered: ${this.game.delivered.size}/4`);
+    ui.setBottom(`<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move &nbsp; mouse look &nbsp; <kbd>click</kbd>/<kbd>F</kbd> Jolly gun &nbsp; <kbd>Shift</kbd> sneak / hide in bushes &nbsp; <kbd>Space</kbd> jump &nbsp; <kbd>E</kbd> place present &nbsp; <kbd>Q</kbd> back to sleigh`);
     ui.setAlert(this.anyChasing ? 0.55 + Math.sin(this.time * 10) * 0.15 : this.alertLevel * 0.3);
   }
 }

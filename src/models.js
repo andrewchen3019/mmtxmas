@@ -236,7 +236,7 @@ export function starGeometry(outer, inner, depth) {
 
 // ---------------------------------------------------------------- Bear security guard
 // Built to resemble the reference picture: a fuzzy brown teddy bear in a black vest
-// holding a grey light machine gun with a bipod and a camo ammo box... and, because it
+// holding a Grinch gun (a sour green blaster with a glowing slime tank)... and, because it
 // is Christmas, a Santa hat instead of the black beret. Origin at the feet, facing +Z.
 export function makeBearGuard() {
   const g = new THREE.Group();
@@ -247,8 +247,8 @@ export function makeBearGuard() {
   const fur = plush('#8a4f24');
   const furLight = plush('#c08550');
   const black = mat('#141414', { roughness: 0.7 });
-  const gunMat = mat('#4a4d52', { roughness: 0.45, metalness: 0.6 });
-  const gunDark = mat('#2b2d31', { roughness: 0.5, metalness: 0.5 });
+  const gunMat = mat('#4f9a2c', { roughness: 0.45, metalness: 0.3 });
+  const gunDark = mat('#23381c', { roughness: 0.5, metalness: 0.4 });
 
   const body = new THREE.Group();
   g.add(body);
@@ -313,7 +313,7 @@ export function makeBearGuard() {
     body.add(arm);
   }
 
-  // light machine gun, held across the chest
+  // Grinch gun, held across the chest (the level swings it forward to aim)
   const gun = new THREE.Group();
   gun.position.set(0.02, 0.98, 0.42);
   gun.rotation.y = -0.45;
@@ -338,8 +338,13 @@ export function makeBearGuard() {
   const scope = mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.2, 10), gunDark, 0.0, 0.14, 0);
   scope.rotation.z = Math.PI / 2;
   gun.add(scope);
-  const ammo = mesh(new THREE.BoxGeometry(0.14, 0.15, 0.1), mat('#5b6b3a', { roughness: 0.9 }), 0.06, -0.13, 0.02);
+  const ammo = mesh(new THREE.BoxGeometry(0.14, 0.15, 0.1), glow('#5dff3a', 1.6), 0.06, -0.13, 0.02);
   gun.add(ammo);
+  const nozzle = mesh(new THREE.CylinderGeometry(0.075, 0.03, 0.12, 12), gunMat, 0.82, 0.02, 0);
+  nozzle.rotation.z = -Math.PI / 2;
+  gun.add(nozzle);
+  gun.add(mesh(new THREE.SphereGeometry(0.045, 10, 8), glow('#5dff3a', 4), 0.86, 0.02, 0));
+  g.userData.gun = gun;
   for (const sz of [-1, 1]) {
     const leg = mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.3, 6), gunDark, 0.62, -0.14, sz * 0.05);
     leg.rotation.x = sz * 0.25;

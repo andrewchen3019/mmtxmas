@@ -12,6 +12,26 @@ export const ui = {
     if (p.innerHTML !== html) p.innerHTML = html;
     p.classList.remove('hidden');
   },
+  // the jollyness meter; null hides it
+  setJolly(v, max, coins) {
+    const key = v === null ? '' : `${v}/${max}/${coins}`;
+    if (key === this._jolly) return;
+    this._jolly = key;
+    $('jolly').classList.toggle('hidden', v === null);
+    if (v === null) return;
+    const face = v > max * 0.6 ? '😄' : v > max * 0.3 ? '🙂' : v > max * 0.12 ? '😟' : '😱';
+    $('jolly-num').textContent = `${face} Jollyness ${v}`;
+    $('jolly-coins').textContent = `🪙 ${coins}`;
+    $('jolly-bar').style.width = `${(v / max) * 100}%`;
+    $('jolly').classList.toggle('low', v <= max * 0.15);
+  },
+  // a quick green flash: hit by a Grinch gun
+  grinched() {
+    const g = $('grinch-flash');
+    g.style.animation = 'none'; void g.offsetWidth; g.style.animation = 'grinched 0.55s ease-out';
+  },
+  // aiming mark: null hides it, true when locked on to a bear
+  setCrosshair(on) { const c = $('crosshair'); c.classList.toggle('hidden', on === null); c.classList.toggle('lock', !!on); },
   setAlert(level) { $('alert-vignette').style.opacity = String(level); },
   toast(html, ms = 2000) {
     const t = $('toast');

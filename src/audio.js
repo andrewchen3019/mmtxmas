@@ -396,7 +396,22 @@ export const audio = {
       tone(660, i * 0.22 + 0.11, 0.1, { type: 'sawtooth', vol: 0.08 });
     }
   },
-  arrested() {
+  coin() { bell(1568, 0, 0.07); bell(2093, 0.07, 0.08); },
+  jollyShot() {
+    if (!ensure() || muted) return;
+    tone(520, 0, 0.16, { type: 'triangle', vol: 0.12, glide: 1500, bus: sfxBus });
+    burst(0, 0.07, 0.16, ['bandpass', 2600, 1.2]);
+    tone(2637, 0.03, 0.25, { vol: 0.03, bus: sfxBus });
+  },
+  noJolly() { tone(180, 0, 0.12, { type: 'square', vol: 0.05, bus: sfxBus }); },
+  grinchShot(vol = 1) {
+    if (!ensure() || muted || vol < 0.03) return;
+    tone(420, 0, 0.22, { type: 'sawtooth', vol: 0.09 * vol, glide: 110, bus: sfxBus });
+    burst(0, 0.16, 0.2 * vol, ['bandpass', 700, 1.5], { kind: 'pink', sweep: 250 });
+  },
+  bearHit() { tone(240, 0, 0.14, { type: 'triangle', vol: 0.12, glide: 150, bus: sfxBus }); bell(1319, 0.02, 0.04); },
+  bearDown() { tone(260, 0, 0.6, { type: 'triangle', vol: 0.12, glide: 70, bus: sfxBus }); [1047, 1319, 1568].forEach((f, i) => bell(f, 0.25 + i * 0.09, 0.08)); },
+  outOfJolly() {
     [392, 349, 311, 262].forEach((f, i) => tone(f, i * 0.22, 0.35, { type: 'square', vol: 0.07 }));
   },
   hurt() { tone(140, 0, 0.4, { type: 'sawtooth', vol: 0.12 }); tone(90, 0.05, 0.5, { type: 'square', vol: 0.08 }); },

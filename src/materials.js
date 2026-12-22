@@ -582,3 +582,19 @@ export function smokeTexture() {
   smokeTex = new THREE.CanvasTexture(c);
   return smokeTex;
 }
+
+// a soft round glow, for sparks and halos
+let sparkTex = null;
+export function sparkTexture() {
+  if (sparkTex) return sparkTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.25, 'rgba(255,240,180,0.8)');
+  grad.addColorStop(1, 'rgba(255,200,80,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  return (sparkTex = new THREE.CanvasTexture(c));
+}

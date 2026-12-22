@@ -203,10 +203,14 @@ export default {
     B.snowman(12, -84); B.snowman(-16, -10);
     nameWall(B, -5.5, -82.6);
 
-    // ------------------------------------------------ (bear security guards, if they are switched back on)
+    // ------------------------------------------------ bear security guards
     B.patrol([[-17, -2, 1.5], [12, -2, 1.5]]);
     B.patrol([[-17, -12, 1], [-17, -60, 1]]);
     B.patrol([[17.4, -40, 1], [17.4, -78, 0]]);
+    B.patrol([[-2.3, -60, 1.5], [-2.3, -47, 1.5]], yOf(PH));  // penthouse hall
+    B.patrol([[2, -75, 2], [-8, -75, 2]], yOf(SKY));          // Sky Lounge
+    B.coinFloor(-3, -73.2, yOf(SKY), 10, 24);
+    B.coinFloor(-2.3, -52, yOf(PH), 12, 24);
     return B;
   },
   groundSurface(x, z) { return onRoad(x, z) ? 'asphalt' : 'snow'; },

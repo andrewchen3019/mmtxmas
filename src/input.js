@@ -5,6 +5,7 @@ export const input = {
   mouseDX: 0,
   mouseDY: 0,
   dragging: false,
+  firing: false, // left button held while the mouse is locked
   wheel: 0,
   clicks: [], // {x, y} in normalized device coords
   pointerLocked: false,
@@ -32,10 +33,12 @@ export function initInput(canvas) {
   let downAt = null;
   canvas.addEventListener('mousedown', (e) => {
     input.dragging = true;
+    if (e.button === 0) input.firing = input.pointerLocked; // the press that locks the mouse isn't a shot
     downAt = { x: e.clientX, y: e.clientY };
   });
   window.addEventListener('mouseup', (e) => {
     input.dragging = false;
+    input.firing = false;
     if (downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6 && e.target === canvas) {
       input.clicks.push({
         x: (e.clientX / window.innerWidth) * 2 - 1,
@@ -53,6 +56,7 @@ export function initInput(canvas) {
   canvas.addEventListener('wheel', (e) => { input.wheel += Math.sign(e.deltaY); e.preventDefault(); }, { passive: false });
   document.addEventListener('pointerlockchange', () => {
     input.pointerLocked = document.pointerLockElement === canvas;
+    if (!input.pointerLocked) input.firing = false;
   });
 
   // Touch: one finger drag = look

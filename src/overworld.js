@@ -9,7 +9,8 @@ import { Weather, WEATHER } from './weather.js';
 import { input } from './input.js';
 import { ui } from './ui.js';
 import { audio } from './audio.js';
-import { surface, tex, smokeTexture } from './materials.js';
+import { surface, tex, smokeTexture, sparkTexture } from './materials.js';
+import { Coins, JOLLY } from './jolly.js';
 import { makeSky, skyEnvironment } from './sky.js';
 import { Pipeline } from './render.js';
 import { facadeTextures, wallsRoofBox } from './levels/common.js';
@@ -171,19 +172,6 @@ function groundGeometry(n = 256, ext = 65000) {
   return g;
 }
 
-function sparkTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d');
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grad.addColorStop(0, 'rgba(255,255,255,1)');
-  grad.addColorStop(0.25, 'rgba(255,240,180,0.8)');
-  grad.addColorStop(1, 'rgba(255,200,80,0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
-  return new THREE.CanvasTexture(c);
-}
-
 // A vertical beam of light that fades out with height
 function beamMaterial(color) {
   return new THREE.ShaderMaterial({
@@ -228,6 +216,7 @@ export class Overworld {
     this.time = 0;
     this.region = null;
     this.raycaster = new THREE.Raycaster();
+    this.coinWho = new THREE.Vector3();
     this.wrapped = [];          // [object, baseX, baseZ]
     this.build();
     this.pipeline = new Pipeline(renderer, this.scene, this.camera, { exposure: 1.15, bloom: 0.6, bloomThreshold: 0.9, ao: 0 });
@@ -259,6 +248,7 @@ export class Overworld {
     this.buildClouds();
     this.makeButtons();
     this.buildSleigh();
+    this.buildCoins();
   }
 
   buildGround() {
@@ -615,6 +605,37 @@ export class Overworld {
     this.trailIdx = 0;
   }
 
+  // Trails of Jolly coins strung along the routes between the deliveries, plus some off the beaten
+  // track. The first trail is laid out ahead of the sleigh every time it takes off.
+  buildCoins() {
+    const PER = 8, GAP = 130;
+    const trails = [];
+    const add = (x, z, h, bend = 0, off = 0) => {
+      for (let i = 0; i < PER; i++) {
+        const y = Math.max(CRUISE + off + Math.sin(i * 0.7) * 25, heightAt(((x % S) + S) % S, ((z % S) + S) % S) + 450);
+        trails.push({ x, y, z });
+        x -= Math.sin(h) * GAP; z -= Math.cos(h) * GAP; h += bend;
+      }
+    };
+    add(0, 0, 0);
+    DESTINATIONS.forEach((a, i) => DESTINATIONS.slice(i + 1).forEach((b) => {
+      const dx = wrapD(b.x - a.x), dz = wrapD(b.z - a.z);
+      for (const t of [0.22, 0.48, 0.74]) add(a.x + dx * t, a.z + dz * t, Math.atan2(-dx, -dz), 0);
+    }));
+    for (let i = 0; i < 18; i++) add(Math.random() * S, Math.random() * S, Math.random() * 6.28, (Math.random() - 0.5) * 0.12, (Math.random() - 0.4) * 500);
+    this.coins = new Coins(this.scene, trails.length, { radius: 5.5, reach: 120, reachY: 110, halo: 15, haloPx: true, bob: 1.5, wrap: S });
+    this.coins.set(trails);
+    this.coinTrail = PER;
+  }
+  layFirstTrail() {
+    this.coins.reset();
+    const f = this.forward();
+    for (let i = 0; i < this.coinTrail; i++) {
+      const c = this.coins.items[i], d = 900 + i * 130;
+      c.x = this.pos.x + f.x * d; c.z = this.pos.z + f.z * d; c.y = this.pos.y + Math.sin(i * 0.7) * 25;
+    }
+  }
+
   refreshButtons(delivered) {
     this.buttons.forEach((b, i) => {
       const done = delivered.has(b.dest.level);
@@ -644,6 +665,7 @@ export class Overworld {
       this.pos.set(c.x + 3800, CRUISE, c.z - 5200);
       this.heading = Math.atan2(3800, -5200);
     }
+    this.layFirstTrail();
     this.camHeading = this.heading;
     this.speed = 230;
     this.autopilot = null;
@@ -783,6 +805,8 @@ export class Overworld {
     }
     this.trailPts.geometry.attributes.position.needsUpdate = true;
 
+    this.coins.update(this.time, dt, this.coinWho.set(this.pos.x, this.pos.y + 1.5, this.pos.z), () => this.game.collectCoin());
+
     // --- camera: chase (drag to look around 360°) or Fergs' own eyes
     const sens = 0.005;
     this.camYaw -= k.mouseDX * sens;
@@ -903,6 +927,7 @@ export class Overworld {
         ${this.autopilot ? ' · <b style="color:#ffd76a">autopilot</b>' : ''}</div>`;
     }
     const agl = this.pos.y - Math.max(0, heightAt(this.pos.x, this.pos.z));
+    ui.setJolly(this.game.jolly, JOLLY.max, this.game.coins);
     ui.setTopRight(`<h3>🛷 Over ${this.region.name}</h3>
       <div class="flight"><span>ALT</span><b>${Math.round(this.pos.y * FT / 10) * 10 > 0 ? (Math.round(this.pos.y * FT / 10) * 10).toLocaleString('en-US') : 0} ft</b>
       <span>SPD</span><b>${Math.round(this.speed * 1.944)} kn</b>

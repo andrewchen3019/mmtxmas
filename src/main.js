@@ -5,6 +5,7 @@ import { ui } from './ui.js';
 import { audio } from './audio.js';
 import { Overworld, DESTINATIONS, loadWorld } from './overworld.js';
 import { Level } from './level.js';
+import { JOLLY } from './jolly.js';
 import { LEVELS } from './levels/index.js';
 import { preloadTextures } from './materials.js';
 import { quality, AutoQuality } from './render.js';
@@ -28,7 +29,10 @@ const game = {
   mode: null,       // active Overworld or Level
   overworld: null,
   delivered: new Set(),
-  arrests: 0,
+  jolly: JOLLY.start, // Fergs' jollyness, carried between the sleigh and the scenes
+  coins: 0,
+  bearsBeaten: 0,
+  deaths: 0,
   startTime: 0,
   paused: true,
 
@@ -58,13 +62,14 @@ const game = {
     lvl.update(0.016);
     const n = DESTINATIONS.findIndex((d) => d.level === id) + 1;
     const info = def.info || {};
-    const guards = lvl.bears.length ? `🐻 ${lvl.bears.length} bear guards` : '🐻 No guards (testing)';
+    const guards = lvl.bears.length ? `🐻 ${lvl.bears.length} bear guards` : '🐻 No guards';
     ui.cinema(true);
     ui.infoBox({
       kicker: info.kicker || `Delivery ${n} of ${DESTINATIONS.length}`,
       title: def.title,
       facts: [...(info.facts || []), guards],
       body: def.briefing + `<div class="keys"><kbd>W A S D</kbd> move · <kbd>Shift</kbd> sneak · <kbd>Space</kbd> jump · <kbd>E</kbd> place the present · mouse to look (click to lock)<br>
+        <b>Click</b> or <kbd>F</kbd> to fire the Jolly gun. Each shot costs ${JOLLY.shot} jollyness, a 🪙 Jolly coin gives ${JOLLY.coin}, and a hit from a bear's Grinch gun takes ${JOLLY.grinch}.<br>
         🔔 Your <b>Jingle sense</b> rings faster near the hidden tree. 🔦 Glowing cones show where each guard is looking.</div>`,
       buttons: [
         { label: 'Start sneaking ▶', onClick: () => this.startLevel(lvl) },
@@ -126,26 +131,25 @@ const game = {
     ]);
   },
 
-  arrested(lvl) {
-    this.arrests++;
-    this.paused = true;
-    ui.overlay('🚨 ARRESTED! 🚨', `<p>A bear security guard caught Mini Fergs sneaking around ${lvl.def.title}!</p>
-      <p>"Hey! Who goes there? Nobody is allowed in here at night!"</p>
-      <p>Tip: watch the glowing vision cones, sneak with <kbd>Shift</kbd>, and hide in bushes.</p>`, [
-      { label: 'Try again', onClick: () => { ui.hideOverlay(); ui.setAlert(0); lvl.reset(); lvl.state = 'play'; this.paused = false; lockPointer(); } },
-      { label: 'Back to the sleigh', secondary: true, onClick: () => this.backToOverworld() },
-    ]);
+  collectCoin() {
+    this.coins++;
+    this.jolly = Math.min(JOLLY.max, this.jolly + JOLLY.coin);
+    audio.coin();
   },
 
-  // Fergs touched lava: the only way on is to start the scene again
-  died(lvl) {
+  // Fergs touched lava or ran out of jollyness: the only way on is to start the scene again
+  died(lvl, cause) {
+    this.deaths++;
     this.paused = true;
-    ui.overlay('YOU DIED', '<p>Mini Fergs touched the lava and was vaporized.</p>', [
-      { label: 'Restart the scene', onClick: () => { ui.hideOverlay(); ui.setAlert(0); lvl.reset(); audio.startMusic('sneak'); this.paused = false; lockPointer(); } },
+    const why = cause === 'lava' ? 'Mini Fergs touched the lava and was vaporized.'
+      : `The bears' Grinch guns drained all of Mini Fergs' jollyness.</p>
+        <p>Tip: collect 🪙 Jolly coins, take cover behind walls, and shoot back before you are surrounded.`;
+    ui.overlay('YOU DIED', `<p>${why}</p>`, [
+      { label: 'Restart the scene', onClick: () => { ui.hideOverlay(); ui.setAlert(0); lvl.restart(); audio.startMusic('sneak'); this.paused = false; lockPointer(); } },
     ], 'died');
   },
 
-  levelComplete(id, arrests) {
+  levelComplete(id) {
     this.delivered.add(id);
     this.paused = true;
     const all = this.delivered.size === DESTINATIONS.length;
@@ -168,7 +172,7 @@ const game = {
       Pika's Castle will all wake up to a surprise under their Christmas trees.</p>
       <p>The bear security guards never figured out who did it… 🐻🎅</p>
       <p>Mini Fergs flies the Mew Mew sleigh home across the starry sky.</p>
-      <p style="margin-top:14px">⏱️ Time: <b>${mins} min</b> &nbsp; 🚨 Times arrested: <b>${this.arrests}</b></p>`, [
+      <p style="margin-top:14px">⏱️ Time: <b>${mins} min</b> &nbsp; 🪙 Jolly coins: <b>${this.coins}</b> &nbsp; 🐻 Bears defeated: <b>${this.bearsBeaten}</b> &nbsp; 💀 Deaths: <b>${this.deaths}</b></p>`, [
       { label: 'Keep flying around 🛷', onClick: () => ui.hideOverlay() },
       { label: 'Play again', secondary: true, onClick: () => location.reload() },
     ]);
@@ -194,6 +198,8 @@ async function boot() {
     <p>It's Christmas Eve in <b>Animal Land</b>, and Mini Fergs the frog has a sleigh full of presents!</p>
     <p>Fly the Mew Mew sleigh high above the snowy countryside and click the glowing red beacons on the ground to land.
     At each place, sneak past the <b>bear security guards</b>, find the hidden <b>Christmas tree</b> and leave a present under it.</p>
+    <p>🪙 Collect <b>Jolly coins</b> in the sky and on foot to raise your <b>jollyness</b>. The bears' Grinch guns drain it, your
+    Jolly gun spends it, and if it reaches 0 you have to restart the scene!</p>
     <p>🏙️ Mew Mew Tower &nbsp; 🎓 Lion University &nbsp; 🌋 Volcano Observatory &nbsp; 🏰 Pika's Castle</p>
     <div class="controls">
       <kbd>W / S</kbd><span>Throttle up / down</span>
