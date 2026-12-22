@@ -9,8 +9,12 @@ import data from './campus.json';
 import { surface } from '../../materials.js';
 import {
   G, Batch, frame, pickGlass, glassMat, archFill, archBand, archPts, mullioned, traceried, crenels, buttress, octagon,
-  pinnacle, archWall, chimney, gable, wallDormer, doorway,
+  pinnacle, archWall, chimney, gable, wallDormer, doorway, porch, loggia, wallLantern,
 } from './gothic.js';
+
+// Davison Building closes the east quad. It is missing from the footprint data, so its outline is
+// placed from satellite imagery and its tower front from street-level panoramas.
+data.buildings.push({ name: 'Davison Building', holes: [], pts: [[243.4, 150], [243.4, 159], [246, 159], [246, 180], [244, 180], [244, 189.6], [246, 189.6], [246, 213], [243.4, 213], [243.4, 222], [259, 222], [259, 150]] });
 
 let seed = 5;
 const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -56,8 +60,9 @@ const SPEC = {
   'Allen Building': { eave: 11.5, style: 'big', wings: [[39.4, 214.2, 48.8, 272.5, 'z'], [39.4, 216.3, 71.8, 233, 'x'], [50.2, 288.5, 66, 304, 'z']], towers: [[50.2, 258.3, 64, 272.5, 21, { turrets: true }]] },
   'Social Sciences Building': { eave: 11.5, style: 'big', wings: [[79.6, 214.8, 145.5, 231, 'x'], [93.4, 214.8, 107.2, 253.1, 'z'], [125.9, 210, 139.3, 248, 'z']] },
   'Rueben-Cooke': { eave: 11.5, style: 'big', wings: [[169.7, 206.4, 182.5, 243.4, 'z'], [182, 211.4, 215.4, 229, 'x'], [212, 203.9, 225, 246, 'z']] },
-  'Old Chemistry Building': { eave: 12.5, style: 'big', wings: [[170.4, 120.4, 187.3, 164.7, 'z'], [216.4, 138.3, 228, 165.1, 'z'], [183, 140.3, 217, 158.4, 'x']] },
-  'Gray Building': { eave: 11, style: 'big', wings: [[32.7, 37.9, 45.4, 93.3, 'z'], [29.2, 77, 66, 93.3, 'x']] },
+  'Old Chemistry Building': { eave: 12.5, style: 'big', wings: [[170, 120.3, 187.3, 150.2, 'z'], [173.2, 150, 182.9, 164.7, 'z'], [216.9, 138.3, 228, 165.1, 'z'], [189.6, 150, 197.65, 162.5, 'z'], [206.8, 150, 212.75, 163.5, 'z'], [180, 140.3, 220, 158.4, 'x']] },
+  'Davison Building': { eave: 11.5, style: 'big', wings: [[246, 153, 258.8, 219, 'z'], [243.4, 150, 259, 159, 'x'], [243.4, 213, 259, 222, 'x']], towers: [[244, 180, 254, 189.6, 24, { turrets: true, r: 1.75 }]] },
+  'Gray Building': { eave: 11, style: 'big', wings: [[32.7, 37.9, 45.4, 90, 'z'], [29.2, 86.2, 48.4, 93.3, 'x'], [40, 77, 66, 86.6, 'x']] },
   'Flowers Building': { eave: 11, style: 'big', wings: [[-46.5, 39.2, -32.3, 91.4, 'z'], [-70, 51, -44, 72.3, 'x']], towers: [[-81.6, 51, -70, 72.3, 15, {}]] },
   'Languages Building': { eave: 9.5, style: 'big', wings: [[98.5, 142, 106.1, 161.5, 'z'], [130.7, 141.7, 140.6, 158.1, 'z'], [104, 143.7, 132, 155, 'x']] },
   // The library front: two battlemented towers with octagonal turrets either side of the reading room
@@ -69,7 +74,7 @@ const SPEC = {
   'Bostock Library': { eave: 15, style: 'big', blocks: [[176, 73, 206, 110, 18.5]] },
   // West Union: ranges round the glazed Brodhead Center, the Great Hall along its east side
   'Richard H. Brodhead Center, West Union': {
-    eave: 11, style: 'hall', wings: [[-98.5, 99, -36, 110, 'x'], [-97.6, 143.5, -42, 154.5, 'x'], [-53, 99, -41.2, 146, 'z']],
+    eave: 11, style: 'hall', face: (F) => (F.x > -42 && F.L > 25 ? 'big' : 'hall'), wings: [[-98.5, 99, -36, 110, 'x'], [-97.6, 143.5, -42, 154.5, 'x'], [-53, 99, -41.2, 146, 'z']],
     blocks: [[-90, 113, -56, 140, 14]], towers: [[-49, 143, -40.4, 155, 18, { turrets: true }], [-103.4, 144.9, -96, 153, 15, {}]],
   },
   'Westbrook Building': { eave: 12, style: 'big', wings: [[39, -15.5, 73, 0, 'x']] },
@@ -90,14 +95,21 @@ const SPEC = {
 const DOORS = [
   [-190.5, 205], [-168.3, 208.3], [-127, 212], [-60, 214.3], [-228.5, 159], [-188.7, 169], [-165.4, 160], [-122.8, 157.3], [-299.5, 170], [-289, 198], [-270, 215], [-268, 164.5],
   [-268, 204.5], [-250.6, 172], [-203, 272.2], [-158, 273.4], [-103.8, 252], [-41.5, 235], [-262, 270.7], [-131, 270.3], [-105, 317.6],
-  [-70, 154], [-58, 157.2], [-41.3, 126], [-36.3, 106], [-28.7, 87], [-39, 91.6], [60.5, 157], [36.2, 108], [46.4, 160.3], [92, 161.6], [118, 155.1], [102, 161.6], [193.7, 162.6], [178, 164.9], [222, 165.2],
-  [44, 214.1], [39.3, 240], [112, 214.7], [134.6, 209.9], [196, 211.3], [220, 203.8], [32.5, 72], [48, 93.4], [191.6, 116.6], [145.8, 88], [-60, 72.4],
+  [-70, 154], [-58, 157.2], [-41.3, 126], [-36.3, 106], [-28.7, 87], [-39, 91.6], [60.5, 157], [36.2, 108], [46.4, 160.3], [92, 161.6], [118, 155.1], [102, 161.6], [202.2, 159.1], [178, 164.9], [222, 165.2],
+  [44, 214.1], [39.3, 240], [112, 214.7], [134.6, 209.9], [196, 211.3], [220, 203.8], [32.6, 79], [48, 93.4], [191.6, 116.6], [145.8, 88], [-60, 72.4],
 ];
+
+export const nearDoor = (x, z, r) => DOORS.some(([a, b]) => Math.hypot(a - x, b - z) < r) || Math.hypot(x - 244, z - 184.8) < 5;
+// Entrances with a projecting porch or a loggia, and faces modelled by hand (matched by a point on them)
+const PORCHES = [[196, 211.4], [112, 214.8]];
+const near = (F, x, z, e = 0.8) => { const u = (x - F.x) * F.rx + (z - F.z) * F.rz; return Math.abs((x - F.x) * F.nx + (z - F.z) * F.nz) < e && u > 0 && u < F.L; };
+const FACES = [[[202.2, 159.1], oldChemFront], [[244, 184.8], davisonFront], [[29.3, 89.7], grayBay]];
 
 SPEC.res2 = SPEC.res1; // the two gates split the long range in two
 
 export function buildCampus(B, o) {
   const T = new Batch();
+  T.B = B;
   for (const b of data.buildings) building(B, T, b, SPEC[b.name] || {}, o);
   crowellTwinGate(B, T);
   crowellClockTower(B, T);
@@ -142,7 +154,8 @@ function building(B, T, b, sp, o) {
         if (!flat && run !== null) { crenels(T, F, run, (k / n) * L, eave); run = null; }
       }
     } else { F.box(T, style === 'glass' ? G.lead() : t, 0, L, eave - 0.1, eave + 0.7, -0.4, 0.25, true); }
-    windows(T, F, b, sp, style, eave, skip, o);
+    const own = FACES.find(([q]) => near(F, q[0], q[1], 0.3));
+    if (own) own[1](T, F, eave); else windows(T, F, b, sp, sp.face ? sp.face(F) : style, eave, skip, o);
   }
   // roof deck over the whole footprint
   const sh = new THREE.Shape(b.pts.map(([x, z]) => new THREE.Vector2(x, -z)));
@@ -186,7 +199,7 @@ function windows(T, F, b, sp, style, eave, skip, o) {
     // doorways first
     for (const [x, z] of DOORS) {
       const u = (x - F.x) * F.rx + (z - F.z) * F.rz, w = (x - F.x) * F.nx + (z - F.z) * F.nz;
-      if (Math.abs(w) < 0.7 && u > 1.8 && u < L - 1.8) doorway(T, F, u);
+      if (Math.abs(w) < 0.7 && u > 1.8 && u < L - 1.8) (PORCHES.some((q) => Math.hypot(q[0] - x, q[1] - z) < 1) ? porch : doorway)(T, F, u);
     }
     for (let i = 0; i < n; i++) {
       const u = (i + 0.5) * p;
@@ -194,11 +207,18 @@ function windows(T, F, b, sp, style, eave, skip, o) {
         const y = 1.15 + f * 3.4;
         if (f === 0 && (onDoor(u) || (skip && o.isDoor(F.at(u, 0, 0))))) continue;
         if (front && n === 3 && i !== 1) { mullioned(T, F, u, y, 0.75, 1.6, 1, glass, { hood: f === 0 }); continue; }
-        if (front && f === 1) { oriel(T, F, u, y - 0.25, Math.min(3, p * 0.75), 3.4 + 1.9, glass); continue; }
-        if (front && f === 2) continue;                       // covered by the oriel
-        const lights = p > 3.4 ? ((i + f) % 4 === 1 ? 3 : 2) : 1;
-        const w = lights === 3 ? 2.2 : lights === 2 ? 1.5 : 0.8;
-        if (w + 0.9 > p) mullioned(T, F, u, y, Math.max(0.6, p - 1.2), 1.7, 1, glass); else mullioned(T, F, u, y, w, 1.75, lights, glass, { hood: f === 0 || style === 'big' });
+        if (front && style === 'house' && i === (n >> 1) && f === 1) { oriel(T, F, u, y - 0.25, Math.min(3, p * 0.75), 3.4 + 1.9, glass); continue; }
+        if (front && style === 'house' && i === (n >> 1) && f === 2) continue; // covered by the oriel
+        // broad three- and four-light casements, as photographed on the residential and academic quads
+        const lights = p > 3.4 ? (style === 'big' ? 4 - (i % 2) : [3, 4, 2, 3][(i + (f ? 1 : 0)) % 4]) : p > 2.9 ? 2 : 1;
+        const w = [0, 0.8, 1.5, 2.1, 2.7][lights];
+        if (style === 'big' && L > 20 && i % 3 === 1 && p > 3.4) { // the narrow bay: arched top light over carved limestone panels
+          if (f) F.box(T, G.trim(), u - 0.95, u + 0.95, y - 1.5, y - 0.2, 0, 0.09);
+          if (f) for (const s of [-0.45, 0.45]) F.box(T, G.trim(), u + s - 0.26, u + s + 0.26, y - 1.2, y - 0.6, 0.09, 0.15);
+          if (f === st - 1) traceried(T, F, u, y, 1.5, 2.1, 2, glass, { flat: 0.5, thick: 0.16 }); else mullioned(T, F, u, y, 1.5, 1.85, 2, glass, { cusp: true });
+          continue;
+        }
+        if (w + 0.9 > p) mullioned(T, F, u, y, Math.max(0.6, p - 1.2), 1.7, 1, glass); else mullioned(T, F, u, y, w, 1.75, lights, glass, { hood: style === 'big' && f === st - 1, cusp: style === 'big' });
       }
       if (style === 'big' && i > 0 && L > 14 && !onDoor(i * p)) buttress(T, F, i * p, eave, { d: 0.7, w: 0.7 });
     }
@@ -206,12 +226,14 @@ function windows(T, F, b, sp, style, eave, skip, o) {
     if (L > 12) for (const u of [p * 0.06 + 0.3, L - p * 0.06 - 0.3]) { F.box(T, G.lead(), u - 0.06, u + 0.06, 0.2, eave - 0.9, 0, 0.13); F.box(T, G.lead(), u - 0.2, u + 0.2, eave - 0.9, eave - 0.4, 0, 0.28); }
   } else if (style === 'hall') {
     // great hall / reading room: small windows below, tall traceried ones above, buttresses between
-    const n = Math.max(1, Math.round(L / 5)), p = L / n;
+    const n = L > 6 && L < 9.5 ? 1 : Math.max(1, Math.round(L / 5)), p = L / n;                  // one great window in a gabled end
     for (const [x, z] of DOORS) { const u = (x - F.x) * F.rx + (z - F.z) * F.rz, w = (x - F.x) * F.nx + (z - F.z) * F.nz; if (Math.abs(w) < 0.7 && u > 1.6 && u < L - 1.6) doorway(T, F, u, { w: 2.2, h: 3.1 }); }
     for (let i = 0; i < n; i++) {
       const u = (i + 0.5) * p;
       if (!onDoor(u)) mullioned(T, F, u, 1.1, Math.min(2.1, p * 0.55), 1.7, p > 4 ? 3 : 2, () => pickGlass('rect', rnd, 0.6), { hood: true });
-      traceried(T, F, u, 4.5, Math.min(2.9, p * 0.62), eave - 5.4, p > 4 ? 3 : 2, () => pickGlass('diamond', rnd, 0.85), { flat: 0.7 });
+      if (n === 1 && L > 6) traceried(T, F, u, 3.9, 4.6, eave - 4.4, 5, () => pickGlass('diamond', rnd, 1), { flat: 0.6 });
+      else traceried(T, F, u, 4.5, Math.min(2.9, p * 0.62), eave - 5.4, p > 4 ? 3 : 2, () => pickGlass('diamond', rnd, 0.85), { flat: 0.7 });
+      if (n === 1 && L > 6) break;
       if (i > 0 && !onDoor(i * p)) buttress(T, F, i * p, eave);
     }
   } else if (style === 'glass') {
@@ -223,6 +245,43 @@ function windows(T, F, b, sp, style, eave, skip, o) {
     for (let y = 1.2; y < eave - 1.8; y += 3.7) for (let i = 0; i < n; i++) F.quad(T, glassMat('sheet', '#ffe6bc', rnd() < 0.3), (i + 0.2) * p, (i + 0.8) * p, y, y + 1.9, 0.03);
     if (style === 'concrete') for (let i = 0; i <= n; i++) F.box(T, G.concrete(), i * p - 0.2, i * p + 0.2, 0, eave, 0, 0.5);
   }
+}
+
+// ---------------------------------------------------------------- hand-modelled fronts
+// Old Chem: three limestone arches between the gabled bays, a carved oriel stacked above them
+function oldChemFront(T, F, eave) {
+  const m = F.L / 2, t = G.trim(), glass = () => pickGlass('rect', rnd, 0.55);
+  loggia(T, F, 0, F.L, 3.6); doorway(T, F, m, { cheeks: false, lanterns: false });
+  F.box(T, t, m - 1.9, m + 1.9, 4.8, eave, 0, 0.45);
+  const K = frame([F.at(m - 1.9, 0, 0.45)].map((p) => [p[0], p[2]])[0], [F.at(m + 1.9, 0, 0.45)].map((p) => [p[0], p[2]])[0]);
+  for (const y of [5.3, 9]) { mullioned(T, K, 1.9, y, 2.9, 2.2, 4, glass, { cusp: true, transom: 0.55 }); for (const q of [-2.9, 2.9]) mullioned(T, F, m + q, y, 0.8, 1.8, 1, glass); }
+  for (let k = 0; k < 4; k++) K.box(T, t, 0.55 + k * 0.75, 1.0 + k * 0.75, 7.85, 8.5, 0, 0.12);
+  crenels(T, K, 0, K.L, eave, { h: 0.4 });
+}
+// Davison: a limestone frontispiece between the octagonal turrets, red doors under an ogee hood
+function davisonFront(T, F) {
+  const m = F.L / 2, r = 2.5, t = G.trim(), glass = () => pickGlass('rect', rnd, 0.8), a = F.at(m - r, 0, 0.5), b = F.at(m + r, 0, 0.5), K = frame([a[0], a[2]], [b[0], b[2]]);
+  F.box(T, t, m - r, m + r, 0, 17.2, 0, 0.5);
+  archFill(T, K, G.door(), r, 0, 2.7, 3.5, 0.04, 0.62); K.box(T, t, r - 0.07, r + 0.07, 0, 3.4, 0, 0.1);
+  for (let k = 0; k < 3; k++) archBand(T, K, t, r, 0, 2.7 + k * 0.32, 3.5 + k * 0.18, 0.16, 0, 0.12 + k * 0.12, 0.62);
+  for (const s of [-1, 1]) { const q = [K.at(r + s * 1.7, 3.6, 0.42), K.at(r + s * 0.15, 5.4, 0.42), K.at(r + s * 0.15, 4.9, 0.42), K.at(r + s * 1.5, 3.3, 0.42)]; T.poly(t, s > 0 ? q.reverse() : q); T.poly(t, s > 0 ? [...q].reverse() : [...q].reverse()); }
+  K.box(T, t, r - 0.14, r + 0.14, 5.2, 6, 0, 0.45);
+  for (const q of [-1.85, -1.1, 1.1, 1.85]) K.box(T, t, r + q - 0.24, r + q + 0.24, 4.9, 5.4, 0, 0.12);
+  for (const q of [-1.7, -0.57, 0.57, 1.7]) traceried(T, K, r + q, 6.3, 0.6, 1.9, 1, glass, { thick: 0.1 });
+  K.box(T, t, 0, r * 2, 8.5, 8.75, 0, 0.3);
+  mullioned(T, K, r - 1.2, 9.3, 1.5, 2.2, 2, glass, { cusp: true }); mullioned(T, K, r + 1.2, 9.3, 1.5, 2.2, 2, glass, { cusp: true });
+  K.box(T, t, 0, r * 2, 11.9, 12.1, 0, 0.3); mullioned(T, K, r, 12.7, 4, 2.4, 5, glass, { cusp: true, transom: 0.5 });
+  crenels(T, K, 0, r * 2, 17.2, { h: 0.5 });
+  for (const s of [-1, 1]) wallLantern(T, K, r + s * 2.15, 2.6);
+}
+// Gray Building: the gabled bay beside its door is almost all window, a gridded limestone screen
+function grayBay(T, F, eave) {
+  const m = F.L / 2, t = G.trim(), glass = () => pickGlass('rect', rnd, 1);
+  F.box(T, t, m - 2.1, m + 2.1, 0.8, eave - 1.6, 0, 0.1);
+  const D = Object.assign(Object.create(Object.getPrototypeOf(F)), F, { x: F.x + F.nx * 0.1, z: F.z + F.nz * 0.1 });
+  mullioned(T, D, m, 1.2, 3.4, 2.4, 4, glass, { transom: 0.5 }); mullioned(T, D, m, 4.6, 3.4, 4.3, 4, glass, { transom: 0.5, cusp: true });
+  const c = F.at(0.1, 0, 0); octagon(T, G.stone(), c[0], c[2], 0.75, 0, 18.5); // tall octagonal stack on the corner
+  for (const y of [3.6, 10.6, 15, 18.3]) octagon(T, t, c[0], c[2], 0.88, y, y + 0.22, 0.88, t);
 }
 
 // Canted bay window two storeys tall, with a crenellated lead cap and a corbelled foot
@@ -257,9 +316,9 @@ function tower(B, T, x0, z0, x1, z1, y0, h, o) {
   }
   T.poly(G.lead(), [[x0, h + 0.1, z1], [x1, h + 0.1, z1], [x1, h + 0.1, z0], [x0, h + 0.1, z0]]);
   if (o.turrets) for (const [x, z] of C) {
-    octagon(T, s, x, z, 1.35, 0, h + 1.6);
-    for (const y of [0.5, 4, y0, h - 3, h + 1.4]) octagon(T, t, x, z, 1.5, y, y + 0.2, 1.5, t);
-    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; const px = x + Math.cos(a) * 1.15, pz = z + Math.sin(a) * 1.15; if (k % 2 === 0) T.box(t, px - 0.3, h + 1.6, pz - 0.3, px + 0.3, h + 2.4, pz + 0.3); }
+    const R = o.r ?? 1.35; octagon(T, s, x, z, R, 0, h + 1.6);
+    for (const y of [0.5, 4, y0, h - 3, h + 1.4]) octagon(T, t, x, z, R + 0.15, y, y + 0.2, R + 0.15, t);
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; const px = x + Math.cos(a) * (R - 0.2), pz = z + Math.sin(a) * (R - 0.2); if (k % 2 === 0) T.box(t, px - 0.3, h + 1.6, pz - 0.3, px + 0.3, h + 2.4, pz + 0.3); }
     B.cyl(x, z, 1.4, 0, h, true, 'stone');
   } else for (const [x, z] of C) pinnacle(T, x + (x === x0 ? 0.3 : -0.3), z + (z === z0 ? 0.3 : -0.3), 0.36, h + 1.2, 2.6);
 }
@@ -393,8 +452,8 @@ function chapel(B, T) {
     const b = E.at(q > 0 ? 0 : hw * 2, 0, 0); octagon(T, s, b[0], b[2], 0.9, 0, naveH + 2); pinnacle(T, b[0], b[2], 0.8, naveH + 2, 5);
   }
 
-  // ------------------------------ the tower: clasping buttresses stepping in as they rise, dark
-  // Duke stone to 42 m, then a pale limestone belfry, parapet at 56 m, pinnacle tips at 64 m
+  // ------------------------------ the tower: clasping buttresses stepping in as they rise, Duke
+  // stone to the top with limestone ribs and tracery on the belfry from 42 m, parapet at 56 m, pinnacle tips at 64 m
   const r = 5.8, z0 = 34.6, z1 = 46.2, zc = (z0 + z1) / 2, B0 = 42, top = 56;
   B.block(cx - r, 0, z0, cx + r, top, z1, true, 'stone');
   const STAGE = [[0, 17, 3.0, 2.3], [17, 23.5, 2.4, 1.9], [23.5, 31, 1.9, 1.5], [31, 37.5, 1.4, 1.1], [37.5, B0, 0.9, 0.7]]; // y0, y1, sideways, forward
@@ -410,7 +469,7 @@ function chapel(B, T) {
     }
     // limestone octagonal turret and its crocketed spire
     const x = cx + sx * (r - 0.5), z = zc + sz * (r - 0.5);
-    octagon(T, t, x, z, 1.75, B0 - 0.4, 49); octagon(T, t, x, z, 1.75, 49, 49.8, 1.5); octagon(T, t, x, z, 1.5, 49.8, 57.6);
+    octagon(T, s, x, z, 1.75, B0 - 0.4, 49); octagon(T, t, x, z, 1.75, 49, 49.8, 1.5); octagon(T, s, x, z, 1.5, 49.8, 57.6);
     for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, X = x + Math.cos(a) * 1.72, Z = z + Math.sin(a) * 1.72; T.box(t, X - 0.12, B0, Z - 0.12, X + 0.12, 56.5, Z + 0.12); octagon(T, t, X, Z, 0.17, 56.5, 58.6, 0); }
     for (const y of [B0 - 0.2, 45.4, 49.2, 53, 57.4]) octagon(T, t, x, z, 1.85, y, y + 0.25, 1.85, t);
     octagon(T, t, x, z, 1.15, 57.6, 64, 0);
@@ -419,7 +478,7 @@ function chapel(B, T) {
   const W = [[[cx - r, z1], [cx + r, z1]], [[cx + r, z1], [cx + r, z0]], [[cx + r, z0], [cx - r, z0]], [[cx - r, z0], [cx - r, z1]]];
   W.forEach(([a, b], i) => {
     const F = frame(a, b), L = F.L, m = L / 2;
-    F.quad(T, s, 0, L, 0, B0); F.quad(T, t, 0, L, B0, top);
+    F.quad(T, s, 0, L, 0, top);
     // pair of lancets above the portal, slits higher up
     for (const q of [-1.65, 1.65]) { traceried(T, F, m + q, 15.6, 1.05, 6.4, 1, st, { thick: 0.28 }); F.quad(T, G.iron(), m + q - 0.1, m + q + 0.1, 28.6, 31, 0.03); F.quad(T, G.iron(), m + q * 0.6 - 0.07, m + q * 0.6 + 0.07, 38, 39.4, 0.03); }
     for (const q of [-3.3, 0, 3.3]) { F.box(T, s, m + q - 0.32, m + q + 0.32, q ? 20 : 23, 36, 0, 0.3); F.box(T, t, m + q - 0.22, m + q + 0.22, 36, top, 0, 0.42); const c = F.at(m + q, 0, 0.35); octagon(T, t, c[0], c[2], 0.26, 35.4, 36.2, 0.32, t); }
@@ -451,7 +510,7 @@ function chapel(B, T) {
     F.quad(T, G.oak(), u + (q < 0 ? -1.75 : 0.15), u + (q < 0 ? -0.15 : 1.75), 0, 3.5, 0.08);
     for (const y of [0.6, 1.75, 2.9]) F.box(T, G.iron(), u + (q < 0 ? -1.75 : 0.15), u + (q < 0 ? -0.15 : 1.75), y, y + 0.08, 0.08, 0.12);
     traceried(T, F, u + q * 0.92, 3.95, 1.4, 1.6, 2, st, { thick: 0.12, w: 0.05 });
-    const l = F.at(u + q * 4.4, 0, 2.6); T.box(G.iron(), l[0] - 0.18, 3.9, l[2] - 0.18, l[0] + 0.18, 4.7, l[2] + 0.18); // wall lanterns
+    const l = F.at(u + q * 4.4, 0, 2.6); T.box(G.lantern(), l[0] - 0.2, 4.0, l[2] - 0.2, l[0] + 0.2, 4.6, l[2] + 0.2); T.box(G.iron(), l[0] - 0.26, 4.6, l[2] - 0.26, l[0] + 0.26, 4.75, l[2] + 0.26); T.box(G.iron(), l[0] - 0.23, 3.92, l[2] - 0.23, l[0] + 0.23, 4.0, l[2] + 0.23); // amber lanterns
   }
   F.box(T, t, u - 0.15, u + 0.15, 0, 5.4, 0.05, 0.3); F.box(T, t, u - 1.9, u + 1.9, 3.5, 3.8, 0.05, 0.3);
   const figure = (x, y, z) => { octagon(T, t, x, z, 0.2, y - 0.5, y, 0.36, t); octagon(T, t, x, z, 0.29, y, y + 1.2, 0.2, t); octagon(T, t, x, z, 0.14, y + 1.2, y + 1.55, 0.12, t); octagon(T, t, x, z, 0.34, y + 1.85, y + 2.5, 0.34, t); octagon(T, t, x, z, 0.3, y + 2.5, y + 3.3, 0); };
@@ -469,13 +528,14 @@ function chapel(B, T) {
     B.box((x0 + x1) / 2, 0, za - 0.6, x1 - x0, TY / 2, 0.7, floor, { occlude: false, surf: 'stone' }); B.box((x0 + x1) / 2, 0, zb + 0.6, x1 - x0, TY / 2, 0.7, floor, { occlude: false, surf: 'stone' });
     for (const K of [frame([x0, zb], [x1, zb], TY), frame([x1, za], [x0, za], TY)]) {
       const A = Array.from({ length: n }, (_, i) => [(i + 0.5) * p, p - 1.2, 3.7]);
-      archWall(T, K, s, 0, K.L, H, A); archWall(T, frame([x1, K.nz > 0 ? zb - 0.4 : za + 0.4].map((v) => v), [x0, K.nz > 0 ? zb - 0.4 : za + 0.4], TY), s, 0, K.L, H, A);
-      if (K.nz < 0) archWall(T, frame([x0, za + 0.4], [x1, za + 0.4], TY), s, 0, K.L, H, A);
+      archWall(T, K, s, 0, K.L, H, A); archWall(T, frame([x1, K.nz > 0 ? zb - 0.4 : za + 0.4].map((v) => v), [x0, K.nz > 0 ? zb - 0.4 : za + 0.4], TY), G.litStone(), 0, K.L, H, A);
+      if (K.nz < 0) archWall(T, frame([x0, za + 0.4], [x1, za + 0.4], TY), G.litStone(), 0, K.L, H, A);
       for (const [c, w, h] of A) { archBand(T, K, t, c, 0, w, h, 0.2, -0.4, 0.08); archBand(T, K, t, c, 0, w + 0.4, h + 0.23, 0.12, 0, 0.18); }
       K.box(T, t, 0, K.L, H - 0.1, H + 0.35, -0.4, 0.2, true);
       for (let i = 0; i <= n; i++) { const v = Math.min(K.L - 0.35, Math.max(0.35, i * p)); buttress(T, K, v, H, { w: 0.6, d: 0.6 }); const c = K.at(v, 0, 0.15); pinnacle(T, c[0], c[2], 0.26, H + TY, 2.3); const g = K.at(v, 0, -0.05); B.block(g[0] - 0.6, 0, g[2] - 0.45, g[0] + 0.6, 6, g[2] + 0.45, false, 'stone'); }
     }
-    gable(T, [x0, za, x1, zb], H + TY + 0.2, { dir: 'x', pitch: 0.55, attic: false, ends: [false, false] });
+    gable(T, [x0, za, x1, zb], H + TY + 0.2, { dir: 'x', pitch: 0.55, attic: false, ends: [false, false], roof: G.seam() });
+    for (let i = 0; i <= n; i++) wallLantern(T, frame([x0, za + 0.45], [x1, za + 0.45], TY), Math.min(x1 - x0 - 0.3, Math.max(0.3, i * p)), 2.3);
     B._lights = [...(B._lights || []), [(x0 + x1) / 2, 4, 43]];
   }
   // terrace lawn, retaining kerb, and the broad steps down to the road
@@ -497,7 +557,7 @@ export function inBuilding(x, z, e = 0) {
 }
 
 function grounds(B, T) {
-  const stone = surface('pavers', { color: new THREE.Color(1.5, 1.55, 1.6), scale: 3, snow: 0.22, sparkle: 0.2 }), tar = surface('asphalt', { color: '#b8b8bc', snow: 0.18, sparkle: 0.2 });
+  const stone = G.flag(), tar = surface('asphalt', { color: new THREE.Color(2.3, 2.3, 2.35), snow: 0.18, sparkle: 0.2 });
   walkCells.clear();
   const mark = (x, z, w, s) => { for (let a = -w; a <= w; a += 0.7) for (let b = -w; b <= w; b += 0.7) if (a * a + b * b <= w * w) { const k = Math.floor(x + a) + ',' + Math.floor(z + b); if (walkCells.get(k) !== 'stone') walkCells.set(k, s); } };
   const rise = (x, z) => (inR(TERRACE, x, z) ? TY : 0);
@@ -518,9 +578,14 @@ function grounds(B, T) {
   const axis = (p) => p.every(([x, z]) => Math.abs(x) < 26 && z > 55 && z < 290);
   for (const [c, p] of data.ways) {
     const road = ['service', 'residential', 'unclassified', 'tertiary', 'secondary'].includes(c);
-    ribbon(p, road ? (axis(p) ? 5.5 : WIDTH[c]) : (axis(p) ? 3.2 : WIDTH[c] || 2.2), road && !axis(p) ? tar : stone, road ? 0.02 : 0.035, road && !axis(p) ? 'stone' : 'stone');
+    ribbon(p, road ? (axis(p) ? 5.5 : WIDTH[c]) : (axis(p) ? 3.2 : WIDTH[c] || 2.2), road ? tar : stone, road ? 0.02 : 0.035, 'stone');
   }
-  ribbon([[0.5, 52], [0.5, 97]], 5, stone, 0.035, 'stone');
+  // Chapel terrace: two flagged walks either side of a central lawn, joined by an apron at the door
+  // and a broad band along the top of the steps; below them, the wide asphalt turnaround
+  for (const x of [-6, 7]) ribbon([[x, 52], [x, 94]], 3.8, stone, 0.03, 'stone');
+  ribbon([[-7, 51.5], [8, 51.5]], 7, stone, 0.034, 'stone');
+  ribbon([[-17, 92.4], [17.5, 92.4]], 8.6, stone, 0.034, 'stone');
+  ribbon([[-15, 107], [15, 107]], 13, tar, 0.026, 'stone');
   // the paved apron and carriage drive south of the crossing lawns, and the walk to House BB
   ribbon([[-19, 205], [19, 205]], 8, stone, 0.03, 'stone');
   ribbon([[-232.8, 206.3], [-232.8, 210]], 4, stone, 0.035, 'stone');

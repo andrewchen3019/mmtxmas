@@ -5,7 +5,8 @@ from scipy.ndimage import gaussian_filter as G
 R=np.random.default_rng(7);N=1024;SC=2.6 # metres per tile
 def noise(s,seed):
     r=np.random.default_rng(seed).normal(size=(N,N));g=G(r,s,mode='wrap');return g/g.std()
-pal=[((58,66,78),.24),((84,92,100),.2),((112,112,106),.16),((128,96,68),.14),((138,102,72),.08),((92,70,58),.08),((146,134,112),.1)]
+# weighted after street-level photographs: blue-black slate, rust, tan and grey courses side by side
+pal=[((46,54,68),.25),((74,84,98),.17),((106,110,110),.12),((146,88,50),.15),((118,68,42),.09),((160,124,84),.1),((86,64,54),.06),((150,142,122),.06)]
 cols=np.array([p[0] for p in pal],float);pw=np.array([p[1] for p in pal]);pw/=pw.sum()
 C=np.zeros((N,N,3));H=np.zeros((N,N));rough=np.full((N,N),.95)
 mort=np.array([150,142,128.]);C[:]=mort+noise(1.2,1)[...,None]*7
@@ -37,4 +38,5 @@ nz=np.ones_like(gx);L=np.sqrt(gx**2+gy**2+1);nm=np.stack([-gx/L,gy/L,nz/L],-1)*.
 ao=np.clip(.55+.45*G(H,3,mode='wrap')/.8,0,1);ro=np.clip(.86-.1*(H>.5)+n1*.03,0,1)
 D='public/textures/dukestone_'
 sv=lambda a,f:Image.fromarray(np.clip(a,0,255).astype(np.uint8)).save(D+f,quality=88)
+g=C.mean(-1,keepdims=True);C=(g+(C-g)*.68)*1.06 # weathered
 sv(C,'c.jpg');sv(nm*255,'n.jpg');sv(np.stack([ao,ro,np.clip(H,0,1)],-1)*255,'orm.jpg');print(C.reshape(-1,3).mean(0))

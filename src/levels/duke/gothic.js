@@ -10,16 +10,22 @@ const CHUNK = 170;
 
 // ---------------------------------------------------------------- materials
 // tints above 1 lift the darker scanned textures to the colours in the photographs
-const SLATE = new THREE.Color(4.0, 3.6, 2.5), OAK = new THREE.Color(3.4, 2.7, 1.3);
+const SLATE = new THREE.Color(4.0, 3.6, 2.5), OAK = new THREE.Color(3.4, 2.7, 1.3), RED = new THREE.Color(2.3, 1.15, 0.6);
+let lanternM = null;
 export const G = {
-  stone: () => surface('dukestone', { color: '#fff4e6', variation: 0.3, emissive: '#2c261e', emissiveIntensity: 0.35 }),
-  trim: () => surface('plaster', { color: '#d8ccb4', scale: 1.4, variation: 0.35, snow: 0.6, sparkle: 0.3, emissive: '#3a362c', emissiveIntensity: 0.3 }),
+  stone: () => surface('dukestone', { color: '#d6cdc6', variation: 0.3, emissive: '#2c261e', emissiveIntensity: 0.35 }),
+  trim: () => surface('plaster', { color: '#c4baa6', scale: 1.4, variation: 0.35, snow: 0.6, sparkle: 0.3, emissive: '#3a362c', emissiveIntensity: 0.3 }),
   slate: () => surface('slate', { color: SLATE, scale: 2.4, variation: 0.4, snow: 0.45, sparkle: 0.3 }),
   lead: () => surface('metal', { color: '#6d7478', roughness: 0.8, metalness: 0.3, snow: 0.9, sparkle: 0.3 }),
   oak: () => surface('planks', { color: OAK, scale: 0.8 }),
   iron: () => surface('metal', { color: '#23272a', roughness: 0.6, metalness: 0.6 }),
   concrete: () => surface('plaster', { color: '#b9b2a4', scale: 3, snow: 0.6 }),
   brick: () => surface('brick', { color: '#e8c8b0', snow: 0.5 }),
+  flag: () => surface('flagstone', { color: '#f4f6f8', snow: 0.2, sparkle: 0.2 }),
+  seam: () => surface('metal', { color: '#8798a8', roughness: 0.7, metalness: 0.35, snow: 0.35, sparkle: 0.3 }),
+  door: () => surface('planks', { color: RED, scale: 0.8 }),
+  lantern: () => (lanternM ||= new THREE.MeshStandardMaterial({ color: '#402000', emissive: '#ff7a1c', emissiveIntensity: 1.5, roughness: 0.4 })),
+  litStone: () => surface('dukestone', { color: '#e8c8a8', emissive: '#b8622a', emissiveIntensity: 0.24 }), // washed by lantern light
   copper: () => surface('metal', { color: '#7fa79a', roughness: 0.9, metalness: 0.2, snow: 0.5 }),
 };
 const glassCache = new Map();
@@ -179,6 +185,11 @@ export function mullioned(T, F, uc, y, w, h, lights, glass, o = {}) {
   for (let i = 1; i < lights; i++) F.box(T, t, uc - w / 2 + i * lw - m / 2, uc - w / 2 + i * lw + m / 2, y, y + h, 0, 0.09);
   F.box(T, t, uc - w / 2 - j, uc + w / 2 + j, y + h, y + h + 0.2, 0, 0.09);
   F.box(T, t, uc - w / 2 - j - 0.08, uc + w / 2 + j + 0.08, y - 0.16, y, 0, 0.16);
+  if (o.cusp) for (let i = 0; i < lights; i++) { // limestone heads: each light ends in a little pointed arch
+    const c = uc - w / 2 + (i + 0.5) * lw, a = lw - m, P = archPts(a, a * 0.75, 4, 0.7);
+    for (let k = 0; k < P.length - 1; k++) T.poly(t, [F.at(c + P[k][0], y + h - a * 0.75 + P[k][1], 0.05), F.at(c + P[k][0], y + h, 0.05), F.at(c + P[k + 1][0], y + h, 0.05), F.at(c + P[k + 1][0], y + h - a * 0.75 + P[k + 1][1], 0.05)]);
+  }
+  if (o.transom) F.box(T, t, uc - w / 2, uc + w / 2, y + h * o.transom, y + h * o.transom + 0.12, 0, 0.08);
   if (o.hood) { // label mould with drops
     F.box(T, t, uc - w / 2 - 0.34, uc + w / 2 + 0.34, y + h + 0.2, y + h + 0.3, 0, 0.2);
     for (const s of [-1, 1]) F.box(T, t, uc + s * (w / 2 + 0.28) - 0.06, uc + s * (w / 2 + 0.28) + 0.06, y + h - 0.14, y + h + 0.2, 0, 0.16);
@@ -251,7 +262,7 @@ export function chimney(T, x, z, y0, y1, along) {
 
 // Steep gabled roof over a wing [x0,z0,x1,z1]; stone gable ends with coping and finial
 export function gable(T, [x0, z0, x1, z1], eave, o = {}) {
-  const alongX = o.dir ? o.dir === 'x' : x1 - x0 >= z1 - z0, slate = G.slate(), stone = o.stone || G.stone(), trim = G.trim();
+  const alongX = o.dir ? o.dir === 'x' : x1 - x0 >= z1 - z0, slate = o.roof || G.slate(), stone = o.stone || G.stone(), trim = G.trim();
   const span = alongX ? z1 - z0 : x1 - x0, len = alongX ? x1 - x0 : z1 - z0, rise = span / 2 * (o.pitch ?? 1.0), ov = 0.35;
   // face frames looking at each long side
   const S = alongX ? frame([x0, z1], [x1, z1], eave) : frame([x1, z1], [x1, z0], eave);
@@ -315,4 +326,53 @@ export function doorway(T, F, u, o = {}) {
   F.box(T, t, u - W - 0.15, u + W + 0.15, H, H + 0.25, 0, 0.38);
   for (const s of [-1, 1]) { F.box(T, t, u + s * W - 0.15, u + s * W + 0.15, 0, H, 0, 0.34); F.box(T, t, u + s * (W - 0.42) - 0.17, u + s * (W - 0.42) + 0.17, H - 0.55, H - 0.12, 0.1, 0.2); }
   F.box(T, t, u - W, u + W, 0, 0.12, 0, 1.4);
+  if (o.lanterns !== false) for (const s of [-1, 1]) wallLantern(T, F, u + s * (W + 0.5), 2.5);
+  // low Duke stone cheek walls with bluestone caps either side of the step
+  if (T.B && o.cheeks !== false) for (const s of [-1, 1]) {
+    const a = u + s * (W + 0.55), c = F.at(a, 0, 1.35);
+    if (a < 0.4 || a > F.L - 0.4) continue;
+    F.box(T, G.stone(), a - 0.24, a + 0.24, 0, 0.5, 0.35, 2.35, true); F.box(T, G.flag(), a - 0.32, a + 0.32, 0.5, 0.6, 0.3, 2.43, true);
+    T.B.oblock(c[0], c[2], 0.6, 2.1, Math.atan2(-F.rz, F.rx), 0, 0.6, false, 'stone');
+  }
+}
+// Iron-framed amber lantern on a wall bracket
+export function wallLantern(T, F, u, y, w = 0) {
+  F.box(T, G.lantern(), u - 0.1, u + 0.1, y, y + 0.36, w + 0.14, w + 0.34, true);
+  F.box(T, G.iron(), u - 0.14, u + 0.14, y + 0.36, y + 0.44, w + 0.08, w + 0.38, true); F.box(T, G.iron(), u - 0.12, u + 0.12, y - 0.06, y, w + 0.12, w + 0.36, true);
+  F.box(T, G.iron(), u - 0.03, u + 0.03, y + 0.44, y + 0.56, w, w + 0.26);
+}
+// Projecting stone porch: one pointed arch, slim limestone shafts at the corners, a coped gable
+export function porch(T, F, u, o = {}) {
+  const s = G.stone(), t = G.trim(), d = o.d ?? 2.8, r = 2.1, H = 4.7, w = 2.3, h = 3.6;
+  doorway(T, F, u, { w: 1.8, h: 2.9, cheeks: false, lanterns: false });
+  const o0 = F.at(u - r, 0, d), o1 = F.at(u + r, 0, d), K = frame([o0[0], o0[2]], [o1[0], o1[2]]);
+  archWall(T, K, s, 0, K.L, H, [[r, w, h]]);
+  archBand(T, K, t, r, 0, w, h, 0.2, -0.45, 0.1); archBand(T, K, t, r, 0, w + 0.4, h + 0.23, 0.14, 0, 0.2);
+  T.poly(s, [K.at(0, H, 0), K.at(K.L, H, 0), K.at(r, H + 1.7, 0)]);
+  for (const q of [-1, 1]) {
+    const a = [K.at(r + q * (r + 0.12), H - 0.08, 0.14), K.at(r, H + 1.72, 0.14), K.at(r, H + 1.95, 0.14), K.at(r + q * (r + 0.12), H + 0.15, 0.14)];
+    T.poly(t, q > 0 ? a : a.reverse());
+    const top = [F.at(u + q * (r + 0.12), H + 0.1, d + 0.14), F.at(u, H + 1.93, d + 0.14), F.at(u, H + 1.93, 0), F.at(u + q * (r + 0.12), H + 0.1, 0)];
+    T.poly(G.slate(), q > 0 ? top : top.reverse());
+    F.box(T, s, u + q * r - 0.2, u + q * r + 0.2, 0, H, 0, d - 0.02, true);
+    const c = K.at(r + q * r, 0, 0.05); octagon(T, t, c[0], c[2], 0.3, 0, H + 0.6); pinnacle(T, c[0], c[2], 0.28, H + 0.6, 1.9);
+    if (T.B) { const m = F.at(u + q * (r - 0.12), 0, d / 2); T.B.oblock(m[0], m[2], 0.75, d + 0.3, Math.atan2(-F.rz, F.rx), 0, H, true, 'stone'); }
+  }
+  F.box(T, t, u - r, u + r, 0, 0.1, 0, d + 0.9); wallLantern(T, F, u + 1.45, 2.4);
+}
+// Limestone loggia filling a recess: open arches on piers under a balustraded terrace
+export function loggia(T, F, u0, u1, d, n = 3) {
+  const t = G.trim(), H = 4.6, o0 = F.at(u0, 0, d), o1 = F.at(u1, 0, d), K = frame([o0[0], o0[2]], [o1[0], o1[2]]), p = K.L / n, w = p - 0.8;
+  const A = Array.from({ length: n }, (_, i) => [(i + 0.5) * p, w, 3.7]);
+  archWall(T, K, t, 0, K.L, H, A);
+  archWall(T, frame([o1[0] - F.nx * 0.5, o1[2] - F.nz * 0.5], [o0[0] - F.nx * 0.5, o0[2] - F.nz * 0.5]), t, 0, K.L, H, A);
+  for (const [c] of A) { archBand(T, K, t, c, 0, w, 3.7, 0.2, -0.5, 0.1, 0.62); }
+  for (let i = 0; i <= n; i++) { const a = Math.min(K.L - 0.22, Math.max(0.22, i * p)); K.box(T, t, a - 0.22, a + 0.22, 0, H + 1.1, 0, 0.2); const c = K.at(a, 0, -0.25); if (T.B) T.B.oblock(c[0], c[2], 0.8, 0.8, Math.atan2(-F.rz, F.rx), 0, H, true, 'stone'); }
+  K.box(T, t, 0, K.L, H, H + 0.25, -0.5, 0.3, true); K.box(T, t, 0, K.L, H + 0.95, H + 1.12, -0.35, 0.1, true);
+  for (let u = 0.35; u < K.L - 0.2; u += 0.42) K.box(T, t, u - 0.07, u + 0.07, H + 0.25, H + 0.95, -0.22, -0.06, true);
+  F.quad(T, t, u0, u1, 0, 0.02, 0.02); T.poly(G.flag(), [F.at(u0, 0.06, d + 0.9), F.at(u1, 0.06, d + 0.9), F.at(u1, 0.06, 0), F.at(u0, 0.06, 0)]);
+  T.poly(G.lead(), [F.at(u0, H + 0.1, d), F.at(u1, H + 0.1, d), F.at(u1, H + 0.1, 0), F.at(u0, H + 0.1, 0)]);
+  T.poly(t, [F.at(u0, H - 0.05, 0), F.at(u1, H - 0.05, 0), F.at(u1, H - 0.05, d), F.at(u0, H - 0.05, d)]);
+  if (T.B) { const m = F.at((u0 + u1) / 2, 0, d / 2); T.B.oblock(m[0], m[2], u1 - u0, d, Math.atan2(-F.rz, F.rx), H - 0.1, H + 0.2, true, 'stone'); }
+  for (const [c] of A) wallLantern(T, F, u0 + c - p * 0.5 + 0.35, 2.6);
 }

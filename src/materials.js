@@ -29,6 +29,7 @@ export const SURFACES = {
   scoria: { scale: 2.2, normal: 1.0 },
   asphalt: { scale: 3.0, normal: 0.8 },
   pavers: { scale: 4.0, normal: 1.0 },
+  flagstone: { scale: 4.6, normal: 0.9 },
   ashlar: { scale: 3.2, normal: 1.2 },
   dukestone: { scale: 2.6, normal: 1.0 },
   ybrick: { scale: 1.5, normal: 0.8 },

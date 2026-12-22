@@ -67,7 +67,9 @@ temperature, weather, guards and the briefing). Press **Start sneaking** when yo
 2. **Lion University.** Duke University's West Campus at 1:1 scale on its surveyed plan: the Chapel
    with its cloisters and floodlit tower, Abele Quad and the James B. Duke statue, West Union, the
    Crowell clock tower and twin-arched gate, Kilgo, Craven and Few quads, Rubenstein and Perkins
-   libraries, Old Chem, Allen, Social Sciences and Reuben-Cooke. The tree is in a second-floor dorm
+   libraries, Old Chem with its triple-arched loggia, Allen, Social Sciences, Reuben-Cooke and the
+   twin-turreted Davison Building. Façades, stonework, bluestone walks and planting were checked against
+   street-level panoramas. The tree is in a second-floor dorm
    room in Craven quad (house BB): walk down the long quad towards the clock tower, go in through the
    gothic doorway on the left, past the Magnolia Commons mural and up the stairs.
 3. **Mount Roarfire Observatory.** Climb the volcano. Rivers of flowing lava wrap around it and the
@@ -117,6 +119,7 @@ src/flora.js        Fir trees and shrubs made of needle and leaf cards
 public/textures/    Texture sets (colour, normal, AO/roughness/height)
 tools/gen_textures.py  Generates most of the texture sets (Python with numpy, scipy and Pillow)
 tools/gen_duke_stone.py  Generates the Duke stone texture (dukestone_*)
+tools/gen_flagstone.py  Generates the bluestone paving texture (flagstone_*)
 tools/gen_world.py  Generates the overworld map: colour, night lights, normals and heights
 ```
 
@@ -126,6 +129,8 @@ three.js examples (MIT).
 
 **Map credits.** Building footprints and paths in `src/levels/duke/campus.json` come from Overture
 Maps, © OpenStreetMap contributors, Overture Maps Foundation, available under the ODbL.
+The Davison Building outline is approximate: it was placed by eye from satellite imagery. Google
+Street View was used only as visual reference; no Google imagery is included in this project.
 
 The `.glb` models were exported from the supplied Blender files with Blender's glTF exporter.
 Mini Fergs was decimated to 35% to keep the download small.

@@ -7,8 +7,9 @@ import { Builder } from '../builder.js';
 import { mat, glow, makeSantaHat } from '../models.js';
 import { bench, wreath, bed, table, shelf, sofa, rug, ceilingLight, presentPile, furnish, M } from './common.js';
 import { surface } from '../materials.js';
+import { makeShrub } from '../flora.js';
 import { G } from './duke/gothic.js';
-import { buildCampus, paved, inBuilding } from './duke/campus.js';
+import { buildCampus, paved, inBuilding, nearDoor } from './duke/campus.js';
 import campusData from './duke/campus.json';
 
 // The interior was laid out in its own coordinates; it is moved onto the surveyed footprint of
@@ -90,8 +91,21 @@ function oak(B, x, z, h = 10, seed = 1, fine = true) {
   B.cyl(x, z, Math.max(0.3, h * 0.03), 0, 4, true, 'wood');
 }
 // evergreen southern magnolia
-function magnolia(B, x, z, h = 7) {
-  B.fir(x, z, h, 0, { width: 1.5, tint: '#4a7a4a', density: 1.2 });
+function magnolia(B, x, z, h = 7, y = 0) {
+  // a broad, dense dome of glossy leaves that sweeps almost to the ground
+  const R = h * 0.42;
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(h * 0.025, h * 0.04, h * 0.5, 8), barkM());
+  trunk.position.set(x, y + h * 0.25, z); B.scene.add(trunk);
+  let k = Math.abs(Math.round(x * 3 + z));
+  const blob = (a, out, up, r) => {
+    const s = makeShrub(r, { variant: k++, snow: false });
+    s.children[1].scale.multiplyScalar(0.8); // keep the dark core behind the leaves
+    s.position.set(x + Math.cos(a) * out, y + up, z + Math.sin(a) * out); s.rotation.y = a * 2.3; B.scene.add(s);
+  };
+  for (let i = 0; i < 7; i++) blob(i * 0.898, R * 0.62, h * (0.05 + (i % 3) * 0.03), R * 0.6);
+  for (let i = 0; i < 5; i++) blob(0.4 + i * 1.257, R * 0.45, h * (0.36 + (i % 2) * 0.05), R * 0.55);
+  blob(0, 0, h * 0.58, R * 0.55); blob(1, R * 0.12, h * 0.25, R * 0.75);
+  B.cyl(x, z, R * 0.7, y, y + h * 0.9, true);
 }
 
 // ---------------------------------------------------------------- canvas signs
@@ -162,7 +176,7 @@ export default {
     { name: 'Bus loop (start)', at: [-14, 204] },
     { name: 'Chapel door', at: [0.5, 56], y: 0.9 },
     { name: 'Rubenstein Library', at: [60, 168] },
-    { name: 'Old Chem and Reuben-Cooke', at: [196, 184] },
+    { name: 'East quad: Old Chem and Davison', at: [212, 186] },
     { name: 'West Union', at: [-108, 168] },
     { name: 'Crowell gate', at: [-233, 184.6] },
     { name: 'BB doorway, Craven quad', at: [-232.8, 207.5], y: 0 },
@@ -227,8 +241,8 @@ function placed(B, dx, dz, fn) {
 function furniture(B) {
   let seed = 11;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  // James B. Duke, cane and cigar in hand, on his stepped plinth at the crossing of the lawn walks
-  const [sx, sz] = [0, 184.5], stone = trimM();
+  // James B. Duke, cane and cigar in hand, on his stepped plinth at the head of the lawn, below the Chapel drive
+  const [sx, sz] = [0, 121], stone = trimM();
   for (const [r0, r1, y0, y1] of [[2.3, 2.3, 0, 0.25], [1.75, 1.75, 0.25, 0.6], [1.25, 1.1, 0.6, 2.4], [1.4, 1.1, 2.4, 2.65], [1.0, 0.95, 2.65, 2.85]]) {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, y1 - y0, 8).toNonIndexed(), stone); m.geometry.computeVertexNormals(); m.rotation.y = Math.PI / 8; m.position.set(sx, (y0 + y1) / 2, sz); m.castShadow = true; B.scene.add(m);
     B.cyl(sx, sz, r0, y0, y1, false, 'stone');
@@ -246,9 +260,12 @@ function furniture(B) {
 
   const free = (x, z, r = 3) => !inBuilding(x, z, r) && !paved(x, z) && !paved(x + 1.2, z) && !paved(x - 1.2, z) && !paved(x, z + 1.2) && !paved(x, z - 1.2);
   const tree = (x, z, h) => { if (free(x, z)) oak(B, x, z, h, Math.floor(rnd() * 1e6) + 1); };
+  // the two great evergreen magnolias that frame the Chapel, and the oaks around the statue
+  for (const [x, z] of [[-17.5, 60], [18, 60]]) magnolia(B, x, z, 12, 0.9);
+  for (const [x, z] of [[-12.5, 131], [12.5, 131], [-12, 153], [12, 153]]) tree(x, z, 20 + rnd() * 3);
   // double rows of willow oaks down Abele Quad, east and west lawns
   for (let z = 62; z < 104; z += 12) for (const x of [-29, 29]) tree(x, z, 15 + rnd() * 3);
-  for (let z = 110; z < 285; z += 13) for (const x of [-28, 29]) tree(x + rnd() * 2, z, 15 + rnd() * 4);
+  for (let z = 110; z < 285; z += 13) for (const x of [-28, 29]) tree(x + rnd() * 2, z, 18 + rnd() * 5);
   for (let x = -220; x < -45; x += 17) for (const z of [173, 194]) tree(x + rnd() * 5, z + rnd() * 5, 13 + rnd() * 5);
   for (let x = 46; x < 225; x += 18) for (const z of [173, 196]) tree(x + rnd() * 5, z + rnd() * 5, 13 + rnd() * 5);
   for (const [x, z] of [[-275, 172], [-262, 196], [-282, 196], [-180, 125], [-178, 240], [-85, 285], [-75, 238], [-130, 240], [85, 280], [160, 250], [-60, 82], [-110, 70], [75, 180]]) tree(x, z, 12 + rnd() * 4);
@@ -287,7 +304,24 @@ function furniture(B) {
   for (const [x, z] of [[-236.2, 208.6], [-229.4, 208.6], [-28, 60], [28, 60]]) if (!paved(x, z)) B.bush(x, z, 0.9);
   wreath(B, -0.4, 3, 46.45); wreath(B, 1.5, 3, 46.45);
   B.lights(new THREE.Vector3(-3, 12.2, 48.2), new THREE.Vector3(4.1, 12.2, 48.2), 18, 0.5);
+  foundationPlanting(B);
   B.snowman(-196, 190); B.snowman(9, 170);
+}
+
+// evergreen shrubs along the foot of the walls facing the two main quads and Abele Quad
+function foundationPlanting(B) {
+  let n = 0;
+  for (const b of campusData.buildings) for (const ring of [b.pts]) for (let i = 0; i < ring.length; i++) {
+    const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % ring.length], L = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / L, nz = (bx - ax) / L;
+    if (L < 6) continue;
+    for (let k = 2; k < L - 1.5; k += 3.4) {
+      const x = ax + (bx - ax) * k / L + nx * 1.15, z = az + (bz - az) * k / L + nz * 1.15;
+      const main = (z > 155 && z < 216 && x > -240 && x < 245) || (Math.abs(x) < 45 && z > 60 && z < 270);
+      if (!main || n >= 150 || Math.abs(x + 232.8) < 5 || inBuilding(x, z, 0.5) || nearDoor(x, z, 3.2)) continue;
+      if ([[0, 0], [0.9, 0], [-0.9, 0], [0, 0.9], [0, -0.9]].some(([p, q]) => paved(x + p, z + q))) continue;
+      B.bush(x, z, 0.62 + ((k * 7 + i) % 3) * 0.1, 0, '#2e5e34', false); n++;
+    }
+  }
 }
 
 // ================================================================ house BB, Craven quad
