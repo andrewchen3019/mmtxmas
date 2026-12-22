@@ -33,18 +33,27 @@ const game = {
   paused: true,
 
   // Fade out, build the scene, then play a short establishing shot with an info card
-  async enterLevel(id) {
+  async enterLevel(id, explore = false) {
     if (this.entering) return;
     this.entering = true;
     const def = LEVELS[id];
     this.paused = true;
+    this.exploring = explore;
     audio.stopMusic();
     await ui.fade(true, 450);
     this.overworld.exit();
-    const lvl = new Level(renderer, this, def);
+    const lvl = new Level(renderer, this, def, { explore });
     this.mode = lvl;
     ui.setPrompt(null);
     ui.showHUD(false);
+    if (explore) {
+      // test mode: straight in, no establishing shot or briefing
+      lvl.update(0.016);
+      this.startLevel(lvl);
+      this.entering = false;
+      ui.fade(false, 600);
+      return;
+    }
     lvl.startIntro();
     lvl.update(0.016);
     const n = DESTINATIONS.findIndex((d) => d.level === id) + 1;
@@ -77,6 +86,17 @@ const game = {
     lockPointer();
   },
 
+  // Explore (test) mode: walk any building on your own, no guards or tree hunt
+  exploreMenu() {
+    this.paused = true;
+    const icon = { city: '🏙️', uni: '🎓', volcano: '🌋', mountain: '🏰' };
+    ui.overlay('🔍 Explore the buildings', `<p>Test mode: walk around any place on your own. There are no guards and no tree to find.</p>
+      <p>Inside: <kbd>1</kbd>–<kbd>9</kbd> jump to a place, <kbd>T</kbd> visit each tree spot, <kbd>F</kbd> fly through walls, <kbd>Q</kbd> leave.</p>`, [
+      ...DESTINATIONS.map((d) => ({ label: `${icon[d.level] || '📍'} ${d.title}`, onClick: () => { ui.hideOverlay(); this.enterLevel(d.level, true); } })),
+      { label: 'Back', secondary: true, onClick: () => { ui.hideOverlay(); this.exploring = false; this.paused = false; } },
+    ]);
+  },
+
   backToOverworld(fromLevel = null) {
     if (this.mode && this.mode !== this.overworld) this.mode.exit();
     ui.hideOverlay();
@@ -92,6 +112,14 @@ const game = {
     const lvl = this.mode;
     this.paused = true;
     if (document.pointerLockElement) document.exitPointerLock();
+    if (this.exploring) {
+      ui.overlay('Leave this place?', '<p>Go back to the Explore menu?</p>', [
+        { label: 'Keep exploring', onClick: () => { ui.hideOverlay(); this.paused = false; } },
+        { label: 'Explore somewhere else', secondary: true, onClick: () => { this.backToOverworld(); this.exploreMenu(); } },
+        { label: 'Back to the sleigh', secondary: true, onClick: () => { this.exploring = false; this.backToOverworld(); } },
+      ]);
+      return;
+    }
     ui.overlay('Leave this place?', '<p>Fly back to the sleigh? You can come back any time — the tree will be hidden somewhere new.</p>', [
       { label: 'Keep sneaking', onClick: () => { ui.hideOverlay(); this.paused = false; } },
       { label: 'Back to the sleigh', secondary: true, onClick: () => this.backToOverworld() },
@@ -168,8 +196,10 @@ async function boot() {
       <kbd>F</kbd><span>Autopilot to the nearest delivery</span>
       <kbd>M</kbd><span>Mute / unmute</span>
       <kbd>G</kbd><span>Change graphics quality (high / medium / low)</span>
+      <kbd>X</kbd><span>Explore the buildings on your own (test mode)</span>
     </div>`, [
     { label: '🛷 Start the adventure!', onClick: () => { audio.unlock(); audio.startMusic('sleigh'); ui.hideOverlay(); game.paused = false; game.startTime = performance.now(); } },
+    { label: '🔍 Explore the buildings (test mode)', secondary: true, onClick: () => { audio.unlock(); game.startTime = performance.now(); ui.hideOverlay(); game.exploreMenu(); } },
   ]);
 }
 
@@ -202,6 +232,7 @@ function frame() {
     if (m.camera.aspect !== innerWidth / innerHeight) { m.camera.aspect = innerWidth / innerHeight; m.camera.updateProjectionMatrix(); }
     if (!game.paused && !ui.overlayOpen) { m.update(dt); autoQ.tick(dt); }
     if (input.justPressed('KeyG')) quality.cycle();
+    if (m === game.overworld && !game.paused && !ui.overlayOpen && input.justPressed('KeyX')) game.exploreMenu();
     if (m.pipeline) m.pipeline.render(dt);
     else renderer.render(m.scene, m.camera);
   }

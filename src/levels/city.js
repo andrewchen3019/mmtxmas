@@ -29,6 +29,13 @@ export default {
     <b>penthouse lift</b> and ride it to <b>floor ${PH}</b>.</p>`,
   success: 'A present is waiting under the tree, 49 floors above Mew Mew City. Someone is going to have a very happy morning!',
   spawn: [3, 14, Math.PI * 0.92],
+  // jump points for Explore (test) mode
+  explore: [
+    { name: 'Street (start)', at: [3, 14] },
+    { name: 'Lobby', at: [-1, -38], y: 0 },
+    { name: 'Sky Lounge · floor 20', at: [-4, -31], y: yOf(SKY) },
+    { name: 'Penthouses · floor 49', at: [7, -43], y: yOf(PH) },
+  ],
   bounds: [-56, -95, 62, 36],
   info: { kicker: 'Delivery 1 · Downtown Mew Mew City', facts: ['🕛 11:48 PM', '🌡️ −4 °C', '🌨️ Light snow', '🏙️ Mew Mew Tower, 52 floors'] },
   establish: { from: [70, 175, 80], via: [40, 80, 55], to: [8, 5, 26], look: [0, 150, -28], lookTo: [0, 14, -18], dur: 9 },

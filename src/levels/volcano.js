@@ -86,6 +86,12 @@ export default {
     <p>The bear guards here won't set foot in lava either…</p>`,
   success: 'The volcanologists will find a present under their tree, right next to the seismograph. Toasty!',
   spawn: [0, 74, Math.PI],
+  // jump points for Explore (test) mode
+  explore: [
+    { name: 'Foot of the volcano (start)', at: [0, 74] },
+    { name: 'Observatory', at: [4, -14] },
+    { name: 'Crater rim', at: [0, 13] },
+  ],
   bounds: [-84, -84, 84, 84],
   info: { kicker: 'Delivery 3 · Mount Roarfire', facts: ['🕛 1:02 AM', '🌡️ 34 °C near the vents', '🌋 Lava flows active', '🔭 Observatory at 2,140 m'] },
   establish: { from: [72, 80, 68], via: [36, 46, 86], to: [-7, 6, 84], look: [0, 12, -10], lookTo: [0, 4, 50], dur: 9 },

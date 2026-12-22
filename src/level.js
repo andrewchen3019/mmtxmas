@@ -26,7 +26,8 @@ const BEAR = {
 };
 
 export class Level {
-  constructor(renderer, game, def) {
+  constructor(renderer, game, def, opts = {}) {
+    this.explore = !!opts.explore; // test mode: no guards, no tree hunt, teleports and free flight
     this.renderer = renderer;
     this.game = game;
     this.def = def;
@@ -94,7 +95,7 @@ export class Level {
     this.fergs.add(this.carry);
 
     // bears
-    this.bears = (BEARS_ENABLED ? B.patrols : []).map((path, i) => {
+    this.bears = (BEARS_ENABLED && !this.explore ? B.patrols : []).map((path, i) => {
       const mesh = makeBearGuard();
       s.add(mesh);
       const cone = new THREE.Mesh(
@@ -170,7 +171,10 @@ export class Level {
     this.alertLevel = 0;
 
     if (this.tree) this.scene.remove(this.tree);
+    this.fly = false;
+    if (this.explore) { this.tree = null; this.treePos = new THREE.Vector3(1e6, -1e6, 1e6); this.dynamic = this.dynamic.filter((c) => !c.tree); }
     const t = this.treeSpot;
+    if (!this.explore) {
     this.tree = makeChristmasTree(2.6, true);
     const ty = t.y ?? this.supportAt(t.x, t.z, this.ground(t.x, t.z) + 0.3);
     this.tree.position.set(t.x, ty, t.z);
@@ -179,6 +183,7 @@ export class Level {
     this.treePos = new THREE.Vector3(t.x, ty, t.z);
     this.dynamic = this.dynamic.filter((c) => !c.tree);
     this.dynamic.push({ min: new THREE.Vector3(t.x - 0.4, ty, t.z - 0.4), max: new THREE.Vector3(t.x + 0.4, ty + 2.4, t.z + 0.4), cyl: { x: t.x, z: t.z, r: 0.4 }, occlude: false, tree: true });
+    }
     this.prints?.clear();
     this.standOn = null;
     for (const m of this.movers) m.reset?.(this);
@@ -522,6 +527,7 @@ export class Level {
     this.camYaw -= k.mouseDX * sens;
     this.camPitch = THREE.MathUtils.clamp(this.camPitch + k.mouseDY * sens, -0.5, 1.35);
     this.camDist = THREE.MathUtils.clamp(this.camDist + k.wheel * 0.5, 2, 9);
+    if (this.explore && this.exploreKeys(dt)) return;
 
     // movement input relative to the camera
     let ix = 0, iz = 0;
@@ -674,6 +680,66 @@ export class Level {
       return;
     }
     ui.setPrompt(null);
+  }
+
+  // ------------------------------------------------------------ explore (test) mode
+  // Number keys jump to the places listed in the level's `explore` list, T cycles through the
+  // Christmas-tree spots, F toggles free flight (through walls; Space up, C down, Shift fast).
+  explorePoints() {
+    const pts = (this.def.explore || []).map((p) => ({ name: p.name, x: p.at[0], z: p.at[1], y: p.y }));
+    return pts.slice(0, 9);
+  }
+  teleport(x, z, y, name) {
+    const yy = y ?? this.ground(x, z) + 0.3;
+    this.pos.set(x, this.supportAt(x, z, yy + 0.6), z);
+    this.respawn.copy(this.pos);
+    this.vel.set(0, 0, 0); this.velY = 0; this.fallFrom = this.pos.y;
+    this.camCur = null;
+    this.prints?.clear?.();
+    ui.toast(`📍 ${name}`, 1200);
+  }
+  exploreKeys(dt) {
+    const k = input;
+    const pts = this.explorePoints();
+    for (let i = 0; i < pts.length; i++) {
+      if (k.justPressed(`Digit${i + 1}`)) { const p = pts[i]; this.fly = false; this.teleport(p.x, p.z, p.y, p.name); }
+    }
+    const spots = this.B.treeSpots;
+    if (k.justPressed('KeyT') && spots.length) {
+      this._spot = ((this._spot ?? -1) + 1) % spots.length;
+      const s = spots[this._spot];
+      this.fly = false;
+      this.teleport(s.x + 1.2, s.z, s.y ?? undefined, `Tree spot ${this._spot + 1} of ${spots.length}`);
+    }
+    if (k.justPressed('KeyF')) {
+      this.fly = !this.fly;
+      this.velY = 0;
+      ui.toast(this.fly ? '🕊️ Free flight on (through walls)' : '🚶 Walking', 1200);
+    }
+    if (!this.fly) return false;
+    // free flight: move with the camera, no collisions or gravity
+    let ix = 0, iz = 0, iy = 0;
+    if (k.down('KeyW') || k.down('ArrowUp')) iz += 1;
+    if (k.down('KeyS') || k.down('ArrowDown')) iz -= 1;
+    if (k.down('KeyA') || k.down('ArrowLeft')) ix -= 1;
+    if (k.down('KeyD') || k.down('ArrowRight')) ix += 1;
+    if (k.down('Space')) iy += 1;
+    if (k.down('KeyC')) iy -= 1;
+    const speed = k.down('ShiftLeft') || k.down('ShiftRight') ? 30 : 9;
+    const fwd = new THREE.Vector3(-Math.sin(this.camYaw), 0, -Math.cos(this.camYaw));
+    const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
+    const mv = fwd.multiplyScalar(iz).add(right.multiplyScalar(ix));
+    if (mv.lengthSq() > 1) mv.normalize();
+    this.pos.addScaledVector(mv, speed * dt);
+    this.pos.y += iy * speed * dt;
+    if (mv.lengthSq() > 0.01) this.yaw = Math.atan2(mv.x, mv.z);
+    this.vel.set(0, 0, 0); this.velY = 0; this.onGround = false; this.standOn = null;
+    this.fallFrom = this.pos.y;
+    this.fergs.position.copy(this.pos);
+    this.fergs.rotation.y = this.yaw;
+    this.fergs.visible = true;
+    ui.setPrompt(null);
+    return true;
   }
 
   // What Fergs is standing on, for footstep sounds and footprints.
@@ -971,6 +1037,16 @@ export class Level {
 
   // ------------------------------------------------------------ HUD
   updateHUD() {
+    if (this.explore) {
+      const pts = this.explorePoints().map((p, i) => `<kbd>${i + 1}</kbd> ${p.name}`).join('<br>');
+      ui.setTopLeft(`<h3>🔍 Explore · ${this.def.title}</h3>Test mode: no guards and no tree to find.<br>
+        <div style="margin-top:6px">${pts}</div>`);
+      const p = this.pos;
+      ui.setTopRight(`<h3>📍 Position</h3>x ${p.x.toFixed(1)} · y ${p.y.toFixed(1)} · z ${p.z.toFixed(1)}<br>${this.fly ? '🕊️ Flying' : '🚶 Walking'} · ${this.surfaceHere?.() || ''}`);
+      ui.setBottom(`<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move &nbsp; <kbd>Space</kbd> jump / up &nbsp; <kbd>C</kbd> down (flying) &nbsp; <kbd>F</kbd> fly through walls &nbsp; <kbd>1</kbd>–<kbd>9</kbd> jump to a place &nbsp; <kbd>T</kbd> next tree spot &nbsp; <kbd>E</kbd> use &nbsp; <kbd>Q</kbd> leave`);
+      ui.setAlert(0);
+      return;
+    }
     const d = Math.hypot(this.pos.x - this.treePos.x, this.pos.z - this.treePos.z);
     const heat = THREE.MathUtils.clamp(1 - d / 70, 0, 1);
     const sense = heat > 0.9 ? '🔥 Burning hot!' : heat > 0.7 ? '♨️ Hot' : heat > 0.45 ? '🌤️ Warm' : heat > 0.2 ? '❄️ Cool' : '🧊 Freezing cold';

@@ -126,8 +126,15 @@ export function buildTower(B, TX, TZ) {
       const v0 = r * RD, v1 = v0 + RD;
       if (n >= 2) {
         // floor slab (its white edge is the facade grid), last one is the roof
-        for (const [a, b] of cut(0, w, r, n, 'slab')) {
-          lbox(a, v0, b, v1, y - 0.45, y, n > TOP ? roofM : concrete, { collide: solidSlab.has(n) || n > TOP, occlude: true, shadow: true });
+        const slabM = n > TOP ? roofM : concrete, so = { collide: solidSlab.has(n) || n > TOP, occlude: true, shadow: true };
+        for (const [a, b] of cut(0, w, r, n, 'slab')) lbox(a, v0, b, v1, y - 0.45, y, slabM, so);
+        // the cut takes the whole row's depth: put back the slab in front of and behind each shaft
+        for (const h of holes) {
+          if (n < h.slab[0] || n > h.slab[1] || h.v1 <= v0 || h.v0 >= v1) continue;
+          const a = Math.max(0, h.u0), b = Math.min(w, h.u1);
+          if (b - a < 0.05) continue;
+          if (h.v0 > v0 + 0.05) lbox(a, v0, b, h.v0, y - 0.45, y, slabM, so);
+          if (h.v1 < v1 - 0.05) lbox(a, h.v1, b, v1, y - 0.45, y, slabM, so);
         }
       }
       if (n > TOP) continue;

@@ -76,6 +76,16 @@ export default {
     <p>❄️ Fresh snow everywhere — you'll leave footprints!</p>`,
   success: "The pikas will find a present under their tree in the castle tomorrow morning — and a trail of tiny frog footprints in the snow.",
   spawn: [0, 84, Math.PI],
+  // jump points for Explore (test) mode (castle principal floor is 0.9 m above the plateau at 40)
+  explore: [
+    { name: 'Foot of the trail (start)', at: [0, 84] },
+    { name: 'Castle forecourt', at: [-3.2, -14], y: 40 },
+    { name: 'Entrance hall', at: [-3.3, -21.5], y: 40.9 },
+    { name: 'Great hall', at: [4.6, -31], y: 40.9 },
+    { name: 'Drawing room', at: [16, -31], y: 40.9 },
+    { name: 'Library', at: [-3.6, -37.8], y: 40.9 },
+    { name: 'Kitchen court', at: [-10, -26], y: 40 },
+  ],
   bounds: [-75, -78, 75, 92],
   info: { kicker: "Delivery 4 · Frostpaw Peaks", facts: ['🕛 1:40 AM', '🌡️ −17 °C', '🌨️ Light snow, gusting wind', '🏰 Pika\'s Castle, 3,050 m'] },
   establish: { from: [70, 95, 60], via: [40, 70, 95], to: [-4, 4, 92], look: [6, 50, -30], lookTo: [0, 3, 70], dur: 9 },

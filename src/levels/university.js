@@ -255,6 +255,13 @@ export default {
     Find the gothic doorway marked <b>BB</b>, go up the stairs and check the rooms.</p>`,
   success: 'Some Lion University students are going to come back from finals to a present under their dorm tree!',
   spawn: [22, 4, -Math.PI / 2],
+  // jump points for Explore (test) mode
+  explore: [
+    { name: 'Bus loop (start)', at: [22, 4] },
+    { name: 'BB doorway, Craven quad', at: [-173, 24.5], y: 0 },
+    { name: 'Craven vestibule', at: [-173, 29.5], y: 0 },
+    { name: 'Dorm corridor · 2nd floor', at: [-170, 33.8], y: 3.4 },
+  ],
   bounds: [-252, -100, 230, 125],
   info: { kicker: 'Delivery 2 · Lion University, West Campus', facts: ['🕛 12:15 AM', '🌡️ −1 °C', '🌨️ Light snow', '⛪ Chapel tower, 64 m'] },
   establish: { from: [90, 70, 90], via: [50, 40, 60], to: [26, 4, 8], look: [16, 40, -45], lookTo: [-40, 6, 10], dur: 9 },
