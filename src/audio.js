@@ -400,6 +400,17 @@ export const audio = {
     [392, 349, 311, 262].forEach((f, i) => tone(f, i * 0.22, 0.35, { type: 'square', vol: 0.07 }));
   },
   hurt() { tone(140, 0, 0.4, { type: 'sawtooth', vol: 0.12 }); tone(90, 0.05, 0.5, { type: 'square', vol: 0.08 }); },
+  // falling in lava: a splash of flame, a long searing hiss with crackles, a last yelp and a puff
+  vaporize() {
+    if (!ensure() || muted) return;
+    burst(0, 0.7, 0.6, ['lowpass', 260, 1], { kind: 'brown', attack: 0.02 });
+    burst(0, 2.3, 0.22, ['highpass', 2600], { attack: 0.08, sweep: 5200 });
+    burst(0.05, 2.2, 0.3, ['bandpass', 420, 0.7], { kind: 'pink', attack: 0.2 });
+    tone(620, 0.05, 0.7, { type: 'triangle', vol: 0.12, glide: 170, bus: sfxBus });
+    grains(0.1, 40, 2, 900, 4200, 0.18);
+    burst(1.95, 0.9, 0.5, ['lowpass', 700, 0.8], { kind: 'pink', attack: 0.04, sweep: 120 });
+    [196, 156, 131].forEach((f, i) => tone(f, 3 + i * 0.28, 1.1, { type: 'triangle', vol: 0.1 }));
+  },
   // a frog's little hop: a soft push-off and a "hup"
   jump() {
     if (!ensure() || muted) return;

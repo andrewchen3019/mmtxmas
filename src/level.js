@@ -11,6 +11,7 @@ import { makeSky, skyEnvironment } from './sky.js';
 import { Pipeline } from './render.js';
 import { ColliderGrid, touches, pushOut, rayCollider, closest, topUnder } from './collide.js';
 import { Footprints } from './footprints.js';
+import { Burn } from './burn.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const tmp = new THREE.Vector3();
@@ -96,6 +97,8 @@ export class Level {
     this.carry = makePresent(0.32, 0);
     this.carry.position.set(0, 0.32, 0.3);
     this.fergs.add(this.carry);
+    this.burn = new Burn(s, this.fergs, P.height);
+    this.lightSpecs.push({ src: this.burn.light, pos: this.burn.light.position });
 
     // bears
     this.bears = (BEARS_ENABLED && !this.explore ? B.patrols : []).map((path, i) => {
@@ -169,6 +172,10 @@ export class Level {
     this.camCur = null;
     this.time = 0;
     this.state = 'play';
+    this.burn.stop();
+    for (const c of B.checkpoints) c.reached = false;
+    this.pendingHurt = null;
+    this.fallFrom = undefined;
     this.hurtTimer = 0;
     this.placed = false;
     this.alertLevel = 0;
@@ -489,8 +496,9 @@ export class Level {
     for (const m of this.movers) m.update(dt, this);
     if (this.state === 'play') {
       this.updatePlayer(dt);
-      this.updateBears(dt);
+      if (this.state === 'play') this.updateBears(dt);
     } else {
+      if (this.state === 'burning') this.updateBurning(dt);
       // idle anims during overlays
       for (const b of this.bears) this.animateBear(b, 0, dt);
     }
@@ -650,13 +658,15 @@ export class Level {
       if (this.def.safe(this.pos.x, this.pos.z, this.pos.y, this)) this.respawn.copy(this.pos);
     }
 
-    // hazards: lava / falling
+    // hazards: lava is deadly, falls only hurt
     this.hurtTimer -= dt;
-    const hz = this.pos.y < this.cfg.killY ? 'fall' : this.pendingHurt || this.hazard();
+    const danger = this.hazard();
+    if (danger === 'lava') { this.vaporize(); return; }
+    const hz = this.pos.y < this.cfg.killY ? 'fall' : this.pendingHurt || danger;
     this.pendingHurt = null;
     if (hz && this.hurtTimer <= 0) {
       audio.hurt();
-      ui.toast(hz === 'lava' ? '🔥 Ouch! Hot lava! Back to the checkpoint…' : hz === 'fall' ? '😵 Whoops! Fergs slipped and fell… Back to the checkpoint.' : '🤕 Ouch! That was a long fall. Careful climbing!', 2200);
+      ui.toast(hz === 'fall' ? '😵 Whoops! Fergs slipped and fell… Back to the checkpoint.' : '🤕 Ouch! That was a long fall. Careful climbing!', 2200);
       this.pos.copy(this.respawn);
       this.fallFrom = this.pos.y;
       this.vel.set(0, 0, 0);
@@ -693,6 +703,32 @@ export class Level {
       return;
     }
     ui.setPrompt(null);
+  }
+
+  // ------------------------------------------------------------ death by lava
+  vaporize() {
+    this.state = 'burning';
+    // a fast fall can end below the surface in one step: burn on top of the lava, where it can be seen
+    const top = this.def.lavaLevel?.(this.pos.x, this.pos.z) ?? this.pos.y;
+    this.pos.y = Math.max(this.pos.y, top - 0.05);
+    this.vel.set(0, 0, 0); this.velY = 0;
+    this.standOn = null;
+    this.fergs.position.copy(this.pos);
+    this.fergs.rotation.y = this.yaw;
+    this.fergs.scale.set(1, 1, 1);
+    this.burn.start();
+    this.poolT = 0; // the fire's light takes effect right away
+    audio.stopMusic();
+    audio.vaporize();
+    ui.setPrompt(null);
+    ui.setAlert(0.7);
+  }
+  updateBurning(dt) {
+    this.fergs.position.y -= dt * 0.06; // sinking a little
+    if (!this.burn.update(dt)) return;
+    this.state = 'dead';
+    if (document.pointerLockElement) document.exitPointerLock();
+    this.game.died(this);
   }
 
   // ------------------------------------------------------------ explore (test) mode

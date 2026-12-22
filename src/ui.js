@@ -21,8 +21,9 @@ export const ui = {
     this._toastTimer = setTimeout(() => t.classList.add('hidden'), ms);
   },
   // Show a modal card. buttons: [{label, secondary, onClick}]
-  overlay(title, bodyHtml, buttons = []) {
-    $('overlay').classList.remove('hidden');
+  // `look`: optional class for a different style ('died')
+  overlay(title, bodyHtml, buttons = [], look = '') {
+    $('overlay').className = look;
     $('overlay-title').innerHTML = title;
     $('overlay-body').innerHTML = bodyHtml;
     const box = $('overlay-buttons');

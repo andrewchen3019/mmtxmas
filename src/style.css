@@ -74,6 +74,17 @@ kbd {
 #overlay-buttons button.secondary { background: linear-gradient(180deg, #43a047, #1b5e20); box-shadow: 0 5px 0 #0d3010; }
 #overlay-buttons button:hover { filter: brightness(1.12); }
 #overlay-buttons button:active { transform: translateY(3px); box-shadow: 0 2px 0 #6d1010; }
+/* the "you died" screen */
+#overlay.died { background: radial-gradient(ellipse at center, rgba(20, 2, 0, 0.72), rgba(4, 0, 0, 0.95)); animation: diedIn 1.1s ease-out both; }
+#overlay.died #overlay-card { width: 100%; padding: 34px 20px; border: 0; border-radius: 0; box-shadow: none; background: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.8) 25%, rgba(0, 0, 0, 0.8) 75%, transparent); }
+#overlay.died #overlay-title {
+  font-family: Georgia, "Times New Roman", serif; font-weight: normal; font-size: clamp(48px, 11vw, 120px); line-height: 1.1; letter-spacing: 0.08em;
+  color: #c4170c; text-shadow: 0 0 28px rgba(255, 70, 10, 0.55); animation: diedGrow 3s ease-out both;
+}
+#overlay.died #overlay-body { font-size: 18px; flex: none; }
+@keyframes diedIn { from { opacity: 0; } }
+@keyframes diedGrow { from { transform: scale(0.88); } }
+@media (prefers-reduced-motion: reduce) { #overlay.died, #overlay.died #overlay-title { animation: none; } }
 .bar { width: 100%; height: 10px; background: rgba(255,255,255,0.15); border-radius: 6px; overflow: hidden; margin-top: 12px; }
 .bar > div { height: 100%; width: 0; background: linear-gradient(90deg, #e53935, #fff, #43a047); }
 

@@ -115,7 +115,7 @@ export default {
   briefing: `<p>Glowing embers drift through the air around <b>Mount Roarfire</b>. High on its northern flank sits the
     <b>Roarfire Volcano Observatory</b>, where scientists study the mountain.</p>
     <p>🔥 <b>Hot lava is dangerous!</b> Rivers of lava wrap around the volcano — find the bridges or hop across the stepping stones
-    with <kbd>Space</kbd>. Touching lava sends you back to the last 🚩 checkpoint.</p>
+    with <kbd>Space</kbd>. Touch the lava and Fergs is vaporized: you have to start the whole climb again!</p>
     <p>The bear guards here won't set foot in lava either…</p>`,
   success: 'The volcanologists will find a present under their tree, right next to the seismograph. Toasty!',
   spawn: [0, 74, Math.PI],
@@ -373,6 +373,7 @@ export default {
     for (let a = 0; a < 8; a++) if (lavaAt(x + Math.cos(a) * 3, z + Math.sin(a) * 3)) return false;
     return !lavaAt(x, z);
   },
+  lavaLevel(x, z) { return lava(x, z).y; },
   // `nav`: asked by the guards' path grid, which looks at the ground and doesn't know about the bridges above it
   hazard(x, z, y, lvl, nav) {
     const { d, y: top } = lava(x, z);

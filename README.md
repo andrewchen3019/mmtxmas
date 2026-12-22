@@ -80,7 +80,8 @@ temperature, weather, guards and the briefing). Press **Start sneaking** when yo
 3. **Mount Roarfire Observatory.** Climb the volcano. Rivers of lava run round it in carved channels,
    with rafts of dark crust drifting and cracking open over the glowing melt, and the
    crater and the hottest pools erupt in lava fountains. Cross on railed stair-bridges or jump the stepping
-   stones. Boulders are solid to their exact shape. Lava sends you back to the last safe spot, and the guards won't step in it either.
+   stones. Boulders are solid to their exact shape. Touching lava is deadly: Fergs burns up, and the "You Died" screen
+   makes you restart the scene. The guards won't step in it either.
 4. **Pika's Castle.** Balintore Castle in Angus (William Burn, 1860), rebuilt at full size on the summit
    of a jagged, snowy mountain. Climb the switchback trail and go in through the Jacobean doorway. Room
    sizes, storey heights, windows, turrets and roofs follow the 2007 measured survey, and the stone and
@@ -123,6 +124,7 @@ src/models.js       Procedural models (bear guards, Santa hats, Christmas trees,
 src/weather.js      Snow, blizzard, rain, embers, sand and frost particles
 src/audio.js        Small WebAudio synth for bells, music and alerts
 src/merge.js        Merges static meshes to reduce draw calls
+src/burn.js         Fergs burning up and dissolving when he touches lava
 src/materials.js    Triplanar PBR surfaces (snow, rock, brick, stone…), lava, foliage cards, rocks
 src/sky.js          Night sky shader (stars, Milky Way, moon) and the environment map built from it
 src/render.js       Post-processing pipeline, quality levels and automatic quality

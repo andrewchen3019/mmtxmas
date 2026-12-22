@@ -137,6 +137,14 @@ const game = {
     ]);
   },
 
+  // Fergs touched lava: the only way on is to start the scene again
+  died(lvl) {
+    this.paused = true;
+    ui.overlay('YOU DIED', '<p>Mini Fergs touched the lava and was vaporized.</p>', [
+      { label: 'Restart the scene', onClick: () => { ui.hideOverlay(); ui.setAlert(0); lvl.reset(); audio.startMusic('sneak'); this.paused = false; lockPointer(); } },
+    ], 'died');
+  },
+
   levelComplete(id, arrests) {
     this.delivered.add(id);
     this.paused = true;
