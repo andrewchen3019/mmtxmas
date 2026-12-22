@@ -1,22 +1,23 @@
-// Scene 2: Lion University, laid out like Duke University's West Campus: the Chapel at the head
-// of the quad, the residential quads of Duke stone to the west, Perkins Library, Allen,
-// Social Sciences, Soc Psych and Old Chem to the east. Footprints follow the campus map
-// (0.45 m per map pixel). The tree is in a dorm room on the second floor of the Craven wing.
+// Scene 2: Lion University, a 1:1 rebuild of Duke University's West Campus on its surveyed plan
+// (see duke/campus.js): the Chapel at the head of Abele Quad, Crowell, Kilgo, Craven and Few quads
+// and West Union to the west, the libraries, Old Chem, Allen, Social Sciences and Reuben-Cooke to
+// the east. The tree is in a dorm room on the second floor of Craven House F.
 import * as THREE from 'three';
 import { Builder } from '../builder.js';
 import { mat, glow, makeSantaHat } from '../models.js';
 import { bench, wreath, bed, table, shelf, sofa, rug, ceilingLight, presentPile, furnish, M } from './common.js';
 import { surface } from '../materials.js';
+import { G } from './duke/gothic.js';
+import { buildCampus, paved, inBuilding } from './duke/campus.js';
+import campusData from './duke/campus.json';
 
-// ---------------------------------------------------------------- map -> world
-const S = 0.45;
-const mx = (px) => (px - 640) * S, mz = (py) => (py - 300) * S;
-const R = (x0, y0, x1, y1) => [mx(x0), mz(y0), mx(x1), mz(y1)];
+// The interior was laid out in its own coordinates; it is moved onto the surveyed footprint of
+// Craven House F (just east of the Crowell clock tower, where the reference map marks the room).
+const OFF = [-59.8, 183.33];
+const CRAVEN_F = [-239.8, -209.8]; // the stretch of quad front the hollow wing replaces
 
-// Duke stone: rough ashlar in grey, rust, ochre and slate blue, with limestone trim
-const dukeStone = () => surface('ashlar', { color: '#f2dcc2', scale: 2.2, variation: 0.6, snow: 0.6, sparkle: 0.6, emissive: '#3a3228', emissiveIntensity: 0.45 });
-const trimM = () => surface('ashlar', { color: '#f4efe4', scale: 2, variation: 0.08, snow: 0.7, sparkle: 0.6, emissive: '#3a3830', emissiveIntensity: 0.4 });
-const slateM = () => surface('slate', { color: '#7a7f88', snow: 0.55, sparkle: 0.5, physical: { clearcoat: 0.4, clearcoatRoughness: 0.25 } });
+const dukeStone = () => G.stone();
+const trimM = () => G.trim();
 
 // leaded "diamond quarry" glass, glowing from inside
 const leadCache = new Map();
@@ -65,127 +66,28 @@ function lancetGeo(w, h) {
   return geo;
 }
 
-// ---------------------------------------------------------------- a Duke gothic range
-// rect in world coords; eave height; windows per storey; steep slate roof; optional battlements.
-function range(B, [x0, z0, x1, z1], o = {}) {
-  const eave = o.eave ?? 11, w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-  if (o.solid !== false) B.box(cx, 0, cz, w, eave, d, dukeStone(), { surf: 'stone' });
-  B.box(cx, 0, cz, w + 0.3, 0.7, d + 0.3, trimM(), { collide: false, occlude: false }); // plinth
-  B.box(cx, eave - 0.35, cz, w + 0.35, 0.35, d + 0.35, trimM(), { collide: false });
-  const alongX = w >= d, span = alongX ? d : w, len = alongX ? w : d;
-  if (o.crenel) {
-    // battlemented parapet and a low roof behind it
-    const m = trimM();
-    for (const [ax, az, bx, bz] of [[x0, z0, x1, z0], [x0, z1, x1, z1], [x0, z0, x0, z1], [x1, z0, x1, z1]]) {
-      const L = Math.hypot(bx - ax, bz - az), n = Math.max(2, Math.round(L / 1.2));
-      for (let i = 0; i < n; i += 2) {
-        const t = (i + 0.5) / n;
-        B.box(ax + (bx - ax) * t, eave, az + (bz - az) * t, ax === bx ? 0.5 : L / n, 0.8, ax === bx ? L / n : 0.5, m, { collide: false });
-      }
-    }
-    B.box(cx, eave, cz, w - 0.8, 0.5, d - 0.8, slateM(), { collide: false });
-  } else {
-    const pitch = o.pitch ?? 0.75;
-    const sh = new THREE.Shape();
-    sh.moveTo(-span / 2 - 0.35, 0); sh.lineTo(0, span * pitch); sh.lineTo(span / 2 + 0.35, 0); sh.lineTo(-span / 2 - 0.35, 0);
-    const rg = new THREE.ExtrudeGeometry(sh, { depth: len + 0.3, bevelEnabled: false });
-    rg.translate(0, 0, -(len + 0.3) / 2);
-    const roof = new THREE.Mesh(rg, slateM());
-    roof.position.set(cx, eave, cz);
-    if (alongX) roof.rotation.y = Math.PI / 2;
-    roof.castShadow = true; roof.receiveShadow = true;
-    B.scene.add(roof);
-    // stone gable copings and chimneys
-    for (const s of [-1, 1]) {
-      const p = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.6, 4), trimM());
-      if (alongX) p.position.set(cx + s * (len / 2), eave + span * pitch + 0.6, cz); else p.position.set(cx, eave + span * pitch + 0.6, cz + s * (len / 2));
-      B.scene.add(p);
-    }
-    for (let k = 1; k < len / 18; k++) {
-      const t = -len / 2 + k * 18;
-      const ch = new THREE.Mesh(new THREE.BoxGeometry(1.1, span * pitch + 1.8, 0.8), dukeStone());
-      if (alongX) ch.position.set(cx + t, eave + (span * pitch + 1.8) / 2, cz + span * 0.18); else ch.position.set(cx + span * 0.18, eave + (span * pitch + 1.8) / 2, cz + t);
-      B.scene.add(ch);
-    }
-  }
-  if (o.windows === false) return;
-  // windows on all four faces, each storey; buttresses between bays
-  const storeys = o.storeys ?? Math.max(1, Math.floor((eave - 1) / 3.4));
-  const lancet = o.lancet;
-  const winG = lancet ? lancetGeo(1.1, 2.6) : new THREE.PlaneGeometry(1.4, 1.9);
-  const lit = leadedGlass(o.glow || '#ffcf70'), dark = leadedGlass('#2a3444', false, false);
-  const faces = [[x0, z1, x1, z1, 0], [x1, z0, x0, z0, Math.PI], [x1, z1, x1, z0, Math.PI / 2], [x0, z0, x0, z1, -Math.PI / 2]];
-  const skip = o.skip || (() => false);
-  for (const [ax, az, bx, bz, rot] of faces) {
-    const L = Math.hypot(bx - ax, bz - az), n = Math.floor(L / 3.4);
-    if (n < 1) continue;
-    const nx = Math.sin(rot), nz = Math.cos(rot);
-    for (let i = 0; i < n; i++) {
-      const t = (i + 0.5) / n;
-      const px = ax + (bx - ax) * t + nx * 0.03, pz = az + (bz - az) * t + nz * 0.03;
-      if (skip(px, pz)) continue;
-      for (let f = 0; f < storeys; f++) {
-        const y = 1.4 + f * 3.4 + (lancet ? 0 : 0.95);
-        const win = new THREE.Mesh(winG, Math.random() < (o.litFrac ?? 0.45) ? lit : dark);
-        win.position.set(px, y, pz); win.rotation.y = rot;
-        B.scene.add(win);
-        // limestone surround (hood mould) above each window
-        const hood = new THREE.Mesh(new THREE.BoxGeometry(lancet ? 1.4 : 1.7, 0.14, 0.18), trimM());
-        hood.position.set(px, y + (lancet ? 2.7 : 1.05), pz); hood.rotation.y = rot; B.scene.add(hood);
-      }
-      if (o.buttress && i > 0) {
-        const t2 = i / n;
-        const bt = new THREE.Mesh(new THREE.BoxGeometry(0.5, eave * 0.85, 0.7), dukeStone());
-        bt.position.set(ax + (bx - ax) * t2 + nx * 0.3, eave * 0.425, az + (bz - az) * t2 + nz * 0.3); bt.rotation.y = rot; B.scene.add(bt);
-      }
-    }
-  }
-}
-
-// square gothic tower with corner pinnacles
-function tower(B, x, z, s, h, o = {}) {
-  B.box(x, 0, z, s, h, s, dukeStone(), { surf: 'stone' });
-  B.box(x, h - 0.4, z, s + 0.5, 0.4, s + 0.5, trimM(), { collide: false });
-  const m = trimM();
-  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-    B.box(x + sx * (s / 2 - 0.4), h, z + sz * (s / 2 - 0.4), 0.9, o.pin ?? 3, 0.9, m, { collide: false });
-    const p = new THREE.Mesh(new THREE.ConeGeometry(0.55, o.pinTop ?? 3.2, 8), m);
-    p.position.set(x + sx * (s / 2 - 0.4), h + (o.pin ?? 3) + (o.pinTop ?? 3.2) / 2, z + sz * (s / 2 - 0.4)); B.scene.add(p);
-  }
-  // belfry openings
-  const bel = lancetGeo(s * 0.18, s * 0.6);
-  const lit = leadedGlass(o.glow || '#ffcf70');
-  for (let k = 0; k < 4; k++) {
-    const rot = k * Math.PI / 2, nx = Math.sin(rot), nz = Math.cos(rot);
-    for (const off of [-s * 0.22, s * 0.22]) {
-      const w = new THREE.Mesh(bel, lit);
-      w.position.set(x + nx * (s / 2 + 0.03) + nz * off, h - s * 0.85, z + nz * (s / 2 + 0.03) - nx * off); w.rotation.y = rot; B.scene.add(w);
-    }
-  }
-}
-
 // a bare winter oak: trunk + recursive branches (merged into one draw call by the level)
-const barkM = () => surface('bark', { color: '#5a4a40', scale: 1, snow: 0.4 });
-function oak(B, x, z, h = 10, seed = 1) {
+const barkM = () => surface('bark', { color: new THREE.Color(1.5, 1.35, 1.2), scale: 1, snow: 0.35 });
+function oak(B, x, z, h = 10, seed = 1, fine = true) {
   let s = seed;
   const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   const m = barkM();
   const branch = (p, dir, len, r, depth) => {
     const end = p.clone().addScaledVector(dir, len);
-    const c = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.7, r, len, 5), m);
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.62, r, len, depth > 3 ? 7 : depth > 1 ? 4 : 3, 1, true), m);
     c.position.copy(p).add(end).multiplyScalar(0.5);
     c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
     c.castShadow = true; B.scene.add(c);
     if (depth === 0) return;
-    const n = depth > 2 ? 3 : 2;
+    const n = depth > 3 ? 3 : 2;
     for (let i = 0; i < n; i++) {
       const a = rnd() * Math.PI * 2, tilt = 0.45 + rnd() * 0.5;
       const nd = dir.clone().multiplyScalar(0.55).add(new THREE.Vector3(Math.cos(a) * tilt, 0.35 + rnd() * 0.3, Math.sin(a) * tilt)).normalize();
-      branch(end, nd, len * (0.62 + rnd() * 0.15), r * 0.6, depth - 1);
+      branch(end, nd, len * (0.62 + rnd() * 0.15), r * 0.62, depth - 1);
     }
   };
-  branch(new THREE.Vector3(x, 0, z), new THREE.Vector3(0, 1, 0), h * 0.38, h * 0.045, 4);
-  B.cyl(x, z, Math.max(0.3, h * 0.045), 0, 4, true, 'wood');
+  branch(new THREE.Vector3(x, 0, z), new THREE.Vector3(0, 1, 0), h * 0.3, h * 0.03, fine ? 6 : 4);
+  B.cyl(x, z, Math.max(0.3, h * 0.03), 0, 4, true, 'wood');
 }
 // evergreen southern magnolia
 function magnolia(B, x, z, h = 7) {
@@ -241,7 +143,7 @@ function plaqueTex(text, bg = '#2a1e14', fg = '#d8b878', w = 256, h = 160, font 
 }
 
 // ---------------------------------------------------------------- the level
-const DORM = { x0: -180, x1: -150, z0: 27, z1: 40.5 }; // the interior section of the Craven wing
+const DORM = { x0: -180, x1: -150, z0: 27, z1: 41.55 }; // the interior section of the Craven wing
 const CORR = [32.6, 35.0]; // corridor z range
 const F2 = 3.4;            // second-floor level
 const STAIR = { x0: -167.5, x1: -160.4, z0: 35.0, z1: 37.6 };
@@ -254,17 +156,22 @@ export default {
     <p>The tree is in a <b>dorm room on the second floor of the Craven quad</b>, at the far west end of the residential quad.
     Find the gothic doorway marked <b>BB</b>, go up the stairs and check the rooms.</p>`,
   success: 'Some Lion University students are going to come back from finals to a present under their dorm tree!',
-  spawn: [22, 4, -Math.PI / 2],
+  spawn: [-14, 204, -Math.PI / 2],
   // jump points for Explore (test) mode
   explore: [
-    { name: 'Bus loop (start)', at: [22, 4] },
-    { name: 'BB doorway, Craven quad', at: [-173, 24.5], y: 0 },
-    { name: 'Craven vestibule', at: [-173, 29.5], y: 0 },
-    { name: 'Dorm corridor · 2nd floor', at: [-170, 33.8], y: 3.4 },
+    { name: 'Bus loop (start)', at: [-14, 204] },
+    { name: 'Chapel door', at: [0.5, 56], y: 0.9 },
+    { name: 'Rubenstein Library', at: [60, 168] },
+    { name: 'Old Chem and Reuben-Cooke', at: [196, 184] },
+    { name: 'West Union', at: [-108, 168] },
+    { name: 'Crowell gate', at: [-233, 184.6] },
+    { name: 'BB doorway, Craven quad', at: [-232.8, 207.5], y: 0 },
+    { name: 'Craven vestibule', at: [-232.8, 212.8], y: 0 },
+    { name: 'Dorm corridor · 2nd floor', at: [-229.8, 217.1], y: 3.4 },
   ],
-  bounds: [-252, -100, 230, 125],
+  bounds: [-345, -130, 262, 322],
   info: { kicker: 'Delivery 2 · Lion University, West Campus', facts: ['🕛 12:15 AM', '🌡️ −1 °C', '🌨️ Light snow', '⛪ Chapel tower, 64 m'] },
-  establish: { from: [90, 70, 90], via: [50, 40, 60], to: [26, 4, 8], look: [16, 40, -45], lookTo: [-40, 6, 10], dur: 9 },
+  establish: { from: [16, 62, 330], via: [-30, 48, 262], to: [-22, 5, 214], look: [0, 26, 60], lookTo: [-90, 6, 186], dur: 10 },
   build() {
     const B = new Builder();
     B.config = {
@@ -274,148 +181,120 @@ export default {
       ambience: ['wind'], ground: 'snow', floorSurface: 'tile',
     };
 
-    // ground: snowy lawns, ploughed stone walks
-    B.ground(900, 900, surface('lawn', { snow: 0.95, sparkle: 1 }));
-    const walkM = surface('pavers', { color: '#b8a890', scale: 3, snow: 0.35, sparkle: 0.6 });
-    const walk = (x0, z0, x1, z1) => {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), walkM);
-      m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, 0.02, (z0 + z1) / 2); m.receiveShadow = true; B.scene.add(m);
-      B.zone(x0, z0, x1, z1, 'stone', -0.5, 0.6);
-    };
-    // the main axis: chapel steps -> Duke statue -> bus loop -> Abele quad
-    walk(13, -33, 25, 120);
-    walk(-178, 6, 13, 10.5);        // residential quad cross walk, out to the chapel axis
-    walk(-140, -10, -136, 27);       // north-south walks across the residential quad
-    walk(-100, -10, -96, 27);
-    walk(-176, 22.5, -171, 27);      // to the BB door
-    walk(25, -26, 42, -22);          // to the front of Perkins
-    walk(25, 16, 225, 20);           // to Allen / Social Sciences / Soc Psych
-    // bus loop
-    const loop = new THREE.Mesh(new THREE.RingGeometry(9, 14, 48), surface('asphalt', { snow: 0.3 }));
-    loop.rotation.x = -Math.PI / 2; loop.position.set(mx(685), 0.025, mz(350)); B.scene.add(loop);
-    B.zone(mx(685) - 14, mz(350) - 14, mx(685) + 14, mz(350) + 14, 'stone', -0.5, 0.6);
-
-    // ---------------------------------------------- residential quads (orange on the map)
-    const RES = [
-      R(85, 248, 480, 278), R(285, 183, 312, 248), R(285, 183, 415, 210), R(388, 183, 415, 248),
-      R(85, 278, 110, 362), R(205, 230, 240, 362),
-      R(85, 362, 240, 390), R(307, 362, 630, 390),
-      R(90, 450, 272, 482), R(295, 390, 322, 482), R(395, 390, 422, 482), R(322, 455, 395, 482),
-      R(420, 440, 490, 470), R(490, 440, 630, 470), R(490, 470, 520, 545), R(585, 470, 630, 545), R(520, 518, 585, 548),
-      R(600, 390, 630, 440), R(485, 390, 520, 440),
-    ];
-    for (const r of RES) range(B, r, { eave: 11, litFrac: 0.4 });
-    // the Craven wing's interior section: exterior shell built separately below
-    range(B, [DORM.x0, DORM.z0, DORM.x1, DORM.z1], { eave: 11, solid: false, litFrac: 0.55, skip: (x, z) => Math.abs(x + 173) < 2.2 && z < 28 });
-    // entrance towers on the quads
-    tower(B, mx(240) - 3, mz(248) + 3, 7, 19);
-    tower(B, mx(465) + 4, mz(362) + 4, 7, 18);
-    tower(B, mx(110) - 3, mz(362), 6, 17);
-
-    // ---------------------------------------------- the Chapel quad
-    // Brodhead Center, Page Auditorium, the Bryan Center (stone base, flat roofs), Penn Pavilion
-    range(B, R(480, 240, 625, 288), { eave: 9, crenel: true, litFrac: 0.6 });
-    range(B, R(530, 160, 630, 215), { eave: 13, lancet: true, buttress: true, storeys: 2 });
-    range(B, R(455, 85, 520, 195), { eave: 8, crenel: true, litFrac: 0.3 });
-    range(B, R(305, 140, 430, 165), { eave: 5, crenel: true, litFrac: 0.7, glow: '#fff0d0' });
-    // Duke Chapel: nave, transepts, choir and the great tower at the south end
-    const CX = mx(675);
-    range(B, [CX - 6.5, mz(125), CX + 6.5, mz(205)], { eave: 18, lancet: true, buttress: true, storeys: 2, glow: '#ffb050', litFrac: 1, pitch: 0.55 });
-    range(B, [CX - 11.5, mz(150), CX + 11.5, mz(168)], { eave: 17, lancet: true, buttress: true, storeys: 2, glow: '#ffb050', litFrac: 1, pitch: 0.55 });
-    const stainedL = leadedGlass('#7e57c2', true);
-    for (let i = 0; i < 6; i++) for (const sx of [-1, 1]) {
-      const w = new THREE.Mesh(lancetGeo(2.2, 7.5), stainedL); w.position.set(CX + sx * 6.56, 7, mz(172) + i * 3.6); w.rotation.y = sx * Math.PI / 2; B.scene.add(w);
-    }
-    tower(B, CX, mz(205) + 4.6, 10, 50, { pin: 5, pinTop: 6, glow: '#ffd890' });
-    // the portal: limestone arch, oak doors, carved figures (niches)
-    const portal = new THREE.Shape(); portal.moveTo(-3.6, 0); portal.lineTo(3.6, 0); portal.lineTo(3.6, 9); portal.lineTo(-3.6, 9); portal.lineTo(-3.6, 0);
-    portal.holes.push(lancetShape(3.6, 7.2));
-    const pg = new THREE.ExtrudeGeometry(portal, { depth: 0.8, bevelEnabled: false });
-    const pm = new THREE.Mesh(pg, trimM()); pm.position.set(CX, 0, mz(205) + 9.6); B.scene.add(pm);
-    const doors = new THREE.Mesh(lancetGeo(3.6, 7.2), M.darkWood()); doors.position.set(CX, 0, mz(205) + 9.65); B.scene.add(doors);
-    for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) {
-      const st = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 1.1, 4, 8), trimM()); st.position.set(CX + sx * (2.5 + k * 0.01), 1.3 + k * 2.4, mz(205) + 10.5); B.scene.add(st);
-    }
-    wreath(B, CX, 8.2, mz(205) + 10.45);
-    B.lights(new THREE.Vector3(CX - 3.4, 9.3, mz(205) + 10.5), new THREE.Vector3(CX + 3.4, 9.3, mz(205) + 10.5), 16, 0.4);
-    // chapel steps / plaza and the James B. Duke statue
-    B.box(CX, 0, mz(205) + 12, 12, 0.25, 4, trimM(), { occlude: false, surf: 'stone' });
-    const sx0 = mx(685), sz0 = mz(272);
-    B.box(sx0, 0, sz0, 2.6, 1.6, 2.6, trimM(), { surf: 'stone' });
-    const bronze = surface('metal', { object: true, color: '#4a5a4a', metalness: 0.8, roughness: 0.7, scale: 0.6 });
-    const fig = new THREE.Group();
-    const coat = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.62, 1.9, 12), bronze); coat.position.y = 0.95; fig.add(coat);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), bronze); head.position.y = 2.15; fig.add(head);
-    const cane = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.2, 6), bronze); cane.position.set(0.5, 0.6, 0.2); cane.rotation.z = 0.15; fig.add(cane);
-    const hat = makeSantaHat(0.3); hat.position.y = 2.38; fig.add(hat);
-    fig.position.set(sx0, 1.6, sz0); fig.rotation.y = Math.PI; B.scene.add(fig);
-
-    // ---------------------------------------------- east: Perkins & Bostock, von der Heyden, Old Chem, Allen, Social Sciences, Soc Psych
-    range(B, R(735, 190, 880, 300), { eave: 14, lancet: true, buttress: true, litFrac: 0.55 });
-    range(B, R(800, 140, 1000, 190), { eave: 13, litFrac: 0.5 });
-    range(B, R(880, 190, 1000, 255), { eave: 12, crenel: true, litFrac: 0.4 });
-    tower(B, mx(760), mz(200), 8, 24);
-    range(B, R(1015, 140, 1080, 195), { eave: 12, crenel: true, litFrac: 0.6 });
-    range(B, R(860, 255, 950, 290), { eave: 6, crenel: true, litFrac: 0.85, glow: '#fff1d8' });
-    range(B, R(1015, 205, 1135, 300), { eave: 14, buttress: true, litFrac: 0.35 });
-    range(B, R(735, 355, 830, 410), { eave: 13, buttress: true, litFrac: 0.35 });
-    range(B, R(745, 410, 790, 470), { eave: 13, litFrac: 0.3 });
-    tower(B, mx(760), mz(360), 7, 21);
-    range(B, R(860, 360, 1020, 405), { eave: 14, buttress: true, litFrac: 0.3 });
-    range(B, R(1035, 360, 1140, 410), { eave: 15, buttress: true, litFrac: 0.3 });
-    tower(B, mx(1040), mz(365), 6.5, 22);
+    B.ground(1100, 1100, surface('lawn', { snow: 0.95, sparkle: 0.25 }), 0, 90);
+    buildCampus(B, {
+      gap: { x: CRAVEN_F, z: [DORM.z0 + OFF[1], DORM.z1 + OFF[1]] },
+      isDoor: ([x, , z]) => Math.abs(x + 232.8) < 3 && z < 212,
+    });
 
     // ---------------------------------------------- the Craven wing interior (house BB)
-    buildDorm(B);
+    placed(B, OFF[0], OFF[1], () => buildDorm(B));
 
-    // ---------------------------------------------- trees, lamps, benches
-    let seed = 11;
-    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    // residential quad oaks and magnolias
-    for (const [x, z] of [[-165, -2], [-150, 18], [-125, -3], [-112, 18], [-85, -1], [-80, 19], [-160, 14], [-120, 14]]) oak(B, x, z, 11 + rnd() * 5, Math.floor(rnd() * 1e6) + 1);
-    for (const [x, z] of [[-172, 0], [-128, 22], [-90, 12], [-145, -5]]) magnolia(B, x, z, 6 + rnd() * 2);
-    // Abele quad: double row of oaks along the lawn
-    for (let z = 32; z < 118; z += 12) { oak(B, 8, z, 13 + rnd() * 4, z * 7); oak(B, 30, z + 6, 13 + rnd() * 4, z * 13); }
-    for (const [x, z] of [[35, -32], [5, -30], [40, 5], [0, 0], [32, -8], [120, 10], [175, 15]]) oak(B, x, z, 12 + rnd() * 4, x * 31 + z);
-    // the forest that surrounds the campus
-    for (let i = 0; i < 90; i++) {
-      const side = i % 4;
-      const x = side === 0 ? -262 - rnd() * 40 : side === 1 ? 238 + rnd() * 40 : -260 + rnd() * 520;
-      const z = side === 2 ? -110 - rnd() * 40 : side === 3 ? 132 + rnd() * 40 : -100 + rnd() * 230;
-      if (rnd() < 0.5) B.fir(x, z, 12 + rnd() * 8); else oak(B, x, z, 13 + rnd() * 6, i * 97 + 5);
-    }
-    for (const [x, z] of [[-170, 8], [-150, 8], [-130, 8], [-110, 8], [-90, 8], [-70, 8], [-50, 8], [-30, 8], [-10, 8], [11, -20], [11, 0], [5, 30], [11, 60], [11, 90], [27, -20], [27, 40], [27, 70], [-177.5, 23.5], [-138, -8], [-138, 24], [-98, -8], [-98, 24], [60, 14], [110, 14], [160, 14], [200, 14], [40, -24]]) {
-      B.lamp(x, z, 3.8, '#ffe0a0', null, 8);
-    }
-    for (const [x, z, r] of [[-120, 4.5, 0], [-150, 12, Math.PI], [9, 12, Math.PI / 2], [29, 50, -Math.PI / 2], [-60, 12, Math.PI]]) bench(B, x, z, r);
-    for (const [x, z] of [[-176, 25.5], [-169.5, 25.5], [-60, -3], [-30, -3], [36, -30], [5, -36]]) B.bush(x, z, 1.0);
-    B.snowman(-118, 12);
-    B.snowman(20, 48);
+    furniture(B);
 
     // invisible campus limits
-    B.block(-262, 0, -110, -252, 30, 135);
-    B.block(230, 0, -110, 240, 30, 135);
-    B.block(-262, 0, -110, 240, 30, -100);
-    B.block(-262, 0, 125, 240, 30, 135);
+    B.block(-356, 0, -142, -346, 40, 334); B.block(262, 0, -142, 272, 40, 334);
+    B.block(-356, 0, -142, 272, 40, -132); B.block(-356, 0, 322, 272, 40, 334);
 
     // ---------------------------------------------- the tree: one of the second-floor rooms
-    for (const s of B._dormSpots) B.tree(s[0], s[1], 0, F2);
+    for (const s of B._dormSpots) B.tree(s[0] + OFF[0], s[1] + OFF[1], 0, F2);
 
     // ---------------------------------------------- campus security bears (if switched back on)
-    B.patrol([[-160, 8, 1], [-80, 8, 1]]);
-    B.patrol([[19, -30, 1], [19, 40, 1]]);
-    B.patrol([[-176, 34, 1], [-152, 34, 1]]);
+    B.patrol([[-220, 184, 1], [-120, 184, 1]]);
+    B.patrol([[-19, 110, 1], [-19, 200, 1]]);
+    B.patrol([[-235.8, 217.3, 1], [-211.8, 217.3, 1]]);
     return B;
   },
-  indoor(x, z, y) { return x > DORM.x0 && x < DORM.x1 && z > DORM.z0 && z < DORM.z1 && y < 8 ? 1 : 0; },
-  groundSurface() { return 'snow'; },
+  indoor(x, z, y) { const a = x - OFF[0], b = z - OFF[1]; return a > DORM.x0 && a < DORM.x1 && b > DORM.z0 && b < DORM.z1 && y < 8 ? 1 : 0; },
+  groundSurface(x, z) { return paved(x, z) || 'snow'; },
 };
+
+// Run a builder function, then shift everything it added by (dx, dz)
+function placed(B, dx, dz, fn) {
+  const n = B.scene.children.length, c = B.colliders.length, z = B.zones.length, h = B.hiding.length;
+  fn();
+  for (const o of B.scene.children.slice(n)) { o.position.x += dx; o.position.z += dz; }
+  for (const k of B.colliders.slice(c)) {
+    for (const v of [k.min, k.max]) { v.x += dx; v.z += dz; }
+    if (k.obb) { k.obb.cx += dx; k.obb.cz += dz; }
+    if (k.cyl) { k.cyl.x += dx; k.cyl.z += dz; }
+  }
+  for (const k of B.zones.slice(z)) { k.minX += dx; k.maxX += dx; k.minZ += dz; k.maxZ += dz; }
+  for (const k of B.hiding.slice(h)) { k.x += dx; k.z += dz; }
+}
+
+// ---------------------------------------------------------------- statue, trees, lamps, benches
+function furniture(B) {
+  let seed = 11;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  // James B. Duke, cane and cigar in hand, on his stepped plinth at the crossing of the lawn walks
+  const [sx, sz] = [0, 184.5], stone = trimM();
+  for (const [r0, r1, y0, y1] of [[2.3, 2.3, 0, 0.25], [1.75, 1.75, 0.25, 0.6], [1.25, 1.1, 0.6, 2.4], [1.4, 1.1, 2.4, 2.65], [1.0, 0.95, 2.65, 2.85]]) {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, y1 - y0, 8).toNonIndexed(), stone); m.geometry.computeVertexNormals(); m.rotation.y = Math.PI / 8; m.position.set(sx, (y0 + y1) / 2, sz); m.castShadow = true; B.scene.add(m);
+    B.cyl(sx, sz, r0, y0, y1, false, 'stone');
+  }
+  const bronze = surface('metal', { object: true, color: '#4a5a4a', metalness: 0.8, roughness: 0.7, scale: 0.6 });
+  const fig = new THREE.Group();
+  const part = (g, x, y, z, rx = 0, rz = 0) => { const m = new THREE.Mesh(g, bronze); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); m.castShadow = true; fig.add(m); return m; };
+  for (const s of [-1, 1]) { part(new THREE.CylinderGeometry(0.13, 0.11, 1.0, 10), s * 0.17, 0.5, 0); part(new THREE.BoxGeometry(0.18, 0.1, 0.38), s * 0.17, 0.05, 0.08); }
+  part(new THREE.CylinderGeometry(0.33, 0.46, 1.1, 14), 0, 1.25, 0); part(new THREE.SphereGeometry(0.36, 14, 10), 0, 1.78, 0);
+  part(new THREE.CapsuleGeometry(0.1, 0.62, 4, 8), -0.45, 1.45, 0.05, 0.1, -0.2); part(new THREE.CapsuleGeometry(0.1, 0.34, 4, 8), 0.46, 1.55, 0.08, -0.4, 0.35); part(new THREE.CapsuleGeometry(0.08, 0.36, 4, 8), 0.38, 1.72, 0.3, 0.5, 0.35); part(new THREE.SphereGeometry(0.09, 8, 6), 0.29, 1.98, 0.36);
+  part(new THREE.CylinderGeometry(0.1, 0.12, 0.2, 10), 0, 2.1, 0); part(new THREE.SphereGeometry(0.2, 16, 12), 0, 2.32, 0);
+  part(new THREE.CylinderGeometry(0.025, 0.025, 1.2, 6), -0.56, 0.6, 0.18);
+  const hat = makeSantaHat(0.26); hat.position.y = 2.42; fig.add(hat);
+  fig.position.set(sx, 2.85, sz); B.scene.add(fig);
+
+  const free = (x, z, r = 3) => !inBuilding(x, z, r) && !paved(x, z) && !paved(x + 1.2, z) && !paved(x - 1.2, z) && !paved(x, z + 1.2) && !paved(x, z - 1.2);
+  const tree = (x, z, h) => { if (free(x, z)) oak(B, x, z, h, Math.floor(rnd() * 1e6) + 1); };
+  // double rows of willow oaks down Abele Quad, east and west lawns
+  for (let z = 62; z < 104; z += 12) for (const x of [-29, 29]) tree(x, z, 15 + rnd() * 3);
+  for (let z = 110; z < 285; z += 13) for (const x of [-28, 29]) tree(x + rnd() * 2, z, 15 + rnd() * 4);
+  for (let x = -220; x < -45; x += 17) for (const z of [173, 194]) tree(x + rnd() * 5, z + rnd() * 5, 13 + rnd() * 5);
+  for (let x = 46; x < 225; x += 18) for (const z of [173, 196]) tree(x + rnd() * 5, z + rnd() * 5, 13 + rnd() * 5);
+  for (const [x, z] of [[-275, 172], [-262, 196], [-282, 196], [-180, 125], [-178, 240], [-85, 285], [-75, 238], [-130, 240], [85, 280], [160, 250], [-60, 82], [-110, 70], [75, 180]]) tree(x, z, 12 + rnd() * 4);
+  for (const [x, z] of [[-222, 164], [-146, 162], [-90, 162], [-205, 202], [-150, 206], [-110, 207], [34, 140], [70, 163], [112, 162], [160, 160], [75, 210], [160, 215]]) if (free(x, z, 2)) magnolia(B, x, z, 6 + rnd() * 2.5);
+  // Duke Forest and the wooded edges, thickest north of the Chapel
+  for (let i = 0; i < 420 && B._wood !== 170; i++) {
+    const x = -400 + rnd() * 720, z = -190 + rnd() * 580, out = x < -345 || x > 262 || z < -130 || z > 322;
+    const wood = (z < -45 && x > -75 && x < 80) || (x < -165 && z < 25 && x > -345) || (z > 280 && x > -45);
+    if (!(out || wood) || !free(x, z, 4)) continue;
+    B._wood = (B._wood || 0) + 1;
+    if (rnd() < 0.6) B.fir(x, z, 13 + rnd() * 9); else oak(B, x, z, 13 + rnd() * 7, i * 97 + 5, false);
+  }
+  // cast-iron lanterns along the surveyed walks
+  const lamps = [];
+  for (const [c, p] of campusData.ways) {
+    if (c !== 'footway' && c !== 'pedestrian') continue;
+    for (let i = 0; i < p.length - 1; i++) {
+      const [ax, az] = p[i], [bx, bz] = p[i + 1], L = Math.hypot(bx - ax, bz - az);
+      for (let k = 6; k < L; k += 12) {
+        const x = ax + (bx - ax) * k / L - (bz - az) / L * 2.3, z = az + (bz - az) * k / L + (bx - ax) / L * 2.3;
+        if (z < 50 || z > 280 || x < -305 || x > 235 || paved(x, z) || inBuilding(x, z, 1) || lamps.some((q) => Math.hypot(q[0] - x, q[1] - z) < 21)) continue;
+        lamps.push([x, z]);
+      }
+    }
+  }
+  for (const [x, z] of lamps) B.lamp(x, z, 3.8, '#ffe0a0', null, 8);
+  for (const [x, y, z] of B._lights || []) { const l = new THREE.PointLight('#ffd8a0', 22, 20, 1.5); l.position.set(x, y, z); B.scene.add(l); }
+  for (const [x, z, r] of [[-7, 178, Math.PI / 2], [7, 178, -Math.PI / 2], [-7, 191, Math.PI / 2], [7, 191, -Math.PI / 2], [-200, 180, 0], [-150, 188.5, Math.PI], [-100, 180, 0], [90, 180, 0], [150, 188.5, Math.PI]]) if (!paved(x, z)) bench(B, x, z, r);
+  // the Chapel tower is floodlit from the lawn
+  for (const x of [-20, 21]) {
+    const f = new THREE.SpotLight('#ffe2b4', 620, 0, 0.42, 0.7, 1.25);
+    f.position.set(x, 1.5, 96); f.target.position.set(0.5, 31, 42); B.scene.add(f, f.target);
+  }
+  // clipped hedges beside the lower lawn, and a garland on the Chapel door
+  for (let z = 222; z < 262; z += 2.6) for (const x of [-14.5, 14.5]) if (!paved(x, z)) B.bush(x, z, 0.9, null, '#2e5e34', z % 5 < 2.6);
+  for (const [x, z] of [[-236.2, 208.6], [-229.4, 208.6], [-28, 60], [28, 60]]) if (!paved(x, z)) B.bush(x, z, 0.9);
+  wreath(B, -0.4, 3, 46.45); wreath(B, 1.5, 3, 46.45);
+  B.lights(new THREE.Vector3(-3, 12.2, 48.2), new THREE.Vector3(4.1, 12.2, 48.2), 18, 0.5);
+  B.snowman(-196, 190); B.snowman(9, 170);
+}
 
 // ================================================================ house BB, Craven quad
 function buildDorm(B) {
   const { x0, x1, z0, z1 } = DORM;
   const stone = dukeStone();
-  const T = 0.5, H = 11;
+  const T = 0.5, H = 10.55;
   const door = [-174.2, -171.8];
   // exterior shell (thick Duke stone walls, the BB doorway in the north wall)
   B.wallX(z0 + T / 2, x0, x1, H, stone, [door], T);
@@ -430,7 +309,7 @@ function buildDorm(B) {
   for (const sx of [-1, 1]) {
     const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.2, 0.08, 6), trimM()); shield.rotation.x = Math.PI / 2; shield.position.set(-173 + sx * 1.35, 3.25, z0 - 0.2); B.scene.add(shield);
   }
-  const doorM = surface('planks', { color: '#c08040', scale: 0.8, physical: { clearcoat: 0.8, clearcoatRoughness: 0.2 } });
+  const doorM = G.oak();
   const leaf = new THREE.Mesh(new THREE.ExtrudeGeometry(lancetShape(2.3, 3.15), { depth: 0.08, bevelEnabled: false }), doorM);
   const hinge = new THREE.Group(); hinge.position.set(-174.15, 0, z0 - 0.05); B.scene.add(hinge);
   leaf.position.set(1.15, 0, 0); hinge.add(leaf); hinge.rotation.y = 1.35;
@@ -443,7 +322,7 @@ function buildDorm(B) {
   const lantern = new THREE.PointLight('#ffd8a0', 6, 9, 1.6); lantern.position.set(-173, 3.2, z0 - 1.2); B.scene.add(lantern);
 
   // ---- materials from the photos: yellow brick, white walls, terrazzo, blue soffit with a light strip
-  const yBrick = surface('ashlar', { color: '#f4dc8e', scale: 4.5, variation: 0.12 });
+  const yBrick = surface('ybrick', { variation: 0.12 });
   const white = surface('plaster', { color: '#f2f2f0' });
   const terrazzo = surface('marble', { color: '#d6d0c6', scale: 0.6, physical: { clearcoat: 0.7, clearcoatRoughness: 0.15 } });
   const blue = mat('#1f6f8f', { roughness: 0.6 });

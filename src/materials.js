@@ -30,6 +30,8 @@ export const SURFACES = {
   asphalt: { scale: 3.0, normal: 0.8 },
   pavers: { scale: 4.0, normal: 1.0 },
   ashlar: { scale: 3.2, normal: 1.2 },
+  dukestone: { scale: 2.6, normal: 1.0 },
+  ybrick: { scale: 1.5, normal: 0.8 },
   brick: { scale: 2.2, normal: 1.1 },
   plaster: { scale: 2.0, normal: 0.6 },
   planks: { scale: 1.8, normal: 0.8 },

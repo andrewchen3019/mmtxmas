@@ -73,7 +73,7 @@ export class Level {
 
     this.addApron(B);
     this.initLightPool();
-    mergeStatic(s, [...B.animated, this.sky]);
+    mergeStatic(s, [...B.animated, ...(B.prebuilt || []), this.sky]); // prebuilt: already batched in chunks
 
     this.weather = new Weather(s, 36);
     this.weather.set(this.cfg.weather, 1);

@@ -64,11 +64,12 @@ temperature, weather, guards and the briefing). Press **Start sneaking** when yo
    pencil-thin supertalls and brick walk-ups with water tanks. Take the low-rise lift from the lobby
    to the Sky Lounge on floor 20, cross the lounge to the penthouse lift and ride it to floor 49:
    the tree is in one of the four penthouses.
-2. **Lion University.** Duke University's West Campus, laid out from the campus map: the Chapel and
-   its tower, the Abele quad and bus loop, the residential quads of Duke stone, Brodhead, Perkins
-   Library, Allen, Social Sciences, Soc Psych and Old Chem. The tree is in a second-floor dorm room
-   in the Craven quad (house BB): through the gothic doorway, past the Magnolia Commons mural and
-   up the stairs.
+2. **Lion University.** Duke University's West Campus at 1:1 scale on its surveyed plan: the Chapel
+   with its cloisters and floodlit tower, Abele Quad and the James B. Duke statue, West Union, the
+   Crowell clock tower and twin-arched gate, Kilgo, Craven and Few quads, Rubenstein and Perkins
+   libraries, Old Chem, Allen, Social Sciences and Reuben-Cooke. The tree is in a second-floor dorm
+   room in Craven quad (house BB): walk down the long quad towards the clock tower, go in through the
+   gothic doorway on the left, past the Magnolia Commons mural and up the stairs.
 3. **Mount Roarfire Observatory.** Climb the volcano. Rivers of flowing lava wrap around it and the
    crater and the hottest pools erupt in lava fountains. Cross on railed bridges or jump the stepping
    stones. Lava sends you back to the last safe spot, and the guards won't step in it either.
@@ -104,6 +105,7 @@ src/worlddata.js    Overworld layout (destinations, city grid, campus, towns), g
 src/level.js        Stealth engine: player controller, collisions, bear AI and path-finding, camera, HUD
 src/builder.js      Helpers that levels use to lay out walls, bushes, lamps, terrain, patrols and tree spots
 src/levels/         The four scenes (city, university, volcano, mountain) and shared props
+src/levels/duke/    West Campus: gothic building kit, buildings and Chapel, surveyed footprints
 src/models.js       Procedural models (bear guards, Santa hats, Christmas trees, presents) and the GLB loading
 src/weather.js      Snow, blizzard, rain, embers, sand and frost particles
 src/audio.js        Small WebAudio synth for bells, music and alerts
@@ -114,12 +116,16 @@ src/render.js       Post-processing pipeline, quality levels and automatic quali
 src/flora.js        Fir trees and shrubs made of needle and leaf cards
 public/textures/    Texture sets (colour, normal, AO/roughness/height)
 tools/gen_textures.py  Generates most of the texture sets (Python with numpy, scipy and Pillow)
+tools/gen_duke_stone.py  Generates the Duke stone texture (dukestone_*)
 tools/gen_world.py  Generates the overworld map: colour, night lights, normals and heights
 ```
 
 **Texture credits.** Most textures are generated procedurally by `tools/gen_textures.py`. The ice
 set is *Ice002* from ambientCG (CC0). The water normals, lava, cloud and moon textures come from the
 three.js examples (MIT).
+
+**Map credits.** Building footprints and paths in `src/levels/duke/campus.json` come from Overture
+Maps, © OpenStreetMap contributors, Overture Maps Foundation, available under the ODbL.
 
 The `.glb` models were exported from the supplied Blender files with Blender's glTF exporter.
 Mini Fergs was decimated to 35% to keep the download small.
