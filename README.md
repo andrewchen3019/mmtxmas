@@ -71,8 +71,10 @@ temperature, weather, guards and the briefing). Press **Start sneaking** when yo
    twin-turreted Davison Building. The lawn below the clock
    tower is raised on a terrace, reached by central steps or through an archway at either side. Façades, stonework, bluestone walks and planting were checked against
    street-level panoramas. The tree is in a second-floor dorm
-   room in Craven quad (house BB): walk down the long quad towards the clock tower, climb the steps to the raised lawn, go in through the
-   gothic doorway on the left, past the Magnolia Commons mural and up the stairs.
+   room in House F of the Craven quad: walk down the long quad towards the clock tower, climb the steps
+   to the raised lawn, go in through the gothic doorway marked F on the left and take the stairs at the
+   far end of the corridor. Craven follows its floor plans (`tools/gen_craven.py` turns the plan PDF into
+   `src/levels/duke/craven.json`); the first two floors of houses E and F can be explored.
 3. **Mount Roarfire Observatory.** Climb the volcano. Rivers of flowing lava wrap around it and the
    crater and the hottest pools erupt in lava fountains. Cross on railed bridges or jump the stepping
    stones. Lava sends you back to the last safe spot, and the guards won't step in it either.

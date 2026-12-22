@@ -11,6 +11,7 @@ import {
   G, Batch, frame, pickGlass, glassMat, archFill, archBand, archPts, mullioned, traceried, crenels, buttress, octagon,
   pinnacle, archWall, chimney, gable, wallDormer, doorway, porch, loggia, wallLantern,
 } from './gothic.js';
+import { buildCraven, outline as CRAVEN, GATE, DOORS as CRAVEN_DOORS, UP } from './craven.js';
 
 // Davison Building closes the east quad. It is missing from the footprint data, so its outline is
 // placed from satellite imagery and its tower front from street-level panoramas.
@@ -19,8 +20,8 @@ data.buildings.push({ name: 'Davison Building', holes: [], pts: [[243.4, 150], [
 // The west end stands on a terrace: the lawn below the clock tower and everything beyond it is a
 // flight of steps higher than the rest of the quad. A retaining wall holds its east edge, with
 // steps in the middle and an archway over a stair at either end.
-export const UP = 1.5;
-const EDGE = -185.4, BAND = [148.5, 224.6], RAMP = [-236, -210]; // outside the quad the ground slopes up instead
+export { UP };
+const EDGE = -185.4, BAND = [148.5, 218], RAMP = [-236, -210]; // outside the quad the ground slopes up instead
 export function groundHeight(x, z) {
   if (x > EDGE) return 0;
   if ((z > BAND[0] && z < BAND[1]) || x <= RAMP[0]) return UP;
@@ -30,7 +31,7 @@ export function groundHeight(x, z) {
 }
 // does the part of the residential quads at this point stand on the terrace?
 const onTerrace = (x, z) => x < -214 || (x < -190 && z > 147 && z < 225.5);
-const ARCHES = [[-195.42, 205.35, -185.59, 210.6, 207.6], [-192.12, 164.54, -185.16, 168.84, 166.4]]; // x0, z0, x1, z1, centre of the passage
+const ARCHES = [GATE, [-192.12, 164.54, -185.16, 168.84, 166.4]]; // x0, z0, x1, z1, centre of the passage
 { // the two archway blocks are built separately, so take them out of the ranges' footprints
   const cut = (name, gone, add) => {
     const b = data.buildings.find((q) => q.name === name), is = (p, q) => Math.abs(p[0] - q[0]) < 0.01 && Math.abs(p[1] - q[1]) < 0.01;
@@ -39,12 +40,18 @@ const ARCHES = [[-195.42, 205.35, -185.59, 210.6, 207.6], [-192.12, 164.54, -185
     b.pts.splice(at, 0, ...add);
   };
   cut('res1', [[-192.12, 164.54], [-192.12, 168.84], [-185.16, 168.84]], [[-185.16, 164.54]]);
-  cut('res2', [[-185.59, 205.35], [-195.42, 205.35]], []);
+  // Craven has its own model, built from its floor plans; what is left of this footprint is Crowell's
+  // south wing (with the low link to house F) and Few Quad
+  const i2 = data.buildings.findIndex((q) => q.name === 'res2'), P = data.buildings[i2].pts, from = (x, z) => P.findIndex((p) => Math.abs(p[0] - x) < 0.01 && Math.abs(p[1] - z) < 0.01);
+  data.buildings.splice(i2, 1,
+    { name: 'res2', kind: 'res', holes: [], pts: [...P.slice(0, from(-244.21, 227.94) + 1), [-244.21, 220.2], [-236.6, 220.2], [-236.6, 212.2], [-241.8, 212.2], ...P.slice(from(-241.8, 190.65))] },
+    { name: 'res2', kind: 'res', holes: [], pts: [...P.slice(from(-86.88, 222.31), from(-86.21, 212.8)), [-86.88, 212.8]] },
+    { name: 'craven', kind: 'res', holes: CRAVEN.slice(1), pts: CRAVEN[0] });
   // and lead the walks through the arches and to the foot of the stairs
   const near = (p, x, z) => Math.hypot(p[0] - x, p[1] - z) < 0.6;
   for (const w of data.ways) {
     const p = w[1], S = (q) => near(q, -185.7, 205.5), N = (q) => near(q, -184.7, 162.5), gate = p.some((q) => near(q, -238.2, 184.6));
-    w[1] = p.flatMap((q) => (S(q) ? (gate ? [[-197, 207.6], [-185.6, 207.6]] : [[-181, 206.6]]) : N(q) ? (gate ? [[-185.6, 166.4], [-194, 166.4]] : [[-181, 166.4]]) : [q]));
+    w[1] = p.flatMap((q) => (S(q) ? (gate ? [[-193.5, 203.4], [-185.6, 203.4]] : [[-181, 203.4]]) : N(q) ? (gate ? [[-185.6, 166.4], [-194, 166.4]] : [[-181, 166.4]]) : [q]));
   }
 }
 
@@ -72,17 +79,14 @@ const SPEC = {
     eave: 10.6,
     wings: [
       [-299.4, 148.7, -289.4, 179.6, 'z'], [-299.4, 189.6, -289.4, 219.4, 'z'], [-299.4, 179.6, -288.5, 189.6, 'x'], [-250.6, 140.5, -240.2, 179.7, 'z'], [-250.5, 190.7, -241.8, 227.9, 'z'],
-      [-288.5, 204.6, -250.6, 215, 'x'], [-241.8, 210.4, -190.5, 225, 'x'], [-190.5, 210.4, -78.9, 225, 'x'], [-79, 214.5, -41.6, 224.8, 'x'], [-51.8, 212.4, -41.6, 259.2, 'z'],
-      [-195.4, 210.4, -185.6, 225, 'z'], [-174, 208.5, -162.7, 227.8, 'z'], [-132.4, 212.1, -121.7, 227.6, 'z'], [-108.5, 222.3, -96.8, 251.9, 'z'],
-      [-207.3, 225, -198, 272.1, 'z'], [-163, 225, -153.2, 273.3, 'z'], [-207.3, 258.7, -150.5, 270.1, 'x'],
+      [-288.5, 204.6, -250.6, 215, 'x'], [-244, 212.2, -235.5, 220.2, 'x'], [-79, 214.5, -41.6, 224.8, 'x'], [-51.8, 212.4, -41.6, 259.2, 'z'],
       [-240.2, 147.4, -182.2, 158.9, 'x'], [-233.1, 145.7, -223.8, 158.9, 'z'], [-172.5, 143, -115, 153.9, 'x'], [-163.3, 96.6, -151.2, 160, 'z'],
       [-128.1, 137.5, -117.7, 157.2, 'z'], [-208.8, 97.6, -196.1, 147, 'z'], [-212, 100, -151.2, 110.7, 'x'],
     ],
     towers: [
       [-193.5, 146.7, -182.3, 158.9, 18, {}],                 // Kilgo
-      [-104.5, 214.3, -96.8, 222.4, 17, {}], [-86.2, 212.8, -78.8, 224.8, 17, {}], // the pair on the south range
+      [-86.2, 212.8, -78.8, 224.8, 17, {}],
       [-51.8, 246.5, -41.6, 259.2, 22, { turrets: true }],    // Few
-      [-193, 258.7, -182.6, 270.1, 17, {}],                   // Craven
     ],
   },
   res3: {
@@ -125,13 +129,13 @@ const SPEC = {
 
 // doorways: the nearest wall bay to each point gets a carved entrance
 const DOORS = [
-  [-168.3, 208.3], [-127, 212], [-60, 214.3], [-228.5, 159], [-165.4, 160], [-122.8, 157.3], [-299.5, 170], [-289, 198], [-270, 215], [-268, 164.5],
-  [-268, 204.5], [-250.6, 172], [-203, 272.2], [-158, 273.4], [-103.8, 252], [-41.5, 235], [-262, 270.7], [-131, 270.3], [-105, 317.6],
+  [-60, 214.3], [-228.5, 159], [-165.4, 160], [-122.8, 157.3], [-299.5, 170], [-289, 198], [-270, 215], [-268, 164.5],
+  [-268, 204.5], [-250.6, 172], [-41.5, 235], [-262, 270.7], [-131, 270.3], [-105, 317.6],
   [-70, 154], [-58, 157.2], [-41.3, 126], [-36.3, 106], [-28.7, 87], [-39, 91.6], [60.5, 157], [36.2, 108], [46.4, 160.3], [92, 161.6], [118, 155.1], [102, 161.6], [202.2, 159.1], [178, 164.9], [222, 165.2],
   [44, 214.1], [39.3, 240], [112, 214.7], [134.6, 209.9], [196, 211.3], [220, 203.8], [32.6, 79], [48, 93.4], [191.6, 116.6], [145.8, 88], [-60, 72.4],
 ];
 
-export const nearDoor = (x, z, r) => DOORS.some(([a, b]) => Math.hypot(a - x, b - z) < r) || Math.hypot(x - 244, z - 184.8) < 5;
+export const nearDoor = (x, z, r) => [...DOORS, ...CRAVEN_DOORS, [-198.9, 210.4], [-223.5, 210.4]].some(([a, b]) => Math.hypot(a - x, b - z) < r) || Math.hypot(x - 244, z - 184.8) < 5;
 // Entrances with a projecting porch or a loggia, and faces modelled by hand (matched by a point on them)
 const PORCHES = [[196, 211.4], [112, 214.8]];
 const near = (F, x, z, e = 0.8) => { const u = (x - F.x) * F.rx + (z - F.z) * F.rz; return Math.abs((x - F.x) * F.nx + (z - F.z) * F.nz) < e && u > 0 && u < F.L; };
@@ -139,11 +143,12 @@ const FACES = [[[202.2, 159.1], oldChemFront], [[244, 184.8], davisonFront], [[2
 
 SPEC.res2 = SPEC.res1; // the two gates split the long range in two
 
-export function buildCampus(B, o) {
+export function buildCampus(B) {
   const T = new Batch();
-  T.B = B;
-  for (const b of data.buildings) building(B, T, b, SPEC[b.name] || {}, o);
-  lifted(B, T, UP, () => { crowellTwinGate(B, T); crowellClockTower(B, T); for (const a of ARCHES) archBlock(B, T, a); });
+  T.B = B; B._T = T;
+  for (const b of data.buildings) if (b.name !== 'craven') building(B, T, b, SPEC[b.name] || {});
+  buildCraven(B, T);
+  lifted(B, T, UP, () => { crowellTwinGate(B, T); crowellClockTower(B, T); archBlock(B, T, ARCHES[1]); });
   terraceEdge(B, T);
   chapel(B, T);
   grounds(B, T);
@@ -160,7 +165,7 @@ function lifted(B, T, dy, fn) {
 }
 
 // ---------------------------------------------------------------- one building from its footprint
-function building(B, T, b, sp, o) {
+function building(B, T, b, sp) {
   const eave = sp.eave ?? 10.5, style = sp.style || 'house', mine = (r) => !/^res[12]$/.test(b.name) || inB(b, (r[0] + r[2]) / 2, (r[1] + r[3]) / 2) || (r[1] === 179.6 && b.name === 'res1');
   const wings = (sp.wings || []).filter(mine), towers = (sp.towers || []).filter(mine);
   const wallM = style === 'brick' ? G.brick() : style === 'concrete' ? G.concrete() : G.stone(), t = G.trim();
@@ -170,14 +175,7 @@ function building(B, T, b, sp, o) {
   const rings = [b.pts, ...b.holes];
   for (const ring of rings) for (let i = 0; i < ring.length; i++) {
     const a = ring[i], c = ring[(i + 1) % ring.length], F = frame(a, c), L = F.L, inner = F.at(L / 2, 0, -1), base = F.y = baseAt(inner[0], inner[2]);
-    // the stretch of wall in front of the walk-in dorm is left out (the dorm builds its own)
-    const g = o.gap, skip = Math.abs(F.rx) > 0.99 && g.z.some((z) => Math.abs(a[1] - z) < 0.3) && Math.min(a[0], c[0]) < g.x[0] && Math.max(a[0], c[0]) > g.x[1];
-    const U = (x) => (x - a[0]) / F.rx, spans = skip ? [[0, Math.min(U(g.x[0]), U(g.x[1]))], [Math.max(U(g.x[0]), U(g.x[1])), L]] : [[0, L]];
-    if (skip && base) { // foundation under the dorm where the ground outside falls away
-      const e = spans.flat().slice(1, 3), q = F.at((e[0] + e[1]) / 2, 0, -0.5), hx = (e[1] - e[0]) / 2;
-      F.quad(T, wallM, e[0], e[1], -base, 0.02); F.box(T, t, e[0], e[1], -0.12, 0.02, 0, 0.12);
-      B.block(q[0] - hx, 0, q[2] - 0.5, q[0] + hx, base, q[2] + 0.5, true, 'stone');
-    }
+    const spans = [[0, L]];
     for (const [u0, u1] of spans) {
       // solid: a thick strip just inside the wall face
       const p = F.at((u0 + u1) / 2, 0, -0.5), l = u1 - u0;
@@ -202,7 +200,7 @@ function building(B, T, b, sp, o) {
       }
     } else { F.box(T, style === 'glass' ? G.lead() : t, 0, L, eave - 0.1, eave + 0.7, -0.4, 0.25, true); }
     const own = FACES.find(([q]) => near(F, q[0], q[1], 0.3));
-    if (own) own[1](T, F, eave); else windows(T, F, b, sp, sp.face ? sp.face(F) : style, eave, skip, o);
+    if (own) own[1](T, F, eave); else windows(T, F, b, sp, sp.face ? sp.face(F) : style, eave);
   }
   // roof deck over the whole footprint
   const sh = new THREE.Shape(b.pts.map(([x, z]) => new THREE.Vector2(x, -z)));
@@ -236,7 +234,7 @@ function building(B, T, b, sp, o) {
   }
 }
 
-function windows(T, F, b, sp, style, eave, skip, o) {
+function windows(T, F, b, sp, style, eave) {
   const L = F.L;
   if (L < 2.3) return;
   const onDoor = (u) => DOORS.some(([x, z]) => { const p = F.at(u, 0, 0); return Math.hypot(p[0] - x, p[2] - z) < 2.6; });
@@ -253,7 +251,7 @@ function windows(T, F, b, sp, style, eave, skip, o) {
       const u = (i + 0.5) * p;
       for (let f = 0; f < st; f++) {
         const y = 1.15 + f * 3.4;
-        if (f === 0 && (onDoor(u) || (skip && o.isDoor(F.at(u, 0, 0))))) continue;
+        if (f === 0 && onDoor(u)) continue;
         if (front && n === 3 && i !== 1) { mullioned(T, F, u, y, 0.75, 1.6, 1, glass, { hood: f === 0 }); continue; }
         if (front && style === 'house' && i === (n >> 1) && f === 1) { oriel(T, F, u, y - 0.25, Math.min(3, p * 0.75), 3.4 + 1.9, glass); continue; }
         if (front && style === 'house' && i === (n >> 1) && f === 2) continue; // covered by the oriel
@@ -694,11 +692,12 @@ function grounds(B, T) {
   ribbon([[-7, 51.5], [8, 51.5]], 7, stone, 0.034, 'stone');
   ribbon([[-17, 92.4], [17.5, 92.4]], 8.6, stone, 0.034, 'stone');
   ribbon([[-15, 107], [15, 107]], 13, tar, 0.026, 'stone');
-  // the paved apron and carriage drive south of the crossing lawns, and the walk to House BB
+  // the paved apron and carriage drive south of the crossing lawns
   ribbon([[-19, 205], [19, 205]], 8, stone, 0.03, 'stone');
-  ribbon([[-232.8, 206.3], [-232.8, 210]], 4, stone, 0.035, 'stone');
   // walks round the raised lawn: across the foot of the clock tower and along both ranges to the arches
-  ribbon([[-237, 163.5], [-237, 206.8], [-197, 207.6]], 2.2, stone, 0.032, 'stone');
+  ribbon([[-237, 163.5], [-237, 206.8], [-199, 206.6], [-195, 203.6], [-186, 203.4]], 2.2, stone, 0.032, 'stone');
+  for (const x of [-198.87, -223.45]) ribbon([[x, 206.7], [x, 209.6]], 2, stone, 0.034, 'stone'); // to the doors of houses E and F
+  ribbon([[-189.3, 203.4], [-189.3, 187.6], [-187, 187.6]], 2, stone, 0.033, 'stone');
   ribbon([[-237, 163.5], [-194, 166.4]], 2, stone, 0.031, 'stone');
   ribbon([[-187.2, STEPS_Z], [-181, STEPS_Z]], 2.9, stone, 0.03, 'stone');
 }

@@ -293,7 +293,7 @@ export function gable(T, [x0, z0, x1, z1], eave, o = {}) {
       F.box(T, trim, s ? span - 0.35 : -0.15, s ? span + 0.15 : 0.35, -0.6, 0.15, -0.4, 0.18); // kneeler
     }
     const f = p(span / 2, rise + k + 0.15, -0.17);
-    octagon(T, trim, f[0], f[2], 0.16, f[1], f[1] + 0.6); octagon(T, trim, f[0], f[2], 0.26, f[1] + 0.6, f[1] + 0.8, 0.26, trim); octagon(T, trim, f[0], f[2], 0.2, f[1] + 0.8, f[1] + 1.4, 0);
+    if (o.finial !== false) octagon(T, trim, f[0], f[2], 0.16, f[1], f[1] + 0.6), octagon(T, trim, f[0], f[2], 0.26, f[1] + 0.6, f[1] + 0.8, 0.26, trim), octagon(T, trim, f[0], f[2], 0.2, f[1] + 0.8, f[1] + 1.4, 0);
     if (o.attic !== false && span > 5) {
       const g = () => pickGlass('rect', o.rnd || Math.random, 0.5);
       traceried(T, F, span / 2, rise * 0.22, span > 9 ? 1.7 : 1.1, Math.min(2.6, rise * 0.55), 2, g);
@@ -318,7 +318,7 @@ export function wallDormer(T, F, u, eave, slope, glass, w = 2.7) {
   const D = new Face(F.x + F.nx * e, F.y + eave, F.z + F.nz * e, F.rx, F.rz, F.L);
   mullioned(T, D, u, 0.35, 1.35, 1.45, 2, glass);
 }
-// Doorway like House BB: moulded pointed arch in a square limestone frame, shields, oak leaves, lantern
+// Residential doorway: moulded pointed arch in a square limestone frame, shields, oak leaves, lantern
 export function doorway(T, F, u, o = {}) {
   const t = G.trim(), w = o.w ?? 1.9, h = o.h ?? 3.0, W = w / 2 + 0.75, H = h + 0.65;
   archFill(T, F, G.oak(), u, 0, w, h, 0.03);
