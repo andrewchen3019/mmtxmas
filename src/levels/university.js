@@ -1,4 +1,4 @@
-// Scene 2: Lion University, a 1:1 rebuild of Duke University's West Campus on its surveyed plan
+// Scene 2: Duke University, a 1:1 rebuild of its West Campus on its surveyed plan
 // (see duke/campus.js): the Chapel at the head of Abele Quad, Crowell, Kilgo, Craven and Few quads
 // and West Union to the west, the libraries, Old Chem, Allen, Social Sciences and Reuben-Cooke to
 // the east. The tree is in a dorm room on the second floor of Craven House F.
@@ -60,12 +60,12 @@ function magnolia(B, x, z, h = 7, y = B.groundAt(x, z)) {
 // ---------------------------------------------------------------- the level
 export default {
   id: 'uni',
-  title: 'Lion University',
+  title: 'Duke University',
   objective: 'Find the Christmas tree in a second-floor dorm room in House F of the Craven quad and leave a present.',
-  briefing: `<p>Snow is settling on the Duke stone of <b>Lion University</b>'s West Campus. The Chapel tower glows over the quad.</p>
+  briefing: `<p>Snow is settling on the Duke stone of <b>Duke University</b>'s West Campus. The Chapel tower glows over the quad.</p>
     <p>The tree is in a <b>dorm room on the second floor of House F in the Craven quad</b>, at the far west end of the residential quad.
     Climb the steps to the raised lawn below the clock tower, find the gothic doorway marked <b>F</b> on the left, take the stairs at the far end of the corridor and check the rooms.</p>`,
-  success: 'Some Lion University students are going to come back from finals to a present under their dorm tree!',
+  success: 'Some Duke University students are going to come back from finals to a present under their dorm tree!',
   spawn: [-14, 204, -Math.PI / 2],
   // jump points for Explore (test) mode
   explore: [
@@ -80,7 +80,7 @@ export default {
     { name: 'House F · 2nd floor corridor', at: [-214, 215.65], y: FLOOR[2] },
   ],
   bounds: [-345, -130, 262, 322],
-  info: { kicker: 'Delivery 2 · Lion University, West Campus', facts: ['🕛 12:15 AM', '🌡️ −1 °C', '🌨️ Light snow', '⛪ Chapel tower, 64 m'] },
+  info: { kicker: 'Delivery 2 · Duke University, West Campus', facts: ['🕛 12:15 AM', '🌡️ −1 °C', '🌨️ Light snow', '⛪ Chapel tower, 64 m'] },
   establish: { from: [16, 62, 330], via: [-30, 48, 262], to: [-22, 5, 214], look: [0, 26, 60], lookTo: [-90, 6, 186], dur: 10 },
   build() {
     const B = new Builder();

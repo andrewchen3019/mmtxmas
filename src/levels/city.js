@@ -107,7 +107,7 @@ export default {
     this._tower = buildTower(B, TX, TZ);
     // the wedge-shaped podium buildings of the site plan, tucked up against the bridge
     wedge(B, [[-14, -6.5, 9], [-3.3, -6.5, 7.4], [17, -34.2, 13.5], [-14, -34.2, 11]], { seed: 1, sign: { text: "FROSTY'S MARKET", x: -8.7, y: 3.6, z: -6.24, w: 8 } });
-    wedge(B, [[16.8, -5.5, 7], [45.5, -5.5, 12.5], [45.5, -43.5, 21]], { seed: 2, sign: { text: 'LION UNIVERSITY · DOWNTOWN', x: 31, y: 5.6, z: -5.2, w: 13 } });
+    wedge(B, [[16.8, -5.5, 7], [45.5, -5.5, 12.5], [45.5, -43.5, 21]], { seed: 2, sign: { text: 'DUKE UNIVERSITY · DOWNTOWN', x: 31, y: 5.6, z: -5.2, w: 13 } });
     wedge(B, [[19.6, -38, 15], [45, -74, 25], [19.6, -74, 21]], { seed: 3, style: 'resi', storey: 3.0, bay: 4 });
 
     // ------------------------------------------------ the elevated highway, on concrete piers

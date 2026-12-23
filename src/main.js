@@ -32,7 +32,7 @@ const game = {
   delivered: new Set(),
   health: HEALTH.max, // full again in every scene
   potions: 0,        // health potions Fergs carries, from scene to scene
-  jolly: JOLLY.start, // the Jolly gun's ammunition, carried between the sleigh and the scenes
+  jolly: JOLLY.start, // the Jolly Blaster's ammunition, carried between the sleigh and the scenes
   coins: 0,
   bearsBeaten: 0,
   deaths: 0,
@@ -106,7 +106,7 @@ const game = {
       title: def.title,
       facts: [...(info.facts || []), guards],
       body: def.briefing + `<div class="keys"><kbd>W A S D</kbd> move · <kbd>Shift</kbd> sneak · <kbd>Space</kbd> jump · <kbd>E</kbd> place the present · mouse to look (click to lock)<br>
-        <b>Click</b> or <kbd>F</kbd> to fire the Jolly gun. Each shot costs ${JOLLY.shot} jollyness, a 🪙 Jolly coin gives ${JOLLY.coin}.<br>
+        <b>Click</b> or <kbd>F</kbd> to fire the Jolly Blaster. Each shot costs ${JOLLY.shot} jollyness, a 🪙 Jolly coin gives ${JOLLY.coin}.<br>
         ❤️ Each hit from a bear's Grinch gun takes ${HEALTH.grinch} health. 🧪 Potions are stored, and used by themselves below ${HEALTH.drinkBelow} health (+${HEALTH.potion}).<br>
         🔔 Your <b>Jingle sense</b> rings faster near the hidden tree. 👂 Guards see all round, hear your gun and call each other for help. Hide in bushes, or use walls.</div>`,
       buttons: [
@@ -206,7 +206,7 @@ const game = {
     const mins = Math.round((performance.now() - this.startTime) / 60000);
     audio.success();
     ui.overlay('🎅 Merry Christmas, Animal Land! 🎄', `
-      <p>Every present has been delivered! Mew Mew Tower, Lion University, Big Lion's Volcano and
+      <p>Every present has been delivered! Mew Mew Tower, Duke University, Big Lion's Volcano and
       Pika's Castle will all wake up to a surprise under their Christmas trees.</p>
       <p>The bear security guards never figured out who did it… 🐻🎅</p>
       <p>Mini Fergs flies the Mew Mew sleigh home across the starry sky.</p>
@@ -237,9 +237,9 @@ async function boot() {
     <p>It's Christmas Eve in <b>Animal Land</b>, and Mini Fergs the frog has a sleigh full of presents!</p>
     <p>Fly the Mew Mew sleigh high above the snowy countryside and click the glowing red beacons on the ground to land.
     At each place, sneak past the <b>bear security guards</b>, find the hidden <b>Christmas tree</b> and leave a present under it.</p>
-    <p>🪙 Collect <b>Jolly coins</b> in the sky and on foot to raise your <b>jollyness</b>, which your Jolly gun
+    <p>🪙 Collect <b>Jolly coins</b> in the sky and on foot to raise your <b>jollyness</b>, which your Jolly Blaster
     uses as ammunition. The bears' Grinch guns drain your ❤️ <b>health</b>: pick up 🧪 potions, because at 0 you have to restart the scene!</p>
-    <p>🏙️ Mew Mew Tower &nbsp; 🎓 Lion University &nbsp; 🌋 Big Lion's Volcano &nbsp; 🏰 Pika's Castle</p>
+    <p>🏙️ Mew Mew Tower &nbsp; 🎓 Duke University &nbsp; 🌋 Big Lion's Volcano &nbsp; 🏰 Pika's Castle</p>
     <div class="controls">
       <kbd>W / S</kbd><span>Throttle up / down</span>
       <kbd>A / D</kbd><span>Bank left / right to turn</span>

@@ -1,5 +1,5 @@
 // Fergs' two numbers. Health: Grinch guns drain it, potions restore it, and at 0 he dies. Jollyness:
-// the Jolly gun's ammunition, collected as Jolly coins. This file holds the rules, the coins and
+// the Jolly Blaster's ammunition, collected as Jolly coins. This file holds the rules, the coins and
 // potions, the guns' bolts and their splashes.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -9,8 +9,8 @@ import { sparkTexture } from './materials.js';
 export const JOLLY = {
   start: 100, max: 200,
   coin: 5,        // gained per Jolly coin
-  shot: 2,        // spent per Jolly gun shot
-  bearHits: 5,    // Jolly gun hits it takes to defeat a bear
+  shot: 2,        // spent per Jolly Blaster shot
+  bearHits: 5,    // Jolly Blaster hits it takes to defeat a bear
   bearCoins: 5,   // coins a defeated bear drops: the shots it took and then some
 };
 export const HEALTH = {
@@ -116,9 +116,9 @@ export class Coins {
   }
 }
 
-// ---------------------------------------------------------------- the Jolly gun
+// ---------------------------------------------------------------- the Jolly Blaster
 // A toy blaster: candy-cane barrel, holly-green body, gold star. Points along +Z, grip at the origin.
-export function makeJollyGun() {
+export function makeJollyBlaster() {
   const g = new THREE.Group();
   const add = (geo, m, x, y, z, rx = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = true; g.add(o); return o; };
   const red = mat('#d81f2a', { roughness: 0.35 }), white = mat('#fff6e8', { roughness: 0.35 }), green = mat('#1f7a3a', { roughness: 0.4 }), gold = mat('#ffc21a', { roughness: 0.3, metalness: 0.6 });

@@ -233,7 +233,7 @@ for k in range(5):
     s = (MTN[0] + np.cos(a) * 200, MTN[1] + np.sin(a) * 200)
     skiruns.append(downhill(s, steps=90, step=45, meander=0.5, seed=70 + k, goal=(MTN[0] + 3800, MTN[1] + 1200)))
 
-# Lion University campus: chapel + quads of gothic buildings (shared with the 3D model)
+# Duke University campus: chapel + quads of gothic buildings (shared with the 3D model)
 campus = []
 cx, cz = UNI
 campus.append({'x': cx, 'z': cz - 120, 'w': 30, 'd': 80, 'h': 26, 'kind': 'chapel'})

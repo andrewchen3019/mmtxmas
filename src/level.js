@@ -13,7 +13,7 @@ import { ColliderGrid, touches, pushOut, rayCollider, closest, topUnder } from '
 import { Footprints } from './footprints.js';
 import { Burn } from './burn.js';
 import { BearTalk, CALLSIGNS } from './bearTalk.js';
-import { JOLLY, HEALTH, Coins, potionLook, Bolts, makeJollyGun, strike } from './jolly.js';
+import { JOLLY, HEALTH, Coins, potionLook, Bolts, makeJollyBlaster, strike } from './jolly.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
@@ -31,7 +31,7 @@ const BEAR = {
   sight: [13, 22], alertSight: [26, 40], // metres they see, all round: [indoors, outdoors], and once alerted
   standOff: 8, // closer than this they side-step instead of closing in
   burst: 3, reload: 1.35, // shots in a burst, and seconds between bursts
-  hearing: 20, radio: 30, // how far a Jolly gun is heard, and how near a squad must be to answer a call
+  hearing: 20, radio: 30, // how far a Jolly Blaster is heard, and how near a squad must be to answer a call
 };
 
 // a bear's health bar, floating over its head
@@ -128,9 +128,9 @@ export class Level {
     this.burn = new Burn(s, this.fergs, P.height);
     this.lightSpecs.push({ src: this.burn.light, pos: this.burn.light.position });
 
-    // the Jolly gun, the coins and everything that flies
+    // the Jolly Blaster, the coins and everything that flies
     this.fergs.rotation.order = 'YXZ';
-    this.gun = makeJollyGun();
+    this.gun = makeJollyBlaster();
     this.gun.position.set(-0.27, 0.36, 0.16);
     this.gun.visible = !this.explore;
     this.fergs.add(this.gun);
@@ -1384,7 +1384,7 @@ export class Level {
     this.reset();
   }
 
-  // ------------------------------------------------------------ the Jolly gun
+  // ------------------------------------------------------------ the Jolly Blaster
   // How far a bolt flies from `o` along `dir` before it meets a wall, a prop or the ground
   reachOf(o, dir, max) {
     if (!(max > 0)) return 0;
@@ -1723,7 +1723,7 @@ export class Level {
     ui.setStats(this.game);
     const left = this.bears.filter((b) => b.hp > 0).length;
     ui.setTopRight(`<h3>🐻 Bears: ${left} of ${this.bears.length} left</h3>Delivered: ${this.game.delivered.size}/4`);
-    ui.setBottom(`<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move &nbsp; mouse look &nbsp; <kbd>click</kbd>/<kbd>F</kbd> Jolly gun &nbsp; <kbd>Shift</kbd> sneak / hide in bushes &nbsp; <kbd>Space</kbd> jump &nbsp; <kbd>E</kbd> place present &nbsp; <kbd>Q</kbd> back to sleigh`);
+    ui.setBottom(`<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move &nbsp; mouse look &nbsp; <kbd>click</kbd>/<kbd>F</kbd> Jolly Blaster &nbsp; <kbd>Shift</kbd> sneak / hide in bushes &nbsp; <kbd>Space</kbd> jump &nbsp; <kbd>E</kbd> place present &nbsp; <kbd>Q</kbd> back to sleigh`);
     ui.setAlert(this.anyChasing ? 0.55 + Math.sin(this.time * 10) * 0.15 : this.alertLevel * 0.3);
   }
 }

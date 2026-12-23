@@ -23,7 +23,7 @@ const FT = 3.28084;
 
 export const DESTINATIONS = [
   { level: 'city', title: 'Mew Mew Tower', place: 'Mew Mew City', x: WORLD.city.x, z: WORLD.city.z },
-  { level: 'uni', title: 'Lion University', place: 'Lion University', x: WORLD.uni.x, z: WORLD.uni.z + 40 },
+  { level: 'uni', title: 'Duke University', place: 'Duke University', x: WORLD.uni.x, z: WORLD.uni.z + 40 },
   { level: 'volcano', title: "Big Lion's Volcano", place: 'Volcano Observatory', x: WORLD.observatory.x, z: WORLD.observatory.z },
   { level: 'mountain', title: "Pika's Castle", place: 'Frostpaw Peaks', x: WORLD.lodge.x, z: WORLD.lodge.z },
 ];
@@ -391,7 +391,7 @@ export class Overworld {
     this.cityCount = list.length;
   }
 
-  // Lion University: gothic halls with slate roofs around quads, and the chapel tower
+  // Duke University: gothic halls with slate roofs around quads, and the chapel tower
   buildCampus() {
     const U = WORLD.uni;
     const g = new THREE.Group();
@@ -705,7 +705,7 @@ export class Overworld {
     const R = [
       [WORLD.volcano, 6500, { name: "Big Lion's Volcano", weather: 'embers', haze: '#2a1a16', density: 1 / 22000 }],
       [WORLD.lodge, 7000, { name: 'Frostpaw Peaks', weather: 'blizzard', haze: '#46526e', density: 1 / 9000 }],
-      [WORLD.uni, 5000, { name: 'Lion University', weather: 'snow', haze: '#1d2535', density: 1 / 17000 }],
+      [WORLD.uni, 5000, { name: 'Duke University', weather: 'snow', haze: '#1d2535', density: 1 / 17000 }],
       [WORLD.city, 5000, { name: 'Mew Mew City', weather: 'snow', haze: '#262a3c', density: 1 / 20000 }],
     ];
     let best = null, bd = 1;

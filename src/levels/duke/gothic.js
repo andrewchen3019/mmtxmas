@@ -1,4 +1,4 @@
-// Collegiate Gothic kit for the Lion University (Duke West Campus) scene.
+// Collegiate Gothic kit for the Duke University (West Campus) scene.
 //
 // Geometry is written straight into per-material batches, split into 170 m chunks so that whole
 // parts of the campus can be frustum culled. Wall work happens in a "face frame": u runs along

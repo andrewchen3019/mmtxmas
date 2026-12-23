@@ -10,7 +10,7 @@ import { fbm } from './noise.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mergeStatic } from './merge.js';
 import { Pipeline } from './render.js';
-import { coinLook, potionLook, makeJollyGun } from './jolly.js';
+import { coinLook, potionLook, makeJollyBlaster } from './jolly.js';
 import { input } from './input.js';
 import { ui } from './ui.js';
 import { audio } from './audio.js';
@@ -264,7 +264,7 @@ function buildBooth(renderer) {
   const coins = new THREE.Group(), cl = coinLook(), coinMats = cl.mats.map((m) => { const c = m.clone(); c.emissiveIntensity = 0.12; return c; });
   [[0, 0, 0, 1], [0.95, 0.75, -0.3, 0.62], [-0.95, -0.55, -0.2, 0.62]].forEach(([x, y, z, s]) => { const c = put(cl.geo, coinMats, x * 1.25, y * 1.25, z); c.scale.setScalar(s); coins.add(c); });
   prop('coin', coins, [-0.98, 1.85, 0.75], 0.17);
-  const gun = makeJollyGun(); gun.rotation.y = -Math.PI / 2 + 0.35; gun.position.x = 0.2; prop('blaster', gun, [-0.84, 1.85, 0.75], 1.25);
+  const gun = makeJollyBlaster(); gun.rotation.y = -Math.PI / 2 + 0.35; gun.position.x = 0.2; prop('blaster', gun, [-0.84, 1.85, 0.75], 1.25);
   const pl = potionLook(); prop('potion', put(pl.geo, pl.mats), [-0.98, 1.85, 0.75], 0.2);
   const gift = makePresent(0.44, 0); gift.rotation.y = 0.5; prop('present', gift, [-2.3, 0.02, -0.8], 1);
   // confetti for the send-off
