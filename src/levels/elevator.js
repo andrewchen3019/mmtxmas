@@ -133,13 +133,14 @@ export function addElevator(B, o) {
       for (const c of boxes) c.dy = 0;
       if (L.phase === 'open' && L.queued !== null) L.phase = 'closing';
       if (L.phase === 'closing') {
+        if (L.open === 1) audio.liftDoor(false, landings[L.at].front);
         L.open = Math.max(0, L.open - dt * 1.4);
         if (L.open === 0) {
           const target = L.queued; L.queued = null;
           if (target === null || target === L.at) { L.phase = 'opening'; } else {
             L.phase = 'moving'; L.from = L.y; L.to = stops[target].y; L.target = target; L.t = 0;
             L.dur = Math.max(3, Math.abs(L.to - L.from) / (o.speed ?? 4.5));
-            audio.lift(true);
+            audio.lift(true, cab.position);
           }
         }
       } else if (L.phase === 'moving') {
@@ -151,8 +152,9 @@ export function addElevator(B, o) {
         const storey = o.storeyAt ? o.storeyAt(L.y) : null;
         setInd(storey ?? '', Math.sign(L.to - L.from));
         L.storey = storey;
-        if (u >= 1) { L.at = L.target; L.phase = 'opening'; audio.lift(false); audio.ding(); setInd(stops[L.at].label, 0); }
+        if (u >= 1) { L.at = L.target; L.phase = 'opening'; audio.lift(false); audio.ding(landings[L.at].front); setInd(stops[L.at].label, 0); }
       } else if (L.phase === 'opening') {
+        if (L.open === 0) audio.liftDoor(true, landings[L.at].front);
         L.open = Math.min(1, L.open + dt * 1.4);
         if (L.open === 1) L.phase = 'open';
       }

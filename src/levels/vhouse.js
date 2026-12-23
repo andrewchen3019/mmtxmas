@@ -79,7 +79,14 @@ export function buildTower(B, TX, TZ) {
     const n = y < LOBBY - 0.5 ? 0 : Math.min(TOP, Math.max(2, Math.floor(2 + (y - LOBBY + 0.3) / FH)));
     return u <= (n === 0 ? lobbyE(r) : inner(n, r)) + 0.1;
   };
-  return { inside, at: (u, v) => [X(u), Z(v)] };
+  // how a place inside sounds: a lift car, the lobby, the pool hall, the lounge round it, or a penthouse
+  const room = (x, z, y) => {
+    const u = x - TX, v = TZ - z;
+    if ([LA, LB].some((l) => Math.abs(u - l.u) < 1.25 && Math.abs(v - l.v) < 1.25)) return 'lift';
+    if (y < LOBBY - 0.5) return 'lobby';
+    return y > yOf(PH) - 3 ? 'flat' : u < CORE.u0 && v > 13 && v < 35 ? 'pool' : 'lounge';
+  };
+  return { inside, room, at: (u, v) => [X(u), Z(v)] };
 }
 
 // ==================================================================== lobby, Howe Street

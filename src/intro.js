@@ -371,6 +371,7 @@ function buildLair(renderer) {
   moving(garland([[-6, 4.6, -3.6], [-2.5, 5.75, -5], [2.5, 5.75, -5], [6, 4.6, -3.6]], { sag: 0.5, bulbs: ['#8cff3a', '#a44dff'], leaf: '#2a2338', thick: 0.11 }));
   // braziers
   const flames = [];
+  let marched = 0;
   for (const [x, z, c] of [[-2.85, -0.6, '#7dff3a'], [2.85, -0.6, '#7dff3a'], [-4.2, 5.4, '#a04dff'], [4.2, 5.4, '#a04dff']]) {
     add(put(new THREE.CylinderGeometry(0.42, 0.2, 0.3, 14, 1, true), iron, x, 1.1, z), put(new THREE.CylinderGeometry(0.06, 0.16, 1, 10), iron, x, 0.5, z), put(new THREE.CylinderGeometry(0.36, 0.3, 0.1, 14), coal, x, 1.18, z));
     const light = lamp(scene, c, 6, [x, 1.9, z], 9);
@@ -398,7 +399,7 @@ function buildLair(renderer) {
   spot(scene, '#e8dcff', 170, [0, 6.2, 0.6], [0, 0.6, 8], { angle: 0.75 });
 
   return {
-    scene, exposure: 1.1, bear: gogo,
+    scene, exposure: 1.1, bear: gogo, fires: flames.filter((f) => !f.k).map((f) => new THREE.Vector3(f.x, 1.3, f.z)),
     set() {},
     update(t, dt, talk, arms) {
       live.forEach((f) => f(t, dt));
@@ -410,6 +411,8 @@ function buildLair(renderer) {
         f.s.scale.setScalar(0.75 * (1 - u) + 0.08); f.s.material.opacity = 0.65 * (1 - u);
         if (!f.k) f.light.intensity = 6 + Math.sin(t * 13 + f.x) * 1.5 + Math.sin(t * 7.7 + f.z) * 1.5;
       }
+      const stamp = Math.floor(t * 5.2 / Math.PI);
+      if (stamp !== marched) { marched = stamp; for (let i = 0; i < 5; i++) audio.bearStep('stone', army[Math.floor(Math.random() * army.length)].position, false); }
       army.forEach((b, i) => { // marching on the spot, then stamping their guns
         const beat = t * 5.2 + (i % 2) * 0.12, u = b.userData;
         u.legs[0].rotation.x = Math.max(0, Math.sin(beat)) * -0.6; u.legs[1].rotation.x = Math.max(0, -Math.sin(beat)) * -0.6;
@@ -439,9 +442,17 @@ export class Intro {
     this.set = this.sets[name];
     this.pipeline?.destroy();
     this.pipeline = new Pipeline(this.renderer, this.set.scene, this.camera, { exposure: this.set.exposure, bloom: 0.35, aoRadius: 0.5 });
-    audio.ambience(name === 'lair' ? ['wind', 'fire'] : 'indoor');
-    audio.setLayer('fire', 0.5);
-    audio.startMusic(name === 'lair' ? 'lair' : 'sneak');
+    audio.scene({
+      key: name, sounds: ['drip', 'grunt', 'rumble'], ...(name === 'booth' ? { rooms: ['booth'] } : {
+        rooms: ['cave'], out: [['wind_low', 0.6, { gust: [0.3, 1.1], every: 4 }]],
+        emitters: this.set.fires.map((at, i) => ({ name: 'hearth', at, vol: 0.55, rate: 1 + i * 0.07, ref: 1.6, far: 20 })),
+        events: [
+          { every: [1.2, 5], run: () => audio.play('drip', { at: audio.around(3, 11, 1), vol: 0.5, vary: 0.2, ref: 2.5, wet: 2 }) },
+          { every: [12, 30], run: () => audio.play('rumble', { vol: 0.3, rate: 0.7, cut: 300 }) },
+        ],
+      }),
+    });
+    audio.startMusic(name === 'lair' ? 'lair' : 'radio');
   }
   // start line i, going through black when it is in the other place
   async go(i) {
@@ -476,6 +487,7 @@ export class Intro {
     if (c.fov !== fov) { c.fov = Math.min(fov, 95); c.updateProjectionMatrix(); }
     c.position.copy(this.pos);
     c.lookAt(this.look);
+    audio.listen(c.position, c.getWorldDirection(new THREE.Vector3()));
   }
   update(dt) {
     if (this.over) return;
@@ -504,7 +516,7 @@ export class Intro {
   }
   exit() {
     this.over = true;
-    audio.hush(); audio.stopMusic(); audio.stopAmbience();
+    audio.hush(); audio.stopMusic(); audio.stopScene();
     ui.intro(null); ui.speech(null); ui.cinema(false);
     this.pipeline?.destroy();
     this.pipeline = null;

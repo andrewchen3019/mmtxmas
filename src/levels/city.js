@@ -11,6 +11,7 @@ import { buildTower, yOf, SKY, PH } from './vhouse.js';
 import { wedge, block, bent, chandelier } from './vancouver/site.js';
 import { concrete } from './vancouver/geo.js';
 import { Builder } from '../builder.js';
+import { audio } from '../audio.js';
 
 const TX = -15, TZ = -38; // the tower's north-west corner
 // the elevated bridge runs parallel to the tower's slanted face (keeping clear of it is what makes
@@ -51,7 +52,7 @@ export default {
       vision: 10, fog: ['#1c2238', 60, 900], fogDensity: 1 / 650, sky: '#03050d', weather: 'snow', ambient: 0.55, moon: 1.2, moonColor: '#c4cfe8', moonDir: [-0.62, 0.5, 0.6],
       hemi: ['#5a6c9a', '#2a2016'], env: 1.2, exposure: 1.35,
       skyOpts: { glow: '#ff9a55', glowAmt: 0.5, milky: 0.1, stars: 0.4 }, // city light pollution
-      ambience: 'city', ground: 'snow', killY: -20,
+      ground: 'snow', killY: -20,
     };
 
     // ------------------------------------------------ ground: plaza, roads, sidewalks
@@ -215,6 +216,43 @@ export default {
   },
   groundSurface(x, z) { return onRoad(x, z) ? 'asphalt' : 'snow'; },
   indoor(x, z, y) { return this._tower?.inside(x, z, y) ? 1 : 0; },
+  room(x, z, y) { return this.indoor(x, z, y) ? this._tower.room(x, z, y) : y < 25 ? 'street' : 'open'; },
+  // Midnight in the big city: cars hiss past on the slush, with horns and sirens streets away. Up the
+  // tower the street sinks into a far hum and the wind takes over.
+  soundscape(lvl) {
+    const T = this._tower, at = (u, v, y) => { const [x, z] = T.at(u, v); return new THREE.Vector3(x, y, z); }, rand = (a, b) => a + Math.random() * (b - a);
+    const pass = () => {
+      const p = lvl.ear, r = Math.random();
+      if (p.y > 40) return;
+      // a lane of the cross street, the avenue or Howe Street, driven at 30 to 50 km/h
+      const alongX = r < 0.45, lane = alongX ? rand(ROAD_Z[0] + 2, ROAD_Z[1] - 2) : r < 0.75 ? rand(HOWE_X[0] + 2, HOWE_X[1] - 2) : rand(AVE_X[0] + 3, AVE_X[1] - 3);
+      const point = (k) => (alongX ? new THREE.Vector3(p.x + k, 0.6, lane) : new THREE.Vector3(lane, 0.6, p.z + k)), side = Math.random() < 0.5 ? 1 : -1, near = point(0);
+      if (!alongX && r < 0.75 && near.z > 0) near.z = 0; // Howe Street ends at the cross street
+      // the recording swells and fades by itself, so only the distance to the lane is left to add
+      audio.play('car', { at: point(-48 * side), path: point(48 * side), rolloff: 0, vol: 0.95 * 7 / (7 + near.distanceTo(p)), far: 400, wet: 0.9, walls: lvl.wallsTo(near), outside: true });
+    };
+    return {
+      rooms: ['street', 'open', 'lobby', 'lift', 'lounge', 'pool', 'flat'],
+      out: [['city_far', 0.5], ['city_near', 0.3, { gust: [0.4, 1.1], every: 6 }], ['wind_mid', 0.3, { gust: [0.2, 1.1], every: 4 }]],
+      emitters: [
+        { name: 'steam', at: new THREE.Vector3(31, 0.3, 4), vol: 0.4, rate: 0.85, ref: 2, far: 18, out: true }, { name: 'steam', at: new THREE.Vector3(-24.8, 0.3, -46), vol: 0.4, rate: 0.8, ref: 2, far: 18, out: true },
+        { name: 'pool', at: at(5.4, 19, yOf(SKY) + 0.5), vol: 0.8, ref: 3.4, far: 24 }, { name: 'pool', at: at(5.4, 28, yOf(SKY) + 0.5), vol: 0.8, rate: 0.93, ref: 3.4, far: 24 },
+        ...[[22.6, 9.4], [17, 10.6], [5, 33.9]].map(([u, v]) => ({ name: 'fridge', at: at(u, v, yOf(PH) + 1), vol: 0.45, ref: 1.6, far: 11 })), // the kitchens
+      ],
+      events: [
+        { every: [3, 10], first: 1, run: pass },
+        { every: [16, 45], run: () => audio.play('horn', { at: audio.around(70, 150, 5), vol: 0.5, ref: 26, far: 1e4, walls: 1, wet: 2.4, outside: true }) },
+        { every: [60, 150], first: 20, run: () => { const from = audio.around(180, 260, 5), to = audio.around(180, 260, 5); audio.play('siren', { at: from, path: to, vol: 0.5, ref: 45, far: 1e4, walls: 1, wet: 2.4, attack: 1.5, outside: true }); } },
+      ],
+      sounds: ['car', 'horn', 'siren', 'lift_open', 'lift_close', 'compressor', 'wind_hollow'],
+    };
+  },
+  sound(lvl) {
+    const h = Math.round(THREE.MathUtils.clamp(lvl.ear.y / 130, 0, 1) * 20) / 20;
+    if (h === lvl._high) return;
+    lvl._high = h;
+    audio.bed('city_near', { vol: Math.max(0, 1 - h * 1.6) }); audio.bed('city_far', { vol: 1 - 0.45 * h }); audio.bed('wind_mid', { vol: 0.45 + 1.3 * h });
+  },
   safe(x, z, y) { return y < 0.5 || Math.abs(y - yOf(SKY)) < 0.5 || Math.abs(y - yOf(PH)) < 0.5; },
 };
 

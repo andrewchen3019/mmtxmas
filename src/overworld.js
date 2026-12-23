@@ -672,7 +672,40 @@ export class Overworld {
     this.started = true;
     ui.showHUD(true);
     audio.startMusic('sleigh');
+    this.startSound();
     this.hoverBtn = null;
+  }
+
+  // The rush of the air, the reindeer's bells and the creaking sleigh, and whatever drifts up from the
+  // land below. The sleigh is the centre of this world, so positions here are relative to it.
+  startSound() {
+    this.bells = new THREE.Vector3(); this.wasSpeed = this.speed;
+    audio.scene({
+      key: this, rooms: ['open'],
+      out: [['wind_mid', 0.6, { gust: [0.75, 1.1], every: 2 }], ['wind_low', 0.5, { gust: [0.6, 1.1], every: 3 }], ['wind_hollow', 0.4, { gust: [0.4, 1.1], every: 3 }], ['snowstorm', 0.5, { gust: [0.4, 1.1], every: 3 }], ['furnace', 0.6], ['city_far', 0.5]],
+      emitters: [{ name: 'sleighbells', at: this.bells, vol: 0.42, ref: 4, wet: 0.4, level: () => 0.45 + this.speed / 700 }],
+      events: [
+        { every: [3, 9], run: () => audio.play('creak', { vol: 0.05 + Math.abs(this.bankAngle) * 0.3, rate: 1.1, vary: 0.12, wet: 0.2 }) },
+        { every: [2, 7], run: () => audio.play('jingle', { at: this.bells, vol: 0.2, ref: 4, wet: 0.3 }) },
+      ],
+      sounds: ['creak'],
+    });
+  }
+  updateSound(dt) {
+    const d = this.camera.getWorldDirection(new THREE.Vector3()), v = this.speed / 700, low = THREE.MathUtils.clamp(1 - (this.pos.y - Math.max(this.lastGround ?? 0, 0) - 280) / 2600, 0.15, 1);
+    audio.listen({ x: 0, y: 1.2, z: 0 }, d);
+    this.bells.copy(this.forward()).multiplyScalar(4).setY(0.8);
+    this.sndT = (this.sndT || 0) - dt;
+    if (this.sndT > 0) return;
+    this.sndT = 0.25;
+    this.lastGround = heightAt(this.pos.x, this.pos.z);
+    const w = this.region?.weather, over = this.region?.name === 'Mew Mew City', lean = Math.abs(this.bankAngle) * 0.8 + Math.abs(this.vs) / 500;
+    audio.bed('wind_mid', { vol: 0.25 + v * 1.05 + lean * 0.4, rate: 0.82 + v * 0.42 + lean * 0.12, cut: 1500 + v * 9000 });
+    audio.bed('wind_low', { vol: 0.4 + v * 0.9, rate: 0.9 + v * 0.25 });
+    audio.bed('wind_hollow', { vol: Math.max(0, v - 0.35) * 1.3 + lean * 0.3, rate: 0.85 + v * 0.4 });
+    audio.bed('snowstorm', { vol: w === 'blizzard' ? 1 : 0 });
+    audio.bed('furnace', { vol: w === 'embers' ? 0.3 + 0.7 * low : 0, rate: 0.75, cut: 700 });
+    audio.bed('city_far', { vol: over ? low : 0, cut: 1200 });
   }
 
   forward(h = this.heading) { return new THREE.Vector3(-Math.sin(h), 0, -Math.cos(h)); }
@@ -868,6 +901,7 @@ export class Overworld {
     this.sky.material.uniforms.horizon.value.copy(this.haze);
     this.sky.material.uniforms.groundColor.value.copy(this.haze);
     this.weather.update(dt, cam);
+    this.updateSound(dt);
 
     // --- beacons: pulse, labels with distance, hover + click
     for (const b of this.buttons) {
@@ -941,6 +975,7 @@ export class Overworld {
 
   exit() {
     audio.stopMusic();
+    audio.stopScene();
     this.renderer.domElement.style.cursor = '';
   }
 }

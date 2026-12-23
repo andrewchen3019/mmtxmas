@@ -132,9 +132,11 @@ temperature, weather, guards and the briefing). Press **Start sneaking** when yo
    and look down into the hall from the gallery. The kitchen offices can only be seen from outside.
    Plans of it are in `floorplans/`.
 
-Every scene has footsteps that match the ground (snow, stone, wood, carpet, tile, metal, gravel),
-lifts with working doors and call buttons, ambient sound (city traffic, wind, a crackling hearth,
-lava rumble and fountains), and footprints wherever Fergs walks through snow.
+Every scene has lifts with working doors and call buttons, footprints wherever Fergs walks through snow, and
+its own sound, made from real field recordings. Steps match the ground (snow, slush, stone, wood, carpet, tile,
+metal, gravel) for Fergs and for the bears; cars, owls, wolves, the Chapel bell, hearths, steam vents, lava and
+gunfire are heard from where they are, duller with distance and through walls; and every kind of room rings in its
+own way and shuts out the weather. It is best with headphones.
 
 Deliver all four presents to finish the game.
 
@@ -174,7 +176,11 @@ src/levels/duke/    West Campus: gothic building kit, buildings and Chapel, West
 src/levels/balintore/  Pika's Castle: geometry kit, exterior, interior, furniture and painted textures
 src/models.js       Procedural models (bear guards, Santa hats, Christmas trees, presents) and the GLB loading
 src/weather.js      Snow, blizzard, rain, embers, sand and frost particles
-src/audio.js        Small WebAudio synth for bells, music and alerts
+src/audio.js        The sound engine: loads the recordings, places them in 3D (distance, walls, reverb), music and effects.
+                    What is heard in a scene is in the `soundscape()` of its level, the sleigh and the intro
+src/acoustics.js    The rooms' reverbs, how much of the outdoors they let in, and their hum
+src/sounds.json     Where the takes and loops are in public/sounds (written by tools/gen_sounds.py)
+public/sounds/      Public-domain (CC0) recordings, cut and mastered; their authors are in its CREDITS.md
 src/merge.js        Merges static meshes to reduce draw calls
 src/burn.js         Fergs burning up and dissolving when he touches lava
 src/materials.js    Triplanar PBR surfaces (snow, rock, brick, stone…), lava, foliage cards, rocks
@@ -184,6 +190,7 @@ src/flora.js        Fir trees and shrubs made of needle and leaf cards
 public/textures/    Texture sets (colour, normal, AO/roughness/height)
 tools/export_characters.py  Converts BrownBear.blend and Gogo.blend to .glb and .fur
 tools/gen_snapshots.mjs  Takes the intro's pictures from the real scenes
+tools/gen_sounds.py  Downloads the recordings and cuts public/sounds from them (Python with numpy and scipy, and ffmpeg)
 tools/gen_textures.py  Generates most of the texture sets (Python with numpy, scipy and Pillow)
 tools/gen_duke_stone.py  Generates the Duke stone texture (dukestone_*)
 tools/gen_balintore_stone.py  Generates the castle's rubble, dressed stone and oak (balintore_*, sandstone_*, oak*)

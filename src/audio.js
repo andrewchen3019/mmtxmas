@@ -1,14 +1,19 @@
-// WebAudio sound: synthesised sleigh bells and tunes, plus a procedural sound-effects engine
-// (no samples to download). Footsteps are built from what makes the real sound: a low body
-// thump, plus many tiny filtered-noise "grains" for crunching snow and gravel, or ringing
-// resonances for wood and metal. Ambiences are long filtered-noise beds with slowly
-// wandering gusts, and random one-shot events (distant cars, lava plops, raindrops).
-let ctx = null;
-let master = null, musicBus = null, sfxBus = null, ambBus = null, wetSend = null, reverb = null;
-let muted = false;
-let musicTimer = null;
-const MASTER = 0.5;
+// The game's sound: recordings from the field (public/sounds, made by tools/gen_sounds.py) placed in a
+// 3D world. Everything with a place in a scene is heard from its direction through a head model (HRTF),
+// loses its highs with distance, is muffled by the walls in between, and rings in the room around the
+// listener. Each scene hands over what can be heard there (see `scene` below); ROOMS in acoustics.js has
+// the rooms.
+import SOUNDS from './sounds.json';
+import { ROOMS, impulse, roomSounds } from './acoustics.js';
 
+let ctx = null;
+// the busses: `out` is the open air, muffled indoors; `room` the tone of the room; `sfx` everything close by
+let master = null, music = null, sfx = null, out = null, outTone = null, roomBus = null, send = null, wets = null;
+let muted = false, unlocked = false;
+const MASTER = 0.72;
+const MAX_VOICES = 28; // one-shots at once; the quiet ones are dropped first
+
+const SPEECH = true; // false: lines of the intro without a recording are only shown as subtitles
 let voices = 0; // bears talking right now
 // The bears' recordings by name (src/voices/contact-1.mp3 is 'contact-1'). Placeholders are .wav, so
 // any other format wins over them.
@@ -19,413 +24,402 @@ for (const [path, url] of Object.entries(import.meta.glob('./voices/*.{wav,mp3,o
 }
 const clips = {}; // decoded recordings; silent placeholders are left out
 let clipsAsked = null; // a promise, once they are loading
-const SPEECH = true; // false: lines of the intro without a recording are only shown as subtitles
-let unlocked = false;
-const buffers = {};
+
+const rand = (a, b) => a + Math.random() * (b - a);
+const gain = (v = 1) => { const g = ctx.createGain(); g.gain.value = v; return g; };
+const filt = (type, f, q = 0.7) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
+const ease = (param, v, t = 0.15) => param.setTargetAtTime(v, ctx.currentTime, t);
+
 function ensure() {
   if (!unlocked) return null;
   if (!ctx) {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
     ctx = new AC();
-    master = ctx.createGain();
-    master.gain.value = muted ? 0 : MASTER;
-    // gentle glue compression so loud events don't clip
-    const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -14; comp.ratio.value = 3; comp.attack.value = 0.005; comp.release.value = 0.2;
-    master.connect(comp).connect(ctx.destination);
-    musicBus = ctx.createGain(); musicBus.gain.value = 0.55; musicBus.connect(master);
-    ambBus = ctx.createGain(); ambBus.gain.value = 0.9; ambBus.connect(master);
-    sfxBus = ctx.createGain(); sfxBus.gain.value = 1; sfxBus.connect(master);
-    reverb = ctx.createConvolver();
-    reverb.buffer = impulse(1.8, 2.6);
-    wetSend = ctx.createGain(); wetSend.gain.value = 0;
-    sfxBus.connect(wetSend).connect(reverb).connect(master);
-    buffers.white = noiseBuffer('white');
-    buffers.pink = noiseBuffer('pink');
-    buffers.brown = noiseBuffer('brown');
+    master = gain(muted ? 0 : MASTER);
+    // gentle glue, then a limiter so an eruption beside a gunfight doesn't clip
+    const comp = ctx.createDynamicsCompressor(), lim = ctx.createDynamicsCompressor();
+    comp.threshold.value = -20; comp.knee.value = 14; comp.ratio.value = 2.2; comp.attack.value = 0.012; comp.release.value = 0.25;
+    lim.threshold.value = -5; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.12;
+    master.connect(comp).connect(lim).connect(ctx.destination);
+    music = gain(0.5); music.connect(master);
+    sfx = gain(); sfx.connect(master);
+    roomBus = gain(); roomBus.connect(master);
+    out = gain(); outTone = filt('lowpass', 20000, 0.5); out.connect(outTone).connect(master);
+    // two reverbs, so one room can fade into the next
+    send = gain();
+    wets = [0, 1].map(() => { const c = ctx.createConvolver(), into = gain(0), g = gain(0); send.connect(into).connect(c).connect(g).connect(master); return { c, into, g, name: null }; });
+    load(CORE);
   }
   if (ctx.state === 'suspended') ctx.resume();
   return ctx;
 }
 
-function noiseBuffer(kind, secs = 4) {
-  const n = ctx.sampleRate * secs;
-  const b = ctx.createBuffer(1, n, ctx.sampleRate);
-  const d = b.getChannelData(0);
-  let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0, last = 0;
-  for (let i = 0; i < n; i++) {
-    const w = Math.random() * 2 - 1;
-    if (kind === 'white') d[i] = w;
-    else if (kind === 'pink') {
-      b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.969 * b2 + w * 0.153852;
-      b3 = 0.8665 * b3 + w * 0.3104856; b4 = 0.55 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.016898;
-      d[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11; b6 = w * 0.115926;
-    } else { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; }
+// ------------------------------------------------------------------ the recordings
+const STEPS = ['snow', 'gravel', 'stone', 'tile', 'wood', 'carpet', 'metal', 'grass', 'leaves', 'ice'].map((s) => `step_${s}`);
+const CORE = [...STEPS, 'click', 'coin', 'jingle', 'cork', 'gulp', 'clink', 'cloth', 'croak', 'thump', 'glock']; // always at hand
+const FIGHT = ['grinchgun', 'jollygun', 'whiz', 'bodyfall', 'punch', 'roar', 'growl', 'grunt', 'rustle', 'timpani', 'cello']; // in every stealth scene
+const bank = {}, asked = {}; // decoded sounds, and the promises of those on their way
+function load(names) {
+  return Promise.all([...new Set(names)].map((n) => (asked[n] ||= fetch(`${import.meta.env.BASE_URL}sounds/${n}.mp3`)
+    .then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    .then((d) => ctx.decodeAudioData(d))
+    .then((b) => {
+      if (!asked[n]) return; // no longer wanted
+      // decoders keep a different amount of an mp3's padding: measure where the first take begins
+      const x = b.getChannelData(0), lead = SOUNDS[n].lead || 0;
+      let i = Math.floor(lead * b.sampleRate * 0.9); const last = i + b.sampleRate * 0.08;
+      while (i < last && Math.abs(x[i]) < 0.004) i++;
+      bank[n] = { buf: b, shift: Math.max(lead, i / b.sampleRate - 0.003) };
+    })
+    .catch((e) => { delete asked[n]; console.warn(`Sound ${n} could not be loaded:`, e); }))));
+}
+// forget what the new scene has no use for: decoded, a minute of sound is 10 MB
+function keepOnly(names) { const keep = new Set([...CORE, ...names]); for (const n of Object.keys(asked)) if (!keep.has(n)) { delete asked[n]; delete bank[n]; } }
+
+// ------------------------------------------------------------------ hearing
+const ear = { x: 0, y: 0, z: 0 };
+const distance = (p) => Math.hypot(p.x - ear.x, p.y - ear.y, p.z - ear.z);
+function placeAt(node, p, t = 0) {
+  if (node.positionX) {
+    if (t) { ease(node.positionX, p.x, t); ease(node.positionY, p.y, t); ease(node.positionZ, p.z, t); } else { node.positionX.value = p.x; node.positionY.value = p.y; node.positionZ.value = p.z; }
+  } else node.setPosition(p.x, p.y, p.z);
+}
+// air soaks up the highs over a distance; a wall takes nearly all of them
+const WALL = [[1, 20000], [0.5, 1100], [0.3, 600], [0.18, 380]];
+const airCut = (d) => 20000 / (1 + (d / 45) ** 1.4);
+// where a sound ends up: tone -> head -> bus, and a send to the reverb that fades less with distance
+// than the sound itself, which is what makes far things sound far
+function spot(p, { ref = 2, bus = sfx, walls = null, wet = 1, rolloff = 1, hrtf = true }) {
+  const d = distance(p), [wg, wc] = WALL[walls ?? S?.world?.walls?.(p) ?? 0];
+  const tone = filt('lowpass', Math.min(wc, airCut(d)), 0.5), level = gain(wg), pan = ctx.createPanner(), rev = gain(wet * echoOf(d, ref) * through(bus));
+  pan.panningModel = hrtf ? 'HRTF' : 'equalpower'; pan.distanceModel = 'inverse'; pan.refDistance = ref; pan.rolloffFactor = rolloff; pan.maxDistance = 1e5;
+  placeAt(pan, p);
+  tone.connect(level); level.connect(pan).connect(bus); level.connect(rev).connect(send);
+  return { in: tone, tone, level, pan, rev, ref, wet, free() { pan.disconnect(); rev.disconnect(); } };
+}
+// indoors, what is outside barely sets the room ringing
+const through = (bus) => (bus === out && indoors() ? ROOMS[S.at].leak[0] * 0.25 : 1);
+const echoOf = (d, ref) => Math.pow(ref / Math.max(ref, d), 0.6);
+
+let live = 0;
+// Play one take of a recording. With `at` it comes from that place in the scene (heard at full loudness
+// up to `ref` metres away), without it from right here. `outside`: it is part of the open air.
+function play(name, { at = null, vol = 1, rate = 1, vary = 0.05, take = null, ref = 2, far = 90, delay = 0, bus = sfx, wet = 1, cut = 0, low = 0, len = 0, attack = 0.002, bend = 0, walls = null, rolloff = 1, path = null, outside = false } = {}) {
+  if (!ensure() || muted) return null;
+  if (outside) { bus = out; if (indoors()) walls = 0; } // the walls of the room already muffle all of the open air
+  const s = bank[name];
+  if (!s) { load([name]); return null; }
+  const d = at ? distance(at) : 0;
+  if (d > far || live >= MAX_VOICES || (live > MAX_VOICES * 0.7 && (vol * ref) / Math.max(ref, d) < 0.12)) return null;
+  const T = SOUNDS[name].takes, i = take ?? pickTake(name, T.length), [start, dur] = T[i % T.length];
+  const r = rate * (1 + rand(-vary, vary)), t0 = ctx.currentTime + delay, secs = Math.min(len || 1e9, dur / r);
+  const src = ctx.createBufferSource(), env = gain(0);
+  src.buffer = s.buf; src.playbackRate.value = r;
+  if (bend) src.playbackRate.exponentialRampToValueAtTime(r * bend, t0 + secs);
+  env.gain.setValueAtTime(0, t0); env.gain.linearRampToValueAtTime(vol, t0 + attack);
+  env.gain.setValueAtTime(vol, t0 + Math.max(attack, secs - 0.03 - (len ? 0.12 : 0))); env.gain.linearRampToValueAtTime(0, t0 + secs);
+  let node = src;
+  if (cut) node = node.connect(filt('lowpass', cut));
+  if (low) node = node.connect(filt('highpass', low));
+  node.connect(env);
+  let place = null, side = null;
+  if (at) {
+    place = spot(at, { ref, bus, walls, wet, rolloff }); env.connect(place.in);
+    if (path && place.pan.positionX) for (const c of ['x', 'y', 'z']) { // it moves there while it plays
+      const P = place.pan[`position${c.toUpperCase()}`];
+      P.setValueAtTime(at[c], t0); P.linearRampToValueAtTime(path[c], t0 + secs);
+    }
+  } else { side = gain(wet); env.connect(bus); env.connect(side).connect(send); }
+  live++;
+  src.onended = () => { live--; setTimeout(() => { env.disconnect(); place?.free(); side?.disconnect(); }, 60); };
+  src.start(t0, s.shift + start, dur); src.stop(t0 + secs + 0.05);
+  return { src, env, place, secs };
+}
+// never the same take twice running
+const lastTake = {};
+function pickTake(name, n) { let i = Math.floor(Math.random() * n); if (n > 1 && i === lastTake[name]) i = (i + 1) % n; return (lastTake[name] = i); }
+
+// A loop with a start and an end. `offset` 0..1 is where in the recording it begins.
+function loop(name, { vol = 1, rate = 1, cut = 0, bus = sfx, at = null, pan = 0, ref = 3, wet = 0.5, fade = 1.2, offset = Math.random() } = {}) {
+  const s = bank[name], { loop: secs, pad } = SOUNDS[name], src = ctx.createBufferSource(), g = gain(0), tone = filt('lowpass', cut || 20000, 0.5);
+  src.buffer = s.buf; src.loop = true; src.loopStart = pad; src.loopEnd = pad + secs; src.playbackRate.value = rate;
+  src.connect(tone).connect(g);
+  const L = { src, g, tone, name, vol, place: null };
+  if (at) { L.place = spot(at, { ref, bus, wet, walls: 0 }); g.connect(L.place.in); } else {
+    let last = g;
+    if (pan && ctx.createStereoPanner) { last = ctx.createStereoPanner(); last.pan.value = pan; g.connect(last); }
+    last.connect(bus); L.last = last;
   }
-  return b;
+  ease(g.gain, vol, fade / 3);
+  src.start(0, pad + offset * secs);
+  L.set = (v, t = 0.3) => { if (Math.abs(v - L.vol) > 0.004) { L.vol = v; ease(g.gain, v, t); } };
+  L.stop = (t = 0.6) => { ease(g.gain, 0, t / 3); src.stop(ctx.currentTime + t + 0.2); src.onended = () => { g.disconnect(); L.last?.disconnect(); L.place?.free(); }; };
+  return L;
 }
-// a room's reverb tail: decaying stereo noise
-function impulse(secs, decay) {
-  const n = ctx.sampleRate * secs;
-  const b = ctx.createBuffer(2, n, ctx.sampleRate);
-  for (let c = 0; c < 2; c++) {
-    const d = b.getChannelData(c);
-    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, decay);
+// A bed all round the listener: the same recording twice, from different moments and at slightly
+// different speeds, one for each ear, so it is wide and never repeats
+class Bed {
+  constructor([name, vol, o = {}], bus) { Object.assign(this, { name, vol, bus, o, k: 1, gust: 1, next: 0, L: null }); }
+  tick(now) {
+    if (!bank[this.name]) return;
+    if (!this.L) {
+      const p = { vol: 0, cut: this.o.cut, bus: this.bus, wet: 0 }, r = this.o.rate || 1, u = Math.random();
+      this.L = [loop(this.name, { ...p, rate: r, pan: -0.85, offset: u }), loop(this.name, { ...p, rate: r * 0.968, pan: 0.85, offset: (u + 0.45) % 1 })];
+    }
+    // gusts: the loudness wanders between two bounds
+    if (this.o.gust && now > this.next) { this.gust = rand(...this.o.gust); this.next = now + (this.o.every || 3) * rand(0.6, 1.6); this.move = (this.o.every || 3) * 0.45; }
+    const v = Math.max(0, this.vol * this.k * this.gust * 0.75);
+    for (const l of this.L) l.set(v, this.move || 0.5);
   }
-  return b;
+  tune({ vol, rate, cut }) {
+    if (vol !== undefined) this.k = vol;
+    if (this.L) this.L.forEach((l, i) => { if (rate) ease(l.src.playbackRate, rate * (i ? 0.968 : 1), 0.4); if (cut) ease(l.tone.frequency, cut, 0.4); });
+  }
+  stop(t) { this.L?.forEach((l) => l.stop(t)); this.L = null; this.dead = true; }
 }
 
-// ------------------------------------------------------------------ building blocks
-function tone(freq, start, dur, { type = 'sine', vol = 0.3, attack = 0.01, bus = musicBus, glide = null } = {}) {
-  if (!ensure() || muted) return;
-  const t0 = ctx.currentTime + start;
-  const o = ctx.createOscillator();
-  const g = ctx.createGain();
-  o.type = type;
-  o.frequency.setValueAtTime(freq, t0);
-  if (glide) o.frequency.exponentialRampToValueAtTime(glide, t0 + dur);
-  g.gain.setValueAtTime(0, t0);
-  g.gain.linearRampToValueAtTime(vol, t0 + attack);
-  g.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
-  o.connect(g).connect(bus);
-  o.start(t0);
-  o.stop(t0 + dur + 0.05);
-}
-
-// a burst of filtered noise. filter: [type, freq, Q]
-function burst(start, dur, vol, filter, { kind = 'white', attack = 0.002, bus = sfxBus, sweep = null, filter2 = null } = {}) {
-  const t0 = ctx.currentTime + start;
-  const src = ctx.createBufferSource();
-  src.buffer = buffers[kind];
-  const f = ctx.createBiquadFilter();
-  f.type = filter[0]; f.frequency.setValueAtTime(filter[1], t0); f.Q.value = filter[2] ?? 0.7;
-  if (sweep) f.frequency.exponentialRampToValueAtTime(sweep, t0 + dur);
-  const g = ctx.createGain();
-  g.gain.setValueAtTime(0, t0);
-  g.gain.linearRampToValueAtTime(vol, t0 + attack);
-  g.gain.exponentialRampToValueAtTime(0.0005, t0 + dur);
-  let node = src.connect(f);
-  if (filter2) { const f2 = ctx.createBiquadFilter(); f2.type = filter2[0]; f2.frequency.value = filter2[1]; f2.Q.value = filter2[2] ?? 0.7; node = node.connect(f2); }
-  node.connect(g).connect(bus);
-  src.start(t0, Math.random() * 3);
-  src.stop(t0 + dur + 0.05);
-}
-
-// many tiny crackles: the sound of crystals or stones breaking and rubbing under a foot
-function grains(start, n, spread, fLo, fHi, vol, { q = 2.5, len = [0.004, 0.014], bus = sfxBus } = {}) {
-  for (let i = 0; i < n; i++) {
-    const t = start + Math.pow(Math.random(), 1.6) * spread;
-    const f = fLo * Math.pow(fHi / fLo, Math.random());
-    burst(t, len[0] + Math.random() * (len[1] - len[0]), vol * (0.4 + Math.random() * 0.6), ['bandpass', f, q], { bus });
+// ------------------------------------------------------------------ the scene being heard
+let S = null;
+const MAX_EMITTERS = 9; // the nearest ones are played
+function tick() {
+  if (!S || !ctx || ctx.state !== 'running') return;
+  const now = ctx.currentTime;
+  for (const b of S.out) b.tick(now);
+  for (const b of S.room) b.tick(now);
+  // steady sounds with a place: only those near enough to be heard
+  const near = [];
+  for (const e of S.emitters) {
+    e.d = distance(e.at);
+    e.want = e.d < (e.far || 40) * (e.L ? 1.1 : 1) && bank[e.name] ? (e.vol ?? 1) * (e.level ? e.level() : 1) : 0;
+    if (e.want > 0.005) near.push(e);
+  }
+  near.sort((a, b) => b.want * (b.ref || 3) / Math.max(b.ref || 3, b.d) - a.want * (a.ref || 3) / Math.max(a.ref || 3, a.d));
+  const on = new Set(near.slice(0, MAX_EMITTERS));
+  for (const e of S.emitters) {
+    if (!on.has(e)) { if (e.L) { e.L.stop(0.8); e.L = null; } continue; }
+    const fade = Math.min(1, ((e.far || 40) * 1.1 - e.d) / ((e.far || 40) * 0.25)); // no edge where it starts
+    if (!e.L) { e.L = loop(e.name, { at: e.at, vol: 0, rate: e.rate, cut: e.cut, ref: e.ref || 3, bus: e.out ? out : sfx, wet: e.wet ?? 0.6 }); e.wallT = 0; }
+    e.L.set(e.want * Math.max(0, fade), 0.2);
+    const P = e.L.place;
+    placeAt(P.pan, e.at, 0.08);
+    ease(P.rev.gain, P.wet * echoOf(e.d, P.ref) * through(e.out ? out : sfx), 0.2);
+    if (now > e.wallT) { // a few times a second is enough for walls
+      e.wallT = now + 0.35;
+      const [wg, wc] = WALL[e.walls ?? (e.out && indoors() ? 0 : S.world?.walls?.(e.at) ?? 0)];
+      ease(P.level.gain, wg, 0.12); ease(P.tone.frequency, Math.min(wc, airCut(e.d)), 0.12);
+    }
+  }
+  // now and then: a horn, an owl, a creak
+  for (const e of S.events) {
+    if (e.next === undefined) e.next = now + rand(e.first ?? e.every[0] * 0.4, e.every[1]);
+    if (now >= e.next) { if (!muted) e.run(); e.next = now + rand(...e.every); }
   }
 }
+// somewhere around the listener, for sounds from out of sight
+const around = (near, far, up = 4) => { const a = Math.random() * Math.PI * 2, d = rand(near, far); return { x: ear.x + Math.cos(a) * d, y: ear.y + rand(0, up), z: ear.z + Math.sin(a) * d }; };
 
-// a struck resonant body (planks, metal), excited by a click
-function ring(start, freqs, decay, vol, q = 25) {
-  for (const f of freqs) burst(start, decay * (0.6 + Math.random() * 0.5), vol, ['bandpass', f * (0.97 + Math.random() * 0.06), q], { attack: 0.001 });
+function setRoom(name) {
+  const R = ROOMS[name];
+  if (!S || S.at === name) return;
+  S.at = name;
+  // fade over to the other reverb
+  const [a, b] = wets[0].on ? wets : [wets[1], wets[0]];
+  if (b.name !== name) { b.c.buffer = (irs[name] ||= impulse(ctx, R)); b.name = name; }
+  b.on = true; a.on = false;
+  ease(b.into.gain, 1, 0.08); ease(b.g.gain, R.wet * 2.2, 0.12);
+  ease(a.into.gain, 0, 0.08); ease(a.g.gain, 0, 0.35);
+  ease(out.gain, R.leak[0], 0.3); ease(outTone.frequency, R.leak[1], 0.25);
+  for (const o of S.room) o.stop(1.2);
+  S.room = (R.beds || []).map((o) => new Bed(o, roomBus));
 }
+const irs = {};
+const indoors = () => !!S?.at && ROOMS[S.at].leak[0] < 1;
 
-function bell(freq, start, vol = 0.15) {
-  tone(freq, start, 0.9, { type: 'sine', vol });
-  tone(freq * 2.76, start, 0.4, { type: 'sine', vol: vol * 0.35 });
-  tone(freq * 5.4, start, 0.2, { type: 'sine', vol: vol * 0.15 });
-}
-
-// ------------------------------------------------------------------ footsteps
-const STEP = {
-  snow(v) { // compacting powder: a soft squeak-thump and a dense crunch of breaking crystals
-    burst(0, 0.09, 0.5 * v, ['lowpass', 380, 0.8], { kind: 'pink' });
-    grains(0.005, 26, 0.13, 900, 6000, 0.11 * v, { q: 3 });
-    if (Math.random() < 0.35) burst(0.03, 0.07, 0.06 * v, ['bandpass', 2400 + Math.random() * 800, 9]);
-  },
-  stone(v) { // hard heel tap on stone/concrete
-    burst(0, 0.02, 0.35 * v, ['highpass', 2200, 0.7]);
-    burst(0, 0.07, 0.5 * v, ['lowpass', 260, 0.9], { kind: 'pink' });
-    grains(0.004, 4, 0.03, 2500, 7000, 0.05 * v);
-  },
-  tile(v) { // polished terrazzo / marble: a crisper click
-    burst(0, 0.018, 0.45 * v, ['bandpass', 3200, 1.4]);
-    burst(0, 0.06, 0.4 * v, ['lowpass', 300, 0.9], { kind: 'pink' });
-  },
-  wood(v) { // hollow boards: a thump that rings at the boards' low resonance, sometimes a creak
-    burst(0, 0.05, 0.5 * v, ['lowpass', 500, 0.8], { kind: 'pink' });
-    ring(0, [140 + Math.random() * 40, 310 + Math.random() * 60], 0.16, 0.5 * v, 9);
-    burst(0, 0.015, 0.15 * v, ['highpass', 2500, 0.7]);
-    if (Math.random() < 0.12) tone(95 + Math.random() * 50, 0.04, 0.22, { type: 'sawtooth', vol: 0.02 * v, bus: sfxBus, glide: 130 + Math.random() * 60 });
-  },
-  carpet(v) { burst(0, 0.08, 0.32 * v, ['lowpass', 520, 0.7], { kind: 'pink' }); grains(0.01, 4, 0.05, 1500, 3000, 0.02 * v); },
-  metal(v) { // steel plate / lift floor
-    burst(0, 0.03, 0.25 * v, ['lowpass', 400, 0.7], { kind: 'pink' });
-    ring(0, [520, 1270, 2210, 3480], 0.32, 0.22 * v, 40);
-  },
-  gravel(v) { // volcanic cinders: coarse, loud grains
-    burst(0, 0.08, 0.45 * v, ['lowpass', 320, 0.8], { kind: 'pink' });
-    grains(0.0, 30, 0.17, 600, 4200, 0.13 * v, { q: 1.8, len: [0.006, 0.02] });
-  },
-  grass(v) { // wet, half-frozen lawn
-    burst(0, 0.1, 0.35 * v, ['lowpass', 900, 0.7], { kind: 'pink' });
-    grains(0.01, 10, 0.1, 1500, 5000, 0.05 * v, { q: 1.2, len: [0.01, 0.03] });
-    if (Math.random() < 0.3) burst(0.02, 0.06, 0.05 * v, ['bandpass', 700, 6]);
-  },
-  leaves(v) { grains(0, 24, 0.25, 2500, 9000, 0.06 * v, { q: 1, len: [0.01, 0.04] }); burst(0, 0.06, 0.2 * v, ['lowpass', 400]); },
-  ice(v) { burst(0, 0.015, 0.4 * v, ['bandpass', 4200, 2]); burst(0, 0.05, 0.3 * v, ['lowpass', 300], { kind: 'pink' }); ring(0.002, [2900, 4700], 0.12, 0.05 * v, 30); },
-  rock(v) { burst(0, 0.05, 0.45 * v, ['lowpass', 300, 0.8], { kind: 'pink' }); grains(0, 8, 0.06, 1500, 6000, 0.08 * v, { q: 2 }); },
-};
-STEP.deepsnow = STEP.snow; STEP.asphalt = STEP.stone; STEP.marble = STEP.tile;
-
-// ------------------------------------------------------------------ ambiences
-let amb = null;
-function loopNoise(kind, out, gain = 1) {
-  const s = ctx.createBufferSource();
-  s.buffer = buffers[kind]; s.loop = true;
-  const g = ctx.createGain(); g.gain.value = gain;
-  s.connect(g).connect(out);
-  s.start(0, Math.random() * 3.5);
-  return { s, g };
-}
-function filt(type, f, q = 0.7) { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; }
-// a gain that slowly wanders between lo and hi (gusts, swells)
-function wander(param, lo, hi, every = 1.5) {
-  return { param, lo, hi, every, next: 0 };
-}
-
-const AMB = {
-  // a howling mountain blizzard: roaring pink-noise gusts, a whistling high band, deep rumble
-  blizzard(A) {
-    const roar = filt('bandpass', 500, 0.6); const rg = ctx.createGain(); roar.connect(rg).connect(A.layer('main'));
-    loopNoise('pink', roar, 1.5);
-    const whistle = filt('bandpass', 1300, 12); const wg = ctx.createGain(); whistle.connect(wg).connect(A.layer('main'));
-    loopNoise('white', whistle, 0.35);
-    const low = filt('lowpass', 120); loopNoise('brown', low, 0.6); low.connect(A.layer('main'));
-    A.wanders.push(wander(rg.gain, 0.15, 0.9, 1.2), wander(roar.frequency, 300, 900, 2), wander(wg.gain, 0.0, 0.25, 1.7), wander(whistle.frequency, 800, 1900, 2.5));
-  },
-  wind(A) {
-    const roar = filt('bandpass', 400, 0.5); const rg = ctx.createGain(); roar.connect(rg).connect(A.layer('main'));
-    loopNoise('pink', roar, 0.8);
-    A.wanders.push(wander(rg.gain, 0.05, 0.35, 2.5), wander(roar.frequency, 250, 650, 3));
-  },
-  // a big city at night: traffic rumble, tyres on slush passing by, far-off horns and sirens
-  city(A) {
-    const out = A.layer('main');
-    const rumble = filt('lowpass', 220); loopNoise('brown', rumble, 0.9); rumble.connect(out);
-    const hiss = filt('bandpass', 1200, 0.5); const hg = ctx.createGain(); hiss.connect(hg).connect(out); loopNoise('pink', hiss, 0.12);
-    A.wanders.push(wander(hg.gain, 0.3, 1.0, 3));
-    this.wind(A);
-    A.events.push({ every: [3, 8], fn: () => { // a car hissing past on wet slush
-      const d = 2 + Math.random() * 2, v = 0.12 + Math.random() * 0.15, lo = 300 + Math.random() * 300;
-      const t0 = ctx.currentTime, s = ctx.createBufferSource(); s.buffer = buffers.pink;
-      const f = filt('bandpass', lo, 0.8), g = ctx.createGain();
-      f.frequency.setValueAtTime(lo, t0); f.frequency.linearRampToValueAtTime(lo * 2.2, t0 + d * 0.5); f.frequency.linearRampToValueAtTime(lo * 0.8, t0 + d);
-      g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(v, t0 + d * 0.5); g.gain.linearRampToValueAtTime(0, t0 + d);
-      s.connect(f).connect(g).connect(out); s.start(t0, Math.random() * 3); s.stop(t0 + d + 0.1);
-    } });
-    A.events.push({ every: [14, 30], fn: () => { // distant horn
-      const f = 330 + Math.random() * 120;
-      for (const k of [1, 1.26]) { const o = ctx.createOscillator(), g = ctx.createGain(), lp = filt('lowpass', 900); o.type = 'sawtooth'; o.frequency.value = f * k; const t0 = ctx.currentTime, d = 0.25 + Math.random() * 0.4; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.012, t0 + 0.03); g.gain.setValueAtTime(0.012, t0 + d); g.gain.linearRampToValueAtTime(0, t0 + d + 0.05); o.connect(lp).connect(g).connect(out); o.start(t0); o.stop(t0 + d + 0.1); }
-    } });
-    A.events.push({ every: [35, 70], fn: () => { // far-off siren, wailing
-      const o = ctx.createOscillator(), g = ctx.createGain(), lp = filt('lowpass', 1500); o.type = 'triangle';
-      const t0 = ctx.currentTime, d = 6;
-      for (let t = 0; t < d; t += 1.5) { o.frequency.setValueAtTime(650, t0 + t); o.frequency.linearRampToValueAtTime(1050, t0 + t + 0.75); o.frequency.linearRampToValueAtTime(650, t0 + t + 1.5); }
-      g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.01, t0 + 2); g.gain.linearRampToValueAtTime(0, t0 + d);
-      o.connect(lp).connect(g).connect(out); o.start(t0); o.stop(t0 + d);
-    } });
-  },
-  // freezing rain on stone and lawns: a hiss, drips and the odd gutter splash
-  rain(A) {
-    const out = A.layer('main');
-    const h = filt('highpass', 900); const lp = filt('lowpass', 7000); loopNoise('white', h, 0.18); h.connect(lp).connect(out);
-    const pat = filt('bandpass', 3000, 0.8); loopNoise('pink', pat, 0.15); pat.connect(out);
-    this.wind(A);
-    A.events.push({ every: [0.03, 0.12], fn: () => { if (!muted) { const f = 1800 + Math.random() * 3500; burst(0, 0.012, 0.03 + Math.random() * 0.05, ['bandpass', f, 4], { bus: out }); } } });
-    A.events.push({ every: [1, 3], fn: () => { burst(0, 0.12, 0.04, ['bandpass', 600 + Math.random() * 400, 3], { bus: out, sweep: 1400 }); } });
-  },
-  // a live volcano: ground rumble, glooping bubbles, crackling crust, hissing vents, fountain roar
-  lava(A) {
-    const out = A.layer('main');
-    const rumble = filt('lowpass', 70); const rg = ctx.createGain(); loopNoise('brown', rumble, 1.6); rumble.connect(rg).connect(out);
-    A.wanders.push(wander(rg.gain, 0.4, 1.2, 2));
-    const hiss = filt('highpass', 3500); const hg = ctx.createGain(); loopNoise('white', hiss, 0.03); hiss.connect(hg).connect(out);
-    A.wanders.push(wander(hg.gain, 0.2, 1.0, 1.4));
-    const fount = filt('bandpass', 380, 0.7); loopNoise('pink', fount, 1.2); const fl = filt('lowpass', 1400); fount.connect(fl).connect(A.layer('fountain'));
-    A.layers.get('fountain').gain.value = 0;
-    A.events.push({ every: [0.08, 0.35], fn: () => { // a bubble bursting: a pitch-rising plop
-      const near = A.layers.get('near')?.gain.value ?? 0.5;
-      if (Math.random() > 0.3 + near * 0.7) return;
-      const f = 70 + Math.random() * 120, v = (0.05 + Math.random() * 0.08) * (0.4 + near);
-      tone(f, 0, 0.12 + Math.random() * 0.1, { type: 'sine', vol: v, attack: 0.004, bus: out, glide: f * (2 + Math.random()) });
-      burst(0.03, 0.05, v * 0.6, ['bandpass', 400 + Math.random() * 600, 2], { bus: out });
-    } });
-    A.events.push({ every: [0.05, 0.25], fn: () => { grains(0, 1 + Math.floor(Math.random() * 3), 0.05, 1500, 8000, 0.05, { bus: out, q: 1.5 }); } });
-    A.layer('near'); A.layers.get('near').gain.value = 0.5;
-  },
-  indoor(A) {
-    const out = A.layer('main');
-    const hum = ctx.createOscillator(); hum.frequency.value = 60; const hg = ctx.createGain(); hg.gain.value = 0.006; hum.connect(hg).connect(out); hum.start(); A.oscs.push(hum);
-    const air = filt('lowpass', 400); loopNoise('pink', air, 0.15); air.connect(out);
-  },
-  fire(A) { // crackling hearth (layer 'fire', set by distance)
-    const out = A.layer('fire'); A.layers.get('fire').gain.value = 0;
-    const roar = filt('lowpass', 500); loopNoise('brown', roar, 0.5); roar.connect(out);
-    A.events.push({ every: [0.04, 0.3], fn: () => { burst(0, 0.006 + Math.random() * 0.02, 0.15 + Math.random() * 0.3, ['highpass', 1200 + Math.random() * 3000, 0.8], { bus: out }); } });
-  },
-};
-
+// ------------------------------------------------------------------ music
 const N = { C4: 261.6, D4: 293.7, E4: 329.6, F4: 349.2, G4: 392.0, A4: 440, B4: 493.9, C5: 523.3, D5: 587.3, E5: 659.3, G5: 784 };
-// An original little sleigh-ride tune
+// An original little sleigh-ride tune, on a glockenspiel
 const melody = [
   ['E4', 1], ['G4', 1], ['C5', 1], ['G4', 1], ['A4', 1], ['G4', 1], ['E4', 2],
   ['F4', 1], ['A4', 1], ['D5', 1], ['C5', 1], ['B4', 1], ['G4', 1], ['G4', 2],
   ['E4', 1], ['G4', 1], ['C5', 1], ['E5', 1], ['D5', 1], ['C5', 1], ['A4', 2],
   ['G4', 1], ['A4', 1], ['B4', 1], ['D5', 1], ['C5', 3], [null, 1],
 ];
+const GLOCK = 787.7, CELLO = 147.3, TIMPANI = 89.6; // what the recorded notes sound at, in Hz
+const glock = (freq, delay = 0, vol = 0.3, o = {}) => play('glock', { rate: freq / GLOCK, vol: vol * rand(0.85, 1.1), delay, vary: 0, bus: music, wet: 0.7, ...o });
+const cello = (freq, delay, vol = 0.4, o = {}) => play('cello', { rate: freq / CELLO, vol, delay, vary: 0.002, bus: music, wet: 1, ...o });
+const drum = (freq, delay, vol = 0.5, o = {}) => play('timpani', { rate: freq / TIMPANI, vol, delay, vary: 0, bus: music, wet: 1, ...o });
+let tune = null; // {timer, notes}
 
-let liftNodes = null;
+// how a surface sounds underfoot: [recording, loudness, speed] layers
+const SURF = {
+  deepsnow: [['snow', 1.1, 0.92]], marble: [['tile', 1, 0.96]], rock: [['stone', 0.8, 0.95], ['gravel', 0.3, 1]],
+  asphalt: [['stone', 0.75, 0.92], ['snow', 0.45, 1.12]], // tarmac under a film of slush
+};
+const layers = (surf) => SURF[surf] || [[SOUNDS[`step_${surf}`] ? surf : 'stone', 1, 1]];
+let liftL = null, ouchT = 0, croakT = 0;
 
 export const audio = {
   unlock() { unlocked = true; ensure(); },
   toggleMute() { muted = !muted; if (muted) window.speechSynthesis?.cancel(); if (master) master.gain.value = muted ? 0 : MASTER; return muted; },
   get muted() { return muted; },
-  jingle() {
-    for (let i = 0; i < 6; i++) bell(1800 + Math.random() * 600, i * 0.05 + Math.random() * 0.03, 0.03);
+  play, // for the scenes' own sounds
+  around,
+
+  // -------------------------------------------------------------- places
+  // Where the listener is and which way they look. `forward` need not be level.
+  listen(p, forward) {
+    Object.assign(ear, { x: p.x, y: p.y, z: p.z });
+    if (!ctx) return;
+    const l = ctx.listener;
+    if (l.positionX) {
+      const t = 0.03;
+      ease(l.positionX, p.x, t); ease(l.positionY, p.y, t); ease(l.positionZ, p.z, t);
+      ease(l.forwardX, forward.x, t); ease(l.forwardY, forward.y, t); ease(l.forwardZ, forward.z, t);
+    } else { l.setPosition(p.x, p.y, p.z); l.setOrientation(forward.x, forward.y, forward.z, 0, 1, 0); }
   },
+  // Start a scene's soundscape, fading out the last one:
+  //   key       whose it is; starting the same one again does nothing
+  //   rooms     the ROOMS it has; the first one is where it starts
+  //   out       beds of the open air: [[sound, loudness, {gust: [lo, hi], every, rate, cut}], ...]
+  //   emitters  steady sounds with a place: {name, at, vol, ref, far, out, level()}; `at` may move
+  //   events    {every: [least, most] seconds, run()}
+  //   sounds    whatever else it plays
+  //   world     {walls(p)}: how many walls (0 to 3) stand between p and the listener
+  scene(spec) {
+    if (!ensure() || S?.key === spec.key) return;
+    const { key, rooms, world, emitters = [], events = [], sounds = [], fight = false } = spec;
+    this.stopScene();
+    const names = [...sounds, ...(fight ? FIGHT : []), ...roomSounds(rooms), ...(spec.out || []).map((b) => b[0]), ...emitters.map((e) => e.name)];
+    keepOnly([...names, 'glock']); load(names);
+    S = { key, world, room: [], out: (spec.out || []).map((b) => new Bed(b, out)), emitters, events, at: null };
+    setRoom(rooms[0]);
+    S.timer = setInterval(tick, 60);
+  },
+  stopScene() {
+    if (!S) return;
+    const o = S; S = null;
+    clearInterval(o.timer);
+    for (const b of [...o.out, ...o.room]) b.stop(1.2);
+    for (const e of o.emitters) { e.L?.stop(0.8); e.L = null; }
+    this.lift(false);
+  },
+  room(name) { if (ensure()) setRoom(name); },
+  // retune one of the scene's beds as it goes on: loudness, speed and brightness
+  bed(name, o) { S?.out.find((b) => b.name === name)?.tune(o); },
+
+  // -------------------------------------------------------------- music
+  // 'sleigh' plays the tune with a rest in between; 'sneak' plays it softly once and then only now and
+  // then, so the place itself can be heard; 'radio' is that on the booth's little loudspeaker; 'lair' is
+  // Gogo's low strings and drums
   startMusic(kind = 'sleigh') {
     this.stopMusic();
     if (!ensure()) return;
-    if (kind === 'lair') { // Gogo's lair: a slow, growling bass
-      const growl = () => [98, 92.5, 87.3, 92.5].forEach((f, i) => { tone(f, 0.05 + i * 1.1, 1.3, { type: 'sawtooth', vol: 0.05, attack: 0.08 }); tone(f * 1.5, 0.05 + i * 1.1, 1.2, { type: 'triangle', vol: 0.05, attack: 0.1 }); });
-      growl();
-      musicTimer = setInterval(growl, 4400);
+    const M = (tune = { notes: [] }), keep = (n) => { if (n) M.notes.push(n); };
+    if (kind === 'lair') {
+      let i = 0;
+      const bar = () => {
+        const f = [73.4, 69.3, 65.4, 69.3][i++ % 4];
+        M.notes.length = 0;
+        keep(cello(f, 0.05, 0.42)); keep(cello(f * 1.5, 0.1, 0.16)); keep(drum(f, 0.05, 0.4)); if (i % 2 === 0) keep(drum(f, 3.1, 0.22));
+        M.timer = setTimeout(bar, 4300);
+      };
+      load(['cello', 'timpani']).then(() => { if (tune === M) bar(); });
       return;
     }
-    const beat = kind === 'sneak' ? 0.42 : 0.28;
-    const total = melody.reduce((s, [, d]) => s + d, 0) * beat;
-    const play = () => {
-      let t = 0.05;
-      for (const [n, d] of melody) {
-        if (n) {
-          if (kind === 'sneak') tone(N[n] / 2, t, d * beat * 0.9, { type: 'triangle', vol: 0.035 });
-          else bell(N[n], t, 0.07);
-        }
-        t += d * beat;
-      }
-      if (kind === 'sleigh') for (let b = 0; b < total / beat; b += 2) this._shake(b * beat);
+    const beat = kind === 'sleigh' ? 0.29 : 0.44;
+    const o = kind === 'radio' ? { cut: 2600, low: 420 } : kind === 'sneak' ? { cut: 3000 } : {}, vol = { sleigh: 0.34, sneak: 0.09, radio: 0.12 }[kind], up = kind === 'sleigh' ? 2 : 1;
+    let i = 0;
+    const next = () => { // one note at a time, so it can stop at any of them
+      const [n, d] = melody[i];
+      if (n) keep(glock(N[n] * up, 0.05, vol, o));
+      if (M.notes.length > 12) M.notes.shift();
+      if (++i < melody.length) M.timer = setTimeout(next, d * beat * 1000);
+      else { i = 0; M.timer = setTimeout(next, kind === 'sleigh' ? rand(9, 16) * 1000 : rand(40, 70) * 1000); }
     };
-    play();
-    musicTimer = setInterval(play, total * 1000);
+    load(['glock']).then(() => { if (tune === M) M.timer = setTimeout(next, kind === 'sleigh' ? 600 : 2500); });
   },
-  _shake(t) {
-    for (let i = 0; i < 3; i++) tone(2500 + Math.random() * 1500, t + i * 0.03, 0.12, { type: 'triangle', vol: 0.015 });
+  stopMusic() {
+    if (!tune) return;
+    clearTimeout(tune.timer);
+    for (const n of tune.notes) { n.env.gain.cancelScheduledValues(ctx.currentTime); ease(n.env.gain, 0, 0.12); }
+    tune = null;
   },
-  stopMusic() { if (musicTimer) clearInterval(musicTimer); musicTimer = null; },
 
-  // -------------------------------------------------------------- effects
-  footstep(surf, vol = 1) {
-    if (!ensure() || muted) return;
-    (STEP[surf] || STEP.stone)(Math.min(1.5, vol));
+  // -------------------------------------------------------------- on foot
+  // A step of Fergs (no `at`), or of somebody heavier over there
+  footstep(surf, vol = 1, { at = null, rate = 1, ref = 2 } = {}) {
+    for (const [s, v, r] of layers(surf)) play(`step_${s}`, { vol: v * vol * 0.44 * rand(0.8, 1.1), rate: r * rate, vary: 0.07, at, ref, far: 34, wet: 0.8 });
   },
-  // how much of the reverb (stone halls, stairwells) to mix in, 0..1
-  setReverb(v) {
-    if (!ensure()) return;
-    wetSend.gain.setTargetAtTime(v * 0.6, ctx.currentTime, 0.3);
+  bearStep(surf, at, fast) {
+    const vol = fast ? 1.5 : 0.95;
+    this.footstep(surf, vol, { at, rate: 0.76 });
+    play('thump', { at, vol: vol * 0.16, rate: 0.6, cut: 320, far: 24 }); // the weight of a bear
+    if (Math.random() < 0.3) play('cloth', { at, vol: 0.14 * vol, rate: 0.85, far: 14 });
   },
-  ambience(kinds) {
-    if (!ensure()) return;
-    const list = Array.isArray(kinds) ? kinds : [kinds];
-    const key = list.join('+');
-    if (amb && amb.key === key) return;
-    this.stopAmbience();
-    const out = ctx.createGain(); out.gain.value = 0; out.connect(ambBus);
-    out.gain.linearRampToValueAtTime(1, ctx.currentTime + 2);
-    const A = {
-      key, out, wanders: [], events: [], oscs: [], layers: new Map(),
-      layer(name) {
-        if (!this.layers.has(name)) { const g = ctx.createGain(); g.connect(out); this.layers.set(name, g); }
-        return this.layers.get(name);
-      },
-    };
-    for (const k of list) AMB[k]?.call(AMB, A);
-    amb = A;
-    const tick = () => {
-      if (amb !== A) return;
-      const now = ctx.currentTime;
-      for (const w of A.wanders) {
-        if (now >= w.next) {
-          const dur = w.every * (0.5 + Math.random());
-          w.param.linearRampToValueAtTime(w.lo + Math.random() * (w.hi - w.lo), now + dur);
-          w.next = now + dur;
-        }
-      }
-      for (const e of A.events) {
-        if (!e.next) e.next = now + e.every[0] + Math.random() * (e.every[1] - e.every[0]);
-        if (now >= e.next) { if (!muted) e.fn(); e.next = now + e.every[0] + Math.random() * (e.every[1] - e.every[0]); }
-      }
-    };
-    A.timer = setInterval(tick, 30);
-  },
-  stopAmbience() {
-    if (!amb) return;
-    const A = amb; amb = null;
-    clearInterval(A.timer);
-    const now = ctx.currentTime;
-    A.out.gain.cancelScheduledValues(now);
-    A.out.gain.setValueAtTime(A.out.gain.value, now);
-    A.out.gain.linearRampToValueAtTime(0, now + 0.6);
-    setTimeout(() => { A.out.disconnect(); A.oscs.forEach((o) => o.stop()); }, 800);
-  },
-  // loudness of a named part of the current ambience (e.g. 'fountain', 'fire', 'main')
-  setLayer(name, v) {
-    if (!amb || !ctx) return;
-    const g = amb.layers.get(name);
-    if (g) g.gain.setTargetAtTime(v, ctx.currentTime, 0.15);
-  },
-  // a lava fountain spurting: a deep whoomp and a splatter of falling gobbets
-  lavaBurst(vol = 1) {
-    if (!ensure() || muted || vol < 0.02) return;
-    burst(0, 0.6, 0.5 * vol, ['lowpass', 160, 1], { kind: 'brown', attack: 0.03 });
-    burst(0, 0.9, 0.25 * vol, ['bandpass', 500, 0.8], { kind: 'pink', attack: 0.05, sweep: 250 });
-    for (let i = 0; i < 8; i++) burst(0.6 + Math.random() * 1.2, 0.08, 0.06 * vol, ['bandpass', 300 + Math.random() * 500, 2], { kind: 'pink' });
-  },
-  lift(on) {
-    if (!ensure()) return;
-    if (on && !liftNodes) {
-      const s = ctx.createBufferSource(); s.buffer = buffers.brown; s.loop = true;
-      const f = filt('lowpass', 160), g = ctx.createGain();
-      const o = ctx.createOscillator(); o.frequency.value = 110; const og = ctx.createGain(); og.gain.value = 0.01;
-      g.gain.setValueAtTime(0, ctx.currentTime); g.gain.linearRampToValueAtTime(muted ? 0 : 0.5, ctx.currentTime + 1);
-      s.connect(f).connect(g).connect(sfxBus); o.connect(og).connect(g);
-      s.start(); o.start();
-      liftNodes = { s, o, g };
-    } else if (!on && liftNodes) {
-      const L = liftNodes; liftNodes = null;
-      L.g.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.6);
-      setTimeout(() => { L.s.stop(); L.o.stop(); }, 700);
+  jump() { play('cloth', { vol: 0.22, rate: 1.25 }); if (Math.random() < 0.45) play('croak', { vol: 0.1, rate: 1.35, len: 0.2 }); },
+  land(surf, vol = 1) { this.footstep(surf, 1.25 * vol, { rate: 0.92 }); play('thump', { vol: 0.2 * vol, rate: 0.85, cut: 600 }); },
+  rustle(vol = 1) { play('rustle', { vol: 0.3 * vol, vary: 0.12 }); },
+
+  // -------------------------------------------------------------- doors and lifts
+  door(open, at) { if (open) play('door_open', { at, vol: 0.7, take: 0, ref: 1.6, vary: 0.08 }); else play('door_close', { at, vol: 0.75, take: 1, ref: 2, vary: 0.08 }); },
+  liftDoor(open, at) { play(open ? 'lift_open' : 'lift_close', { at, vol: 0.55, ref: 2, far: 30, vary: 0.02 }); },
+  // the motor and the rush of the shaft, from the car at `at` (it may move)
+  lift(on, at) {
+    if (on && S && !liftL) {
+      liftL = [{ name: 'compressor', at, vol: 0.34, rate: 0.62, cut: 420, ref: 2.5, far: 26, walls: 0 }, { name: 'wind_hollow', at, vol: 0.16, rate: 0.8, cut: 900, ref: 2.5, far: 18, walls: 0 }];
+      load(liftL.map((e) => e.name));
+      S.emitters.push(...liftL);
+      play('thump', { at, vol: 0.3, rate: 0.5, cut: 300 });
+    } else if (!on && liftL) {
+      const old = liftL; liftL = null;
+      for (const e of old) { e.L?.stop(0.7); e.L = null; }
+      if (S) { S.emitters = S.emitters.filter((e) => !old.includes(e)); play('thump', { at: at || old[0].at, vol: 0.25, rate: 0.55, cut: 300 }); }
     }
   },
-  ding() { tone(1318, 0, 1.2, { vol: 0.12, bus: sfxBus }); tone(1046, 0.35, 1.4, { vol: 0.12, bus: sfxBus }); },
-  door() { if (!ensure() || muted) return; burst(0, 0.5, 0.15, ['lowpass', 300], { kind: 'brown', attack: 0.05 }); ring(0.45, [180, 420], 0.2, 0.2, 8); },
+  ding(at) { const o = { at, ref: 2.5, bus: sfx, cut: 5200 }; glock(1318, 0, 0.3, o); glock(1046, 0.38, 0.3, o); },
+  click() { play('click', { vol: 0.4 }); },
 
-  suspicious() { tone(660, 0, 0.18, { type: 'square', vol: 0.06 }); },
-  alarm() {
-    for (let i = 0; i < 3; i++) {
-      tone(880, i * 0.22, 0.18, { type: 'sawtooth', vol: 0.08 });
-      tone(660, i * 0.22 + 0.11, 0.1, { type: 'sawtooth', vol: 0.08 });
-    }
+  // -------------------------------------------------------------- things to find
+  coin() { play('coin', { vol: 0.42, vary: 0.04 }); glock(N.G5 * 2, 0.03, 0.12, { bus: sfx, len: 0.7 }); },
+  jingle(vol = 1) { play('jingle', { vol: 0.16 * vol, rate: 1.1, vary: 0.08, wet: 0.5 }); },
+  potion() { play('clink', { vol: 0.5 }); play('cloth', { vol: 0.16, delay: 0.12 }); },
+  // the cork, a glug or three, and the empty bottle
+  drink() { play('cork', { vol: 0.55 }); [0.34, 0.7, 1.04].forEach((t) => play('gulp', { vol: 0.5, delay: t })); play('clink', { vol: 0.25, delay: 1.6 }); },
+  success() { play('jingle', { vol: 0.5 }); [523.3, 659.3, 784, 1046.5, 1568].forEach((f, i) => glock(f * (i < 4 ? 2 : 1), 0.05 + i * 0.14, 0.34, { bus: sfx })); play('jingle', { vol: 0.4, delay: 0.75, rate: 0.95 }); },
+
+  // -------------------------------------------------------------- the fight
+  // a bear has seen Fergs: it roars, and the drums go
+  alarm(at) {
+    play('roar', { at, vol: 1.5, ref: 7, far: 200, rate: 0.95, walls: 0 });
+    drum(82, 0.02, 0.55); drum(82, 0.24, 0.35); drum(61.7, 0.44, 0.6);
   },
-  coin() { bell(1568, 0, 0.07); bell(2093, 0.07, 0.08); },
-  jollyShot() {
-    if (!ensure() || muted) return;
-    tone(520, 0, 0.16, { type: 'triangle', vol: 0.12, glide: 1500, bus: sfxBus });
-    burst(0, 0.07, 0.16, ['bandpass', 2600, 1.2]);
-    tone(2637, 0.03, 0.25, { vol: 0.03, bus: sfxBus });
+  jollyShot() { play('jollygun', { vol: 0.75, wet: 1.6 }); play('jingle', { vol: 0.12, rate: 1.4, len: 0.4, delay: 0.03 }); },
+  noJolly() { play('click', { vol: 0.5, rate: 0.85 }); play('click', { vol: 0.3, rate: 0.7, delay: 0.09 }); },
+  grinchShot(at) { play('grinchgun', { at, vol: 1.15, ref: 6, far: 140, wet: 1.5, vary: 0.07 }); },
+  whiz(at) { play('whiz', { at, vol: 0.8, ref: 1.5, far: 12, wet: 0.2, vary: 0.15 }); },
+  // a bolt meets a surface
+  impact(surf, at) {
+    for (const [s, v, r] of layers(surf)) play(`step_${s}`, { at, vol: v * 0.8, rate: r * 1.25, ref: 2.5, far: 40, vary: 0.15 });
+    play('thump', { at, vol: 0.35, rate: 1.1, cut: surf === 'snow' ? 700 : 2600, ref: 2, far: 40 });
   },
-  noJolly() { tone(180, 0, 0.12, { type: 'square', vol: 0.05, bus: sfxBus }); },
-  grinchShot(vol = 1) {
-    if (!ensure() || muted || vol < 0.03) return;
-    tone(420, 0, 0.22, { type: 'sawtooth', vol: 0.09 * vol, glide: 110, bus: sfxBus });
-    burst(0, 0.16, 0.2 * vol, ['bandpass', 700, 1.5], { kind: 'pink', sweep: 250 });
+  bearHit(at) { play('punch', { at, vol: 0.7, ref: 4 }); play('grunt', { at, vol: 0.85, rate: 0.82, ref: 4, delay: 0.05 }); },
+  bearDown(at) { play('punch', { at, vol: 0.7, ref: 4 }); play('growl', { at, vol: 1, rate: 0.85, ref: 5, bend: 0.8 }); play('bodyfall', { at, vol: 1.1, rate: 0.8, ref: 5, delay: 0.55 }); [1047, 1319, 1568].forEach((f, i) => glock(f, 0.7 + i * 0.1, 0.16)); },
+  hurt() {
+    const now = performance.now();
+    if (now - ouchT < 160) return; // several at once are one thud, and a frog needs its breath
+    ouchT = now;
+    play('punch', { vol: 0.75 });
+    if (now - croakT > 600) { croakT = now; play('croak', { vol: 0.42, rate: 0.95, delay: 0.04 }); }
   },
+  defeated() { play('bodyfall', { vol: 0.6, rate: 1.15, delay: 0.25 }); play('croak', { vol: 0.4, rate: 0.7, bend: 0.7 }); drum(73.4, 0.5, 0.5); [146.8, 138.6, 130.8].forEach((f, i) => cello(f, 0.5 + i * 0.9, 0.4, { len: i < 2 ? 1.3 : 3.4 })); },
+  // falling in lava: a heavy splash, a yelp, and a long searing hiss
+  vaporize() {
+    play('splatter', { vol: 0.9, rate: 0.8 }); play('blast', { vol: 0.4, rate: 1.3, cut: 500 });
+    play('croak', { vol: 0.6, rate: 1.25, bend: 0.5, delay: 0.05 }); play('sear', { vol: 0.9, delay: 0.12 }); play('splatter', { vol: 0.4, rate: 0.6, delay: 0.9 });
+    [98, 92.5, 73.4].forEach((f, i) => cello(f, 3 + i * 0.9, 0.42, { len: i < 2 ? 1.3 : 3.6 }));
+  },
+
   // load the bears' recordings (once)
   loadVoices() {
     if (clipsAsked || !ensure()) return clipsAsked;
@@ -440,7 +434,7 @@ export const audio = {
     const line = { over: false, done() { return this.over; }, stop() {} };
     if (ensure() && clips[id]) {
       const src = ctx.createBufferSource();
-      src.buffer = clips[id]; src.connect(sfxBus);
+      src.buffer = clips[id]; src.connect(sfx); src.connect(send);
       src.onended = () => { line.over = true; };
       src.start();
       line.stop = () => src.stop();
@@ -457,60 +451,24 @@ export const audio = {
   },
   hush() { if (this.line && !this.line.over) this.line.stop(); this.line = null; },
   voiceLength(id) { return clips[id]?.duration || 0; }, // 0: not recorded yet
-  // Play a recording: `gain` and `cutoff` for distance and walls, `pan` for direction. Over the radio
-  // it is squeezed and hissy.
-  bearVoice(id, { gain, pan, cutoff, pitch, radio }) {
+  // Play a recording from `at`: `gain` and `cutoff` say what distance and walls leave of it. Over the
+  // radio it is squeezed and hissy.
+  bearVoice(id, { gain: vol, at, cutoff, pitch, radio }) {
     if (!clips[id] || !ensure() || muted || voices >= 4) return;
     voices++;
     const t0 = ctx.currentTime + 0.02, src = ctx.createBufferSource();
     src.buffer = clips[id];
     src.playbackRate.value = 1 + (pitch - 1) * 0.35; // each bear a little different
-    const out = ctx.createGain(), side = ctx.createStereoPanner();
-    out.gain.value = gain * (radio ? 0.7 : 1); side.pan.value = pan;
-    out.connect(filt('lowpass', cutoff)).connect(side).connect(sfxBus);
+    const place = spot(at, { ref: 1, rolloff: 0, walls: 0, wet: 1 }), into = gain(vol * (radio ? 0.7 : 1));
+    into.connect(filt('lowpass', cutoff)).connect(place.in);
     if (radio) {
-      const sh = ctx.createWaveShaper();
+      const sh = ctx.createWaveShaper(), n = Math.ceil(ctx.sampleRate * (src.buffer.duration / src.playbackRate.value + 0.2)), hiss = ctx.createBuffer(1, n, ctx.sampleRate), x = hiss.getChannelData(0);
       sh.curve = new Float32Array(256).map((_, i) => Math.tanh((i / 128 - 1) * 3.2));
-      src.connect(filt('highpass', 480)).connect(filt('lowpass', 2700)).connect(sh).connect(out);
-      const h = ctx.createBufferSource(), hg = ctx.createGain();
-      h.buffer = buffers.white; h.loop = true; hg.gain.value = 0.03;
-      h.connect(filt('bandpass', 3000)).connect(hg).connect(out);
-      h.start(t0); h.stop(t0 + src.buffer.duration / src.playbackRate.value + 0.2);
-    } else src.connect(out);
+      src.connect(filt('highpass', 480)).connect(filt('lowpass', 2700)).connect(sh).connect(into);
+      for (let i = 0; i < n; i++) x[i] = (Math.random() * 2 - 1) * 0.03;
+      const h = ctx.createBufferSource(); h.buffer = hiss; h.connect(filt('bandpass', 3000)).connect(into); h.start(t0);
+    } else src.connect(into);
     src.start(t0 + (radio ? 0.15 : 0));
-    src.onended = () => { voices--; setTimeout(() => side.disconnect(), 200); };
+    src.onended = () => { voices--; setTimeout(() => place.free(), 300); };
   },
-  bearHit() { tone(240, 0, 0.14, { type: 'triangle', vol: 0.12, glide: 150, bus: sfxBus }); bell(1319, 0.02, 0.04); },
-  bearDown() { tone(260, 0, 0.6, { type: 'triangle', vol: 0.12, glide: 70, bus: sfxBus }); [1047, 1319, 1568].forEach((f, i) => bell(f, 0.25 + i * 0.09, 0.08)); },
-  // a glug or three and a warm glow
-  drink() {
-    [0, 0.13, 0.26].forEach((t, i) => tone(230 + i * 60, t, 0.1, { type: 'sine', vol: 0.16, glide: 420 + i * 90, bus: sfxBus }));
-    [784, 988, 1319].forEach((f, i) => bell(f, 0.4 + i * 0.08, 0.06));
-  },
-  potion() { bell(988, 0, 0.07); bell(1319, 0.08, 0.07); bell(1760, 0.16, 0.05); },
-  defeated() {
-    [392, 349, 311, 262].forEach((f, i) => tone(f, i * 0.22, 0.35, { type: 'square', vol: 0.07 }));
-  },
-  hurt() { tone(140, 0, 0.4, { type: 'sawtooth', vol: 0.12 }); tone(90, 0.05, 0.5, { type: 'square', vol: 0.08 }); },
-  // falling in lava: a splash of flame, a long searing hiss with crackles, a last yelp and a puff
-  vaporize() {
-    if (!ensure() || muted) return;
-    burst(0, 0.7, 0.6, ['lowpass', 260, 1], { kind: 'brown', attack: 0.02 });
-    burst(0, 2.3, 0.22, ['highpass', 2600], { attack: 0.08, sweep: 5200 });
-    burst(0.05, 2.2, 0.3, ['bandpass', 420, 0.7], { kind: 'pink', attack: 0.2 });
-    tone(620, 0.05, 0.7, { type: 'triangle', vol: 0.12, glide: 170, bus: sfxBus });
-    grains(0.1, 40, 2, 900, 4200, 0.18);
-    burst(1.95, 0.9, 0.5, ['lowpass', 700, 0.8], { kind: 'pink', attack: 0.04, sweep: 120 });
-    [196, 156, 131].forEach((f, i) => tone(f, 3 + i * 0.28, 1.1, { type: 'triangle', vol: 0.1 }));
-  },
-  // a frog's little hop: a soft push-off and a "hup"
-  jump() {
-    if (!ensure() || muted) return;
-    burst(0, 0.05, 0.2, ['lowpass', 400], { kind: 'pink' });
-    tone(300, 0, 0.12, { type: 'triangle', vol: 0.05, glide: 520 });
-  },
-  success() {
-    ['C5', 'E5', 'G5', 'C5', 'G5'].forEach((n, i) => bell(N[n] * (i === 3 ? 2 : 1), i * 0.13, 0.12));
-  },
-  click() { tone(900, 0, 0.08, { type: 'triangle', vol: 0.06 }); },
 };

@@ -8,6 +8,7 @@ import { observatory, hut, mast, dish, station, ropeFence, bollard, PRINT } from
 import { brokenRock, clinker, smoke, flanks, cloudSea, peaks } from './volcanoscape.js';
 import { audio } from '../audio.js';
 
+const rand = (a, b) => a + Math.random() * (b - a);
 const PEAK = 34;     // summit height
 const RAD = 80;      // base radius of the cone
 const OBS = { x: 0, z: -21, r: 9 };   // observatory plateau (north flank)
@@ -59,6 +60,8 @@ function poolShore(x, z, p) {
   return Math.hypot(x - p.x, z - p.z) - p.r + Math.sin(a * 3 + p.x) * 0.3 + Math.sin(a * 7 + p.z) * 0.15;
 }
 const craterShore = (x, z) => Math.hypot(x, z) - CRATER_R + Math.sin(Math.atan2(z, x) * 5) * 0.35;
+// the same to the closest lava, from any distance
+const nearestShore = (x, z) => Math.min(craterShore(x, z), ...RINGS.map((q) => ringShore(x, z, q)), ...POOLS.map((p) => poolShore(x, z, p)));
 const CRATER_Y = 25.6;   // the lava lake in the crater is level
 const TILT = 0.55;       // the streams lie on benches flatter than the mountainside
 
@@ -171,7 +174,7 @@ export default {
       hemi: ['#5d6f9c', '#33261f'], env: 1.0, exposure: 1.5, moonColor: '#b9c8f2', moonDir: MOON.toArray(), envGround: '#1a1210',
       skyOpts: { glow: '#ff5a1c', glowAmt: 0.01, milky: 1.6, stars: 1.8, ground: HAZE },
       post: { bloom: 0.42, bloomThreshold: 1.0 },
-      ambience: 'lava', ground: 'gravel',
+      ground: 'gravel',
     };
     B.snowy = false;
     B.squad = 2; // many patrols, small ones
@@ -345,24 +348,55 @@ export default {
   indoor(x, z, y) { return Math.hypot(x - OBS.x, z - OBS.z) < 6.5 && y > OBS_H - 1 && y < OBS_H + 11 ? 0.8 : 0; },
   // the drum's walls keep its lamps in and the glow of the lava out
   lightCost(l, p) { const a = this.indoor(l.x, l.z, l.y), b = this.indoor(p.x, p.z, p.y); return a === b ? 0 : b ? Infinity : 30; },
-  // lava roar gets louder near the flows; the fountains whoomp when they erupt
+  room(x, z, y) { return this.indoor(x, z, y) ? 'dome' : 'slope'; },
+  // the crater roars, the flows churn and gloop along their banks, vents hiss, and the mountain grumbles
+  soundscape() {
+    const at = (x, y, z) => new THREE.Vector3(x, y, z), D = Math.PI / 180, inObs = (deg, r, h) => at(OBS.x + Math.cos(deg * D) * r, OBS_H + h, OBS.z + Math.sin(deg * D) * r);
+    this._shore = at(0, 1e4, 0); // the lava nearest to the listener, see sound()
+    return {
+      rooms: ['slope', 'dome'],
+      out: [['furnace', 0.24, { cut: 1600 }], ['mudpots', 0.1, { cut: 900 }], ['wind_low', 0.3, { gust: [0.45, 1.1], every: 4 }], ['wind_mid', 0.13, { gust: [0.1, 1], every: 5 }]],
+      emitters: [
+        { name: 'furnace', at: at(0, CRATER_Y + 2, 0), vol: 0.75, rate: 0.85, ref: 11, far: 130, out: true },
+        { name: 'churn', at: this._shore, vol: 0.75, ref: 3.5, far: 34, out: true },
+        { name: 'mudpots', at: this._shore, vol: 0.8, ref: 3, far: 26, out: true },
+        { name: 'crust', at: this._shore, vol: 1, ref: 2, far: 16, out: true },
+        ...FUMAROLES.map(([x, z, k]) => ({ name: 'steam', at: at(x, slope(x, z) + 0.4, z), vol: 0.5 * k, rate: 1.15 - k * 0.2, ref: 2.2, far: 26, out: true })),
+        ...this._fountains.map((f) => ({ name: 'furnace', at: at(f.x, lava(f.x, f.z).y + 2, f.z), vol: 0.6, rate: 1.75 - f.power * 0.04, ref: 3 + f.power * 0.35, far: 70, out: true, level: () => Math.max(0, f.level() - 0.12) })),
+        { name: 'generator', at: at(OBS.x - 12, OBS_H + 1.4, OBS.z - 1), vol: 0.6, ref: 2.4, far: 34, out: true, walls: 0 },
+        { name: 'compressor', at: at(OBS.x + 12, OBS_H + 1.7, OBS.z + 2), vol: 0.25, ref: 1.8, far: 16, out: true, walls: 0 },
+        { name: 'fans', at: inObs(178, 5.4, 1.2), vol: 0.5, ref: 1.4, far: 13 }, // the racks of instruments
+        { name: 'pen', at: inObs(273, 5.3, 1.1), vol: 0.6, ref: 0.9, far: 8 }, { name: 'pen', at: inObs(284, 5.3, 1.1), vol: 0.6, rate: 0.9, ref: 0.9, far: 8 }, // the seismographs
+      ],
+      events: [
+        { every: [11, 30], run: () => audio.play('rumble', { at: at(0, 10, 0), vol: 0.9, rate: rand(0.75, 1), vary: 0, ref: 60, far: 1e4, rolloff: 0.4, outside: true, walls: 0 }) },
+        { every: [35, 90], first: 12, run: () => audio.play('blast', { at: at(0, CRATER_Y + 4, 0), vol: 0.5, rate: 0.8, ref: 26, far: 1e4, outside: true, walls: 0 }) },
+      ],
+      sounds: ['rumble', 'blast', 'splatter', 'sear'],
+    };
+  },
   sound(lvl) {
-    const x = lvl.pos.x, z = lvl.pos.z;
-    const d = lava(x, z).d;
-    let fv = 0;
+    // each fountain goes up with a boom, and what it threw comes down a moment later
     for (const f of this._fountains || []) {
-      const fd = Math.hypot(x - f.x, z - f.z);
-      const near = Math.max(0, 1 - fd / (30 + f.power * 2));
-      fv = Math.max(fv, near * f.level());
-      if (f.burst && near > 0.02) audio.lavaBurst(Math.min(1.2, near * 1.4));
+      if (f.burst) {
+        const at = new THREE.Vector3(f.x, lava(f.x, f.z).y + 2, f.z), ref = 3 + f.power * 0.5;
+        audio.play('blast', { at, vol: 0.5, rate: 1.7 - f.power * 0.045, ref, far: 130, outside: true });
+        for (const t of [0.9, 1.9, 2.8]) audio.play('splatter', { at, vol: 0.4, rate: 1.25 - f.power * 0.03, ref: ref * 0.7, far: 60, delay: t + Math.random() * 0.5, outside: true });
+      }
       f.burst = false;
     }
+    // walk down the distance field to the closest shore
     this._sndT = (this._sndT || 0) - 1;
-    if (this._sndT <= 0) {
-      this._sndT = 6;
-      audio.setLayer('near', 0.25 + 0.75 * Math.max(0, 1 - Math.max(0, d) / 22));
-      audio.setLayer('fountain', fv);
+    if (this._sndT > 0) return;
+    this._sndT = 6;
+    let { x, z } = lvl.ear;
+    for (let i = 0; i < 5; i++) {
+      const d = nearestShore(x, z);
+      if (d < 0.2) break;
+      const gx = nearestShore(x + 0.4, z) - d, gz = nearestShore(x, z + 0.4) - d, k = d / (Math.hypot(gx, gz) || 1);
+      x -= gx * k; z -= gz * k;
     }
+    this._shore?.set(x, lava(x, z).y, z);
   },
   // automatic checkpoints: any spot on solid ground well away from lava
   safe(x, z) {

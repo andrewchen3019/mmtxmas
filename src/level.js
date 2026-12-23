@@ -63,6 +63,7 @@ export class Level {
     this.renderer = renderer;
     this.game = game;
     this.def = def;
+    this.ear = new THREE.Vector3(); // where the listener is
     this.camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.05, 900);
     this.entryJolly = game.jolly; this.entryCoins = game.coins; this.entryPotions = game.potions; // what a restart goes back to
     this.load();
@@ -408,7 +409,9 @@ export class Level {
   }
 
   hidden() {
-    if (!this.sneaking) return false;
+    return this.sneaking && this.inBush();
+  }
+  inBush() {
     for (const h of this.B.hiding) {
       if (Math.hypot(this.pos.x - h.x, this.pos.z - h.z) < h.r && Math.abs(this.pos.y - h.y) < 1.2) return true;
     }
@@ -516,7 +519,7 @@ export class Level {
   // ------------------------------------------------------------ establishing shot
   // A short crane/dolly move over the location before play starts, ending behind Fergs.
   startIntro() {
-    audio.ambience(this.cfg.ambience || 'wind');
+    this.startSound();
     this.state = 'intro';
     this.introT = 0;
     this.fergs.position.copy(this.pos);
@@ -568,22 +571,39 @@ export class Level {
     ui.showHUD(true);
     audio.loadVoices();
     audio.startMusic('sneak');
-    audio.ambience(this.cfg.ambience || 'wind');
+    this.startSound();
     this.time = 0;
   }
   exit() {
     ui.setCaption(null);
-    audio.setReverb(0);
-    audio.lift(false);
     this.pipeline?.destroy();
     this.pipeline = null;
     this.scene.environment?.dispose();
     audio.stopMusic();
-    audio.stopAmbience();
+    audio.stopScene();
     ui.setPrompt(null);
     ui.setAlert(0);
     ui.setCrosshair(null);
     if (document.pointerLockElement) document.exitPointerLock();
+  }
+
+  // ------------------------------------------------------------ sound
+  startSound() {
+    audio.scene({ key: this, fight: true, world: { walls: (p) => this.wallsTo(p) }, ...this.def.soundscape(this) });
+  }
+  // Fergs hears with his own ears, a little drawn towards the camera so left and right match the picture
+  hear() {
+    const ear = this.ear, cam = this.camera;
+    if (this.state === 'intro') ear.copy(cam.position);
+    else ear.copy(this.pos).setY(this.pos.y + 0.75).lerp(tmp.copy(cam.position).sub(this.pos).clampLength(0, 4).add(this.pos), 0.3);
+    audio.listen(ear, cam.getWorldDirection(_dir));
+  }
+  // walls (and storeys) between the listener and a sound
+  wallsTo(p) {
+    const ear = this.ear, a = new THREE.Vector3(p.x, p.y, p.z), d = a.distanceTo(ear);
+    if (d > 0.1) a.lerp(ear, Math.min(0.6 / d, 0.5)); // step out of the thing that makes the sound
+    const storey = Math.abs(p.y - ear.y) > 2.7 && this.def.indoor?.(ear.x, ear.z, ear.y, this) > 0.5 ? 1 : 0;
+    return Math.min(3, this.wallsBetween(a, ear, 3) + storey);
   }
 
   update(dt) {
@@ -625,15 +645,16 @@ export class Level {
     this.moon.position.set(cx, fc.y, cz).addScaledVector(this.moonDir, 90);
     this.sky.userData.update(this.time);
     this.def.sound?.(this, dt);
-    // indoors: reverb on footsteps and the outdoor ambience muffled by the walls
+    this.hear();
+    // the room the listener is in: its echo, its hum, and what its walls leave of the outdoors
     this.sndT = (this.sndT || 0) - dt;
-    if (this.sndT <= 0 && this.state !== 'intro') {
-      this.sndT = 0.25;
-      const ind = this.def.indoor ? this.def.indoor(this.pos.x, this.pos.z, this.pos.y, this) : 0;
+    if (this.sndT <= 0) {
+      this.sndT = 0.2;
+      const p = this.state === 'intro' ? this.camera.position : this.pos;
+      audio.room(this.def.room(p.x, p.z, p.y, this));
+      const ind = this.state !== 'intro' && this.def.indoor ? this.def.indoor(this.pos.x, this.pos.z, this.pos.y, this) : 0;
       if (ind !== this.lastIndoor) {
         this.lastIndoor = ind;
-        audio.setReverb(ind);
-        audio.setLayer('main', 1 - 0.75 * Math.min(1, ind));
         // no snow falling indoors
         if (this.weather.points) this.weather.points.visible = ind < 0.5;
       }
@@ -897,14 +918,13 @@ export class Level {
   }
 
   // What Fergs is standing on, for footstep sounds and footprints.
-  surfaceHere() {
-    const { x, y, z } = this.pos;
+  surfaceHere() { return this.surfaceAt(this.pos, this.standOn); }
+  surfaceAt({ x, y, z }, st) {
     let found = null;
     for (const zn of this.zones) {
       if (x >= zn.minX && x <= zn.maxX && z >= zn.minZ && z <= zn.maxZ && y >= (zn.minY ?? -1e9) && y <= (zn.maxY ?? 1e9)) found = zn.surf;
     }
     if (found) return found;
-    const st = this.standOn;
     if (st) return st.surf || this.cfg.floorSurface || 'stone';
     return this.def.groundSurface?.(x, z, this) || this.cfg.ground || 'snow';
   }
@@ -914,7 +934,7 @@ export class Level {
     const surf = (this.onGround && (sp > 0.6 || this.landedNow)) ? this.surfaceHere() : null;
     if (this.landedNow) {
       this.landedNow = false;
-      if (surf) audio.footstep(surf, 1.4);
+      if (surf) audio.land(surf);
       if (surf && /snow/.test(surf)) for (const side of [-1, 1]) this.printAt(side);
     }
     const ph = Math.floor((this.time * 11) / Math.PI);
@@ -922,7 +942,8 @@ export class Level {
     this.stepPhase = ph;
     if (!surf || sp <= 0.6) return;
     const side = ph % 2 ? 1 : -1;
-    audio.footstep(surf, (this.sneaking ? 0.35 : 0.8) * Math.min(1, sp / 3) + 0.1);
+    audio.footstep(surf, (this.sneaking ? 0.32 : 0.85) * Math.min(1, sp / 3) + 0.1, { rate: this.sneaking ? 1.02 : 1.1 }); // a small frog
+    if (this.inBush()) audio.rustle(this.sneaking ? 0.45 : 1);
     if (/snow/.test(surf)) this.printAt(side);
   }
 
@@ -1033,7 +1054,7 @@ export class Level {
     if (was || this.time < b.voiceT) return;
     b.voiceT = this.time + 7;
     if (!calm) { this.talk.line(b, 'contact'); return; }
-    if (!this.anyChasing) { audio.alarm(); ui.toast('🚨 SPOTTED! Take cover or shoot back!', 1600); }
+    if (!this.anyChasing) { audio.alarm(b.pos.clone().setY(b.pos.y + 1.5)); ui.toast('🚨 SPOTTED! Take cover or shoot back!', 1600); }
     this.talk.contact(b);
   }
   // Calm squads roam round their beat, somewhere new every so often; alerted ones search where Fergs was last
@@ -1073,7 +1094,6 @@ export class Level {
     }
     return n;
   }
-  viewYaw() { const d = this.camera.getWorldDirection(_dir); return Math.atan2(d.x, d.z); }
   // Fergs fires: squads in earshot come to look (walls muffle it), and any bear the shot passes
   // close to knows exactly where it came from
   heardShot(from, dir) {
@@ -1298,6 +1318,15 @@ export class Level {
     const legs = m.userData.legs;
     const s = Math.sin(this.time * (speed > 2.5 ? 13 : 7) + b.phase) * Math.min(1, speed / 1.5) * 0.6;
     legs[0].rotation.x = s; legs[1].rotation.x = -s;
+    // its boots come down as the legs swing past each other
+    const ph = Math.floor((this.time * (speed > 2.5 ? 13 : 7) + b.phase) / Math.PI);
+    if (ph !== b.stepPhase) {
+      b.stepPhase = ph;
+      if (speed > 0.4 && this.state === 'play' && b.pos.distanceToSquared(this.ear) < 26 * 26) {
+        this.supportAt(b.pos.x, b.pos.z, b.pos.y, 0.2);
+        audio.bearStep(this.surfaceAt(b.pos, this.supportC), b.pos.clone(), speed > 2.5);
+      }
+    }
     m.userData.body.position.y = Math.abs(s) * 0.06;
     m.userData.body.rotation.z = b.stun > 0 ? Math.sin(this.time * 40) * 0.09 : s * 0.08;
     m.userData.head.rotation.y = speed === 0 ? Math.sin(this.time * 1.5 + b.phase) * 0.5 : 0;
@@ -1327,7 +1356,7 @@ export class Level {
     const wide = 0.5 + len * 0.03;
     dir.x += (Math.random() - 0.5) * wide; dir.y += (Math.random() - 0.5) * (0.4 + len * 0.02); dir.z += (Math.random() - 0.5) * wide;
     this.bolts.fire('grinch', from, dir.normalize());
-    audio.grinchShot(Math.max(0.1, 1 - len / 30));
+    audio.grinchShot(from);
   }
 
   grinched(cost = HEALTH.grinch) {
@@ -1389,14 +1418,15 @@ export class Level {
   reachOf(o, dir, max) {
     if (!(max > 0)) return 0;
     let d = max;
+    this.reachC = null; // what it was, if not the ground
     const ex = o.x + dir.x * max, ez = o.z + dir.z * max;
     for (const c of this.near(Math.min(o.x, ex), Math.min(o.z, ez), Math.max(o.x, ex), Math.max(o.z, ez))) {
       if (c.off) continue;
       const t = rayCollider(o, dir, d, c);
-      if (t !== null && t < d) d = t;
+      if (t !== null && t < d) { d = t; this.reachC = c; }
     }
     for (let t = Math.min(0.3, d); ; t = Math.min(d, t + 0.3)) {
-      if (this.ground(o.x + dir.x * t, o.z + dir.z * t) > o.y + dir.y * t) return t;
+      if (this.ground(o.x + dir.x * t, o.z + dir.z * t) > o.y + dir.y * t) { this.reachC = null; return t; }
       if (t >= d) return d;
     }
   }
@@ -1455,17 +1485,21 @@ export class Level {
     this.bolts.update(dt, (b, len) => {
       // jolly bolts bend towards the bear they were aimed at
       if (b.target?.hp > 0) b.dir.lerp(_dir.set(b.target.pos.x, b.target.pos.y + 0.95, b.target.pos.z).sub(b.pos).normalize(), Math.min(1, dt * 30)).normalize();
-      const free = this.reachOf(b.pos, b.dir, len);
+      const free = this.reachOf(b.pos, b.dir, len), hit = this.reachC;
       if (b.kind === 'grinch') {
         const at = this.state === 'play' && strike(b.pos, b.dir, free, this.pos, P.height * (this.sneaking ? 0.78 : 1), 0.36);
         if (at) { if (this.grinchT <= 0) { this.grinchT = 0.2; this.grinched(); } return at; } // a crowd can't empty him in a second
+        if (!b.heard && b.pos.distanceTo(this.ear) < 2.2) { b.heard = true; audio.whiz(b.pos.clone()); } // that was close
       } else {
         for (const t of this.bears) {
           const at = t.hp > 0 && strike(b.pos, b.dir, free, t.pos, BEAR.height, BEAR.girth);
           if (at) { this.hitBear(t); return at; }
         }
       }
-      return free < len ? b.pos.clone().addScaledVector(b.dir, free) : null;
+      if (free >= len) return null;
+      const end = b.pos.clone().addScaledVector(b.dir, free);
+      audio.impact(this.surfaceAt(end, hit), end);
+      return end;
     });
   }
   hitBear(b) {
@@ -1477,7 +1511,7 @@ export class Level {
       this.game.bearsBeaten++;
       b.seen = false;
       b.bar.visible = b.mesh.userData.icon.visible = false;
-      audio.bearDown();
+      audio.bearDown(b.pos.clone().setY(b.pos.y + 1));
       ui.toast('🎉 Bear defeated!', 1300);
       this.bolts.splash('jolly', b.pos.clone().setY(b.pos.y + 1), 40, 4);
       this.dropCoins(b);
@@ -1488,7 +1522,7 @@ export class Level {
       }
       return;
     }
-    audio.bearHit();
+    audio.bearHit(b.pos.clone().setY(b.pos.y + 1.2));
     b.stun = 0.18;
     this.underFire(b);
     if (this.time > b.hurtT) { b.hurtT = this.time + 2.6; this.talk.line(b, 'hit'); }
@@ -1716,7 +1750,7 @@ export class Level {
       : this.anySearching ? '<span class="status-sus">❓ The guards are searching for you…</span>'
         : this.hidden() ? '<span class="status-hidden">🌿 Hidden in the bushes</span>'
           : this.sneaking ? '<span class="status-hidden">🤫 Sneaking</span>' : '<span>👀 Stay out of the guards\' sight</span>';
-    if (this.time - (this._jt || 0) > Math.max(0.35, 3 - heat * 3)) { this._jt = this.time; if (heat > 0.2) audio.jingle(); }
+    if (this.time - (this._jt || 0) > Math.max(0.35, 3 - heat * 3)) { this._jt = this.time; if (heat > 0.2) audio.jingle(0.6 + 0.6 * heat); }
     ui.setTopLeft(`<h3>🎄 ${this.def.title}</h3>${this.def.objective}<br>
       <div style="margin-top:6px">🔔 Jingle sense: <b>${sense}</b></div><div class="meter"><div style="width:${Math.round(heat * 100)}%"></div></div>
       <div style="margin-top:6px">${status}</div>${this.iceNow ? '<div>🧊 Slippery ice!</div>' : ''}`);

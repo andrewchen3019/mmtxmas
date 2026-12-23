@@ -35,9 +35,7 @@ export class BearTalk {
     const walls = l.wallsBetween(at, l.pos.clone().setY(l.pos.y + 0.6), 3), gain = [1, 0.52, 0.32, 0.2][walls] / (1 + d * 0.12);
     if (gain < 0.05) return dur;
     ui.setCaption(`${radio ? '📻 ' : ''}${name}${walls ? ' (muffled)' : ''}: “${text}”`, dur + 1.2);
-    // which ear: along the camera's right
-    const pan = d < 0.5 ? 0 : ((at.x - l.pos.x) * -Math.cos(l.viewYaw()) + (at.z - l.pos.z) * Math.sin(l.viewYaw())) / d;
-    audio.bearVoice(id, { gain, pan: pan * 0.8, cutoff: [17000, 950, 560, 360][walls], pitch, radio });
+    audio.bearVoice(id, { gain, at, cutoff: [17000, 950, 560, 360][walls], pitch, radio });
     return dur;
   }
   name(b) { return `${b.g.callsign.toUpperCase()} ${b.rank + 1}`; }

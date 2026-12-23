@@ -427,7 +427,7 @@ function addDoor(B, { at, y, shut, swing, w, h, name, glass = false, build }) {
   const mid = (a) => [at[0] + Math.cos(a) * w / 2, at[2] - Math.sin(a) * w / 2], block = (a, occlude) => { const p = mid(a); B.oblock(p[0], p[1], w, 0.08, a, y - 0.05, y + h, occlude, 'wood'); return B.colliders.at(-1); };
   const [cx, cz] = mid(shut), D = { cx, cz, y, name, open: false, k: 0, closed: block(shut, !glass), ajar: block(shut + swing, false) };
   D.ajar.off = true;
-  D.toggle = () => { D.open = !D.open; D.closed.off = D.open; D.ajar.off = !D.open; audio.door(); };
+  D.toggle = () => { D.open = !D.open; D.closed.off = D.open; D.ajar.off = !D.open; audio.door(D.open, { x: cx, y: y + 1, z: cz }); };
   g.userData.update = (t, dt) => { const to = D.open ? 1 : 0; if (D.k === to) return; D.k += Math.sign(to - D.k) * Math.min(Math.abs(to - D.k), dt * 2.6); g.rotation.y = shut + swing * D.k * D.k * (3 - 2 * D.k); };
   B.scene.add(g); B.animated.push(g);
   if (!B._doors) { // one prompt for all of them: the nearest door, preferring the one Fergs is facing

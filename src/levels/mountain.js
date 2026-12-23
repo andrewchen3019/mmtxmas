@@ -108,7 +108,7 @@ export default {
       vision: 10, sky: '#0a1226', fog: ['#3e4c68', 40, 420], fogDensity: 1 / 340, weather: 'snow', ambient: 0.65, moon: 1.7, killY: -40,
       hemi: ['#94a8d4', '#3a4252'], env: 1.0, exposure: 1.25, moonDir: [0.72, 0.62, 0.55],
       skyOpts: { milky: 0.5, stars: 0.8 },
-      ground: 'snow', floorSurface: 'wood', ambience: ['blizzard', 'fire'],
+      ground: 'snow', floorSurface: 'wood',
     };
 
     // ------------------------------------------ terrain: fresh snow, with bare dark rock on the steep faces
@@ -254,16 +254,27 @@ export default {
   groundSurface(x, z) { return 'snow'; },
   lightCost(l, p) { return this._castle ? this._castle.lightCost(l, p) : 0; },
   indoor(x, z, y) { return this._castle ? this._castle.indoor(x, z, y) : 0; },
-  sound(lvl) {
-    // the crackling hearths get louder as you come near
-    this._castle?.near(lvl.pos.x, lvl.pos.z);
-    const fires = this._castle?.fires || [];
-    let d = 1e9;
-    for (const f of fires) d = Math.min(d, f.distanceTo(lvl.pos));
-    const ind = this._castle?.indoor(lvl.pos.x, lvl.pos.z, lvl.pos.y) || 0;
-    const v = Math.round(ind * Math.max(0, 1 - d / 9) * 20) / 20;
-    if (v !== lvl._fireV) { lvl._fireV = v; audio.setLayer('fire', v * 0.9); }
+  room(x, z, y) { return this.indoor(x, z, y) ? this._castle.room(x, z, y) : 'glen'; },
+  // a blizzard over the glen; inside, it moans in the chimneys and at the sashes while fires crackle and clocks tick
+  soundscape(lvl) {
+    const C = this._castle, inside = () => this.indoor(lvl.pos.x, lvl.pos.z, lvl.pos.y);
+    return {
+      rooms: ['glen', 'stonehall', 'greathall', 'chamber'],
+      out: [['snowstorm', 0.42, { gust: [0.35, 1.1], every: 3 }], ['wind_low', 0.5, { gust: [0.5, 1.15], every: 4 }], ['wind_hollow', 0.2, { gust: [0, 1], every: 5 }], ['wind_trees', 0.18, { gust: [0.2, 1], every: 4 }]],
+      emitters: [
+        ...C.fires.map((at) => ({ name: 'hearth', at, vol: 1, ref: 2.4, far: 15 })),
+        ...C.clocks.map((at, i) => ({ name: 'clock', at, vol: 0.55, rate: 1 - i * 0.05, ref: 1.3, far: 11 })),
+      ],
+      events: [
+        { every: [40, 110], first: 10, run: () => { if (!inside()) audio.play('wolf', { at: audio.around(80, 170, 30), vol: 0.75, ref: 34, far: 1e4, walls: 0, wet: 2.2, outside: true }); } },
+        { every: [9, 26], run: () => { if (inside()) audio.play('creak', { at: audio.around(2, 7, 2), vol: 0.3, rate: 1.05, vary: 0.12, ref: 2, far: 20 }); } },
+        { every: [70, 150], first: 25, run: () => audio.play('chime', { at: C.clocks[0], vol: 0.7, vary: 0, ref: 3, far: 34 }) },
+      ],
+      sounds: ['wolf', 'creak', 'chime'],
+    };
   },
+  // the furnished rooms are only drawn once Fergs is up at the castle
+  sound(lvl) { this._castle?.near(lvl.pos.x, lvl.pos.z); },
   safe(x, z, y, lvl) {
     return lvl.onGround && Math.abs(height(x, z) - y) < 0.6 && trailInfo(x, z)[0] < TRAIL_HW + 1 || Math.hypot(x - PLAT.x, z - PLAT.z) < PLAT.r - 2;
   },

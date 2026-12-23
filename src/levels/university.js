@@ -4,6 +4,7 @@
 // the east. The tree is in a dorm room on the second floor of Craven House F.
 import * as THREE from 'three';
 import { Builder } from '../builder.js';
+import { audio } from '../audio.js';
 import { mat, glow, makeSantaHat } from '../models.js';
 import { bench, wreath, M } from './common.js';
 import { surface } from '../materials.js';
@@ -90,7 +91,7 @@ export default {
       vision: 11, fog: ['#1c2233', 30, 300], fogDensity: 1 / 330, sky: '#04060d', weather: 'snow', ambient: 0.45, moon: 1.0,
       hemi: ['#5d6f99', '#2a2a22'], env: 1.3, exposure: 1.35,
       skyOpts: { glow: '#d08850', glowAmt: 0.2, milky: 0.4, stars: 0.6 },
-      ambience: ['wind'], ground: 'snow', floorSurface: 'tile',
+      ground: 'snow', floorSurface: 'tile',
     };
 
     B.terrainFn = groundHeight;
@@ -116,6 +117,24 @@ export default {
   },
   indoor(x, z, y) { return inHall(x, z, y) || x > -235.6 && x < -183.3 && ((z > 210.6 && z < 220.1) || (z > 205.4 && z < 210.6 && x > -194.5 && x < -186.3) || (z >= 220.1 && z < 224.3 && x > -208 && x < -197)) && y < UP + 11 ? 1 : 0; },
   groundSurface(x, z) { return paved(x, z) || 'snow'; },
+  room(x, z, y) {
+    if (!this.indoor(x, z, y)) return 'quad';
+    return inHall(x, z, y) ? 'hall' : z < 210.6 || z > 220.1 ? 'stairwell' : Math.abs(z - 215.9) < 1.15 ? 'corridor' : 'dorm';
+  },
+  // a snowy campus after midnight: wind in the oaks, owls, the Chapel's bell ringing the quarter
+  soundscape() {
+    const bell = new THREE.Vector3(0, 46, 38);
+    return {
+      rooms: ['quad', 'hall', 'corridor', 'dorm', 'stairwell'],
+      out: [['wind_trees', 0.36, { gust: [0.15, 1.15], every: 5 }], ['wind_low', 0.3, { gust: [0.4, 1.1], every: 4 }], ['city_far', 0.12, { cut: 420 }]],
+      emitters: [{ name: 'clock_small', at: new THREE.Vector3(-228.5, FLOOR[2] + 1.6, treeRoom[2] + 1.5), vol: 0.5, ref: 0.9, far: 9 }],
+      events: [
+        { every: [14, 48], run: () => audio.play('owl', { at: audio.around(25, 60, 12), vol: 0.75, ref: 13, far: 1e4, wet: 1.8, outside: true }) },
+        { every: [80, 160], first: 9, run: () => [1, 0.891, 0.794, 0.595].forEach((rate, i) => audio.play('bell', { at: bell, vol: 0.95, rate: rate * 1.05, vary: 0, delay: i * 1.5 + (i === 3 ? 0.3 : 0), ref: 55, far: 1e4, walls: 0, wet: 1.6, outside: true })) },
+      ],
+      sounds: ['owl', 'bell', 'door_open', 'door_close'],
+    };
+  },
 };
 
 // ---------------------------------------------------------------- statue, trees, lamps, benches
