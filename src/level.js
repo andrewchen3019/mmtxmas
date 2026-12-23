@@ -987,9 +987,10 @@ export class Level {
   printAt(side, surf, k = 1) {
     if (!this.outdoors(this.pos)) return;
     const yaw = this.yaw, deep = this.def.deepSnow ? 1.35 : 1;
-    const x = this.pos.x + Math.cos(yaw) * side * 0.11, z = this.pos.z - Math.sin(yaw) * side * 0.11; // to Fergs' right
+    // where the soles of his model are: 11 cm to either side, a little forward, toes turned out
+    const x = this.pos.x + Math.cos(yaw) * side * 0.115 + Math.sin(yaw) * 0.037, z = this.pos.z - Math.sin(yaw) * side * 0.115 + Math.cos(yaw) * 0.037;
     const y = this.standOn ? this.pos.y : this.ground(x, z);
-    this.tracks.add(FOOT.frog, x, y, z, yaw - side * 0.18, 0.05 * k * deep * (this.sneaking ? 0.8 : 1), { side, size: 1.15 });
+    this.tracks.add(FOOT.frog, x, y, z, yaw + side * 0.52, 0.04 * k * deep * (this.sneaking ? 0.8 : 1), { side });
     if (/snow/.test(surf) && !this.sneaking) this.tracks.crumbs.kick(k > 1 ? 9 : 3, x, y, z, k > 1 ? 0 : -this.vel.x * 0.25, k > 1 ? 0 : -this.vel.z * 0.25);
   }
   // Fergs ploughs through a snowbank up to his middle
@@ -1373,7 +1374,7 @@ export class Level {
       }
       if (speed > 0.4 && this.state === 'play' && b.pos.distanceToSquared(this.pos) < 60 * 60 && this.outdoors(b.pos)) {
         const side = ph % 2 ? 1 : -1, run = speed > 2.5;
-        this.tracks.add(FOOT.bear, b.pos.x + Math.cos(b.yaw) * side * 0.17, b.pos.y, b.pos.z - Math.sin(b.yaw) * side * 0.17, b.yaw - side * 0.1, (run ? 0.075 : 0.065) * (this.def.deepSnow ? 1.2 : 1), { side });
+        this.tracks.add(FOOT.bear, b.pos.x + Math.cos(b.yaw) * side * 0.17, b.pos.y, b.pos.z - Math.sin(b.yaw) * side * 0.17, b.yaw + side * 0.1, (run ? 0.075 : 0.065) * (this.def.deepSnow ? 1.2 : 1), { side });
       }
     }
     const bank = speed > 0.1 && b.pos.y < 0.4 ? this.def.snowDepth?.(b.pos.x, b.pos.z) || 0 : 0;

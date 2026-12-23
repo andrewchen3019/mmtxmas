@@ -10,7 +10,7 @@ import { quality } from './render.js';
 const NEAR = 20, FAR = 90; // metres across
 const MAX = 12000, FRESH = 96;
 export const FOOT = { frog: 0, bear: 1, trench: 2, body: 3 };
-const REACH = [0.2, 0.32, 0.5, 0.8]; // half the size of each stamp, with what it pushes up around it
+const REACH = [0.13, 0.32, 0.5, 0.8]; // half the size of each stamp, with what it pushes up around it
 
 const VERT = /* glsl */`
 attribute vec4 a; attribute vec4 b; // x, z, height, yaw; kind, width (negative: a left foot), length, depth
@@ -35,15 +35,10 @@ float cap(vec2 p, vec2 a, vec2 b, float r) { vec2 d = b - a; return length(p - a
 void main() {
   vec2 p = vP;
   float n = noise(vW * 34.0), m = noise(vW * 11.0 + 7.0), d, soft = 0.012, floorK = 1.0, lip = 0.42;
-  if (vB.x < 0.5) { // a frog's webbed foot: heel, three long toes with round tips, and the web between them
-    p.x += 0.012;
-    d = ell(p - vec2(0.0, -0.062), vec2(0.044, 0.056));
-    vec2 o = vec2(0.0, -0.045), t1 = vec2(-0.088, 0.075), t2 = vec2(0.004, 0.125), t3 = vec2(0.082, 0.082);
-    d = min(d, min(cap(p, o, t1, 0.016), min(cap(p, o, t2, 0.017), cap(p, o, t3, 0.016))));
-    d = min(d, min(length(p - t1), min(length(p - t2), length(p - t3))) - 0.024);
-    float web = max(ell(p - vec2(0.0, -0.03), vec2(0.085, 0.1)), -p.y - 0.05);
-    floorK = d < 0.0 ? 1.0 : mix(1.0, 0.55, smoothstep(0.0, 0.014, d));
-    d = min(d, web);
+  if (vB.x < 0.5) { // Fergs' own sole, as his model has it: a smooth egg, 8 cm wide and 15 cm long, broader at the toes
+    float t = clamp((p.y + 0.044) / 0.08, 0.0, 1.0);
+    d = length(p - vec2(0.0, -0.044 + 0.08 * t)) - mix(0.031, 0.04, t); soft = 0.009;
+    floorK = 0.9 + 0.1 * smoothstep(0.0, -0.03, d);
   } else if (vB.x < 1.5) { // a bear's paw: a broad sole and four toes
     d = ell(p - vec2(0.0, -0.05), vec2(0.108, 0.135));
     d = min(d, min(min(length(p - vec2(-0.09, 0.09)), length(p - vec2(0.088, 0.085))) - 0.036, min(length(p - vec2(-0.034, 0.135)), length(p - vec2(0.034, 0.133))) - 0.04));
