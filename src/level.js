@@ -10,7 +10,7 @@ import { audio } from './audio.js';
 import { makeSky, skyEnvironment } from './sky.js';
 import { Pipeline } from './render.js';
 import { ColliderGrid, touches, pushOut, rayCollider, closest, topUnder } from './collide.js';
-import { Footprints } from './footprints.js';
+import { Tracks, FOOT } from './tracks.js';
 import { Burn } from './burn.js';
 import { BearTalk, CALLSIGNS } from './bearTalk.js';
 import { JOLLY, HEALTH, Coins, potionLook, Bolts, makeJollyBlaster, strike } from './jolly.js';
@@ -117,8 +117,8 @@ export class Level {
     this.movers = B.movers || [];
     this.interactables = B.interactables || [];
     this.zones = B.zones || [];
-    // footprints left in the snow
-    this.prints = new Footprints(s);
+    // what feet leave in the snow
+    this.tracks = new Tracks(this.renderer, s);
 
     // player
     this.fergs = makeFergs(P.height);
@@ -222,6 +222,7 @@ export class Level {
     this.pos.y = this.supportAt(this.pos.x, this.pos.z, this.ground(this.pos.x, this.pos.z) + 0.3);
     this.vel = new THREE.Vector3();
     this.velY = 0;
+    this.wading = 0; this.sunk = 0; // in a snowbank: loose snow in front of Fergs, and what is packed under his feet
     this.slope = 0; this.stepOff = 0; // of the stairs under Fergs, see updatePlayer
     this.onGround = true;
     this.respawn = this.pos.clone();
@@ -261,7 +262,7 @@ export class Level {
     this.dynamic = this.dynamic.filter((c) => !c.tree);
     this.dynamic.push({ min: new THREE.Vector3(t.x - 0.4, ty, t.z - 0.4), max: new THREE.Vector3(t.x + 0.4, ty + 2.4, t.z + 0.4), cyl: { x: t.x, z: t.z, r: 0.4 }, occlude: false, tree: true });
     }
-    this.prints?.clear();
+    this.tracks?.clear();
     this.standOn = null;
     for (const m of this.movers) m.reset?.(this);
     this.carry.visible = true;
@@ -649,6 +650,7 @@ export class Level {
     // debugging / screenshots: window.__cam = [px, py, pz, lx, ly, lz] pins the camera
     if (window.__cam) { this.camera.position.set(...window.__cam.slice(0, 3)); this.camera.lookAt(...window.__cam.slice(3, 6)); }
     this.weather.update(dt, this.camera.position);
+    this.tracks.update(this.pos, dt);
     for (const a of this.B.animated) a.userData.update?.(this.time, dt);
     // the tree twinkles
     if (this.tree) {
@@ -708,6 +710,8 @@ export class Level {
     const slope = this.onGround && going > 0.2 ? this.stairSlope(this.vel.x / going, this.vel.z / going) : 0;
     this.slope += (slope - this.slope) * (1 - Math.exp(-14 * dt));
     want.multiplyScalar(1 / (1 + 1.3 * Math.abs(this.slope)));
+    // and deep snow is heavy going, until there is a path through it
+    want.multiplyScalar(1 / (1 + 2 * this.wading));
 
     // ride along with a moving platform (lift cab) Fergs is standing on
     const st = this.standOn;
@@ -830,7 +834,7 @@ export class Level {
 
     // model
     this.fergs.position.copy(this.pos);
-    this.fergs.position.y += this.stepOff;
+    this.fergs.position.y += this.stepOff + this.sunk;
     this.fergs.rotation.y = this.yaw;
     const sp = Math.hypot(this.vel.x, this.vel.z);
     animateFergs(this.fergs, this.time, sp / P.walk * (this.onGround ? 1 : 0.2));
@@ -841,6 +845,7 @@ export class Level {
 
     if (!this.explore) this.updateGun(dt);
 
+    this.updateWading(sp, dt);
     this.updateSteps(sp);
 
     // place the present
@@ -900,7 +905,7 @@ export class Level {
     this.respawn.copy(this.pos);
     this.vel.set(0, 0, 0); this.velY = 0; this.stepOff = 0; this.fallFrom = this.pos.y;
     this.camCur = null;
-    this.prints?.clear?.();
+    this.tracks?.dispose(); this.tracks = null;
     ui.toast(`📍 ${name}`, 1200);
   }
   exploreKeys(dt) {
@@ -965,7 +970,7 @@ export class Level {
     if (this.landedNow) {
       this.landedNow = false;
       if (surf) audio.land(surf);
-      if (surf && /snow/.test(surf)) for (const side of [-1, 1]) this.printAt(side);
+      if (surf) for (const side of [-1, 1]) this.printAt(side, surf, 1.35);
     }
     const ph = Math.floor((this.time * 11) / Math.PI);
     if (ph === this.stepPhase) return;
@@ -974,21 +979,31 @@ export class Level {
     const side = ph % 2 ? 1 : -1;
     audio.footstep(surf, (this.sneaking ? 0.32 : 0.85) * Math.min(1, sp / 3) + 0.1, { rate: this.sneaking ? 1.02 : 1.1 }); // a small frog
     if (this.inBush()) audio.rustle(this.sneaking ? 0.45 : 1);
-    if (/snow/.test(surf)) this.printAt(side);
+    this.printAt(side, surf);
   }
 
-  printAt(side) {
-    const yaw = this.yaw;
-    const rx = Math.cos(yaw), rz = -Math.sin(yaw); // Fergs' right
-    const x = this.pos.x + rx * side * 0.11, z = this.pos.z + rz * side * 0.11;
-    let nx = 0, nz = 0;
-    if (!this.standOn) {
-      const e = 0.3;
-      nx = (this.ground(x - e, z) - this.ground(x + e, z)) / (2 * e);
-      nz = (this.ground(x, z - e) - this.ground(x, z + e)) / (2 * e);
-    }
+  // The surfaces themselves know where there is snow (or ash) to leave a print in, even on a half-cleared road
+  outdoors(p) { return !this.def.indoor?.(p.x, p.z, p.y, this); }
+  printAt(side, surf, k = 1) {
+    if (!this.outdoors(this.pos)) return;
+    const yaw = this.yaw, deep = this.def.deepSnow ? 1.35 : 1;
+    const x = this.pos.x + Math.cos(yaw) * side * 0.11, z = this.pos.z - Math.sin(yaw) * side * 0.11; // to Fergs' right
     const y = this.standOn ? this.pos.y : this.ground(x, z);
-    this.prints.add(x, y, z, yaw, side, nx, nz);
+    this.tracks.add(FOOT.frog, x, y, z, yaw - side * 0.18, 0.05 * k * deep * (this.sneaking ? 0.8 : 1), { side, size: 1.15 });
+    if (/snow/.test(surf) && !this.sneaking) this.tracks.crumbs.kick(k > 1 ? 9 : 3, x, y, z, k > 1 ? 0 : -this.vel.x * 0.25, k > 1 ? 0 : -this.vel.z * 0.25);
+  }
+  // Fergs ploughs through a snowbank up to his middle
+  updateWading(sp, dt) {
+    const all = this.onGround ? this.def.snowDepth?.(this.pos.x, this.pos.z) || 0 : 0, ease = 1 - Math.exp(-10 * dt);
+    let d = 0;
+    if (all > 0.12 && this.pos.y < 0.4) {
+      d = this.tracks.wade(this.pos.x, 0, this.pos.z, 0.3, all);
+      if (sp > 0.5 && d) this.tracks.crumbs.kick(3, this.pos.x + this.vel.x * 0.05, all * 0.7, this.pos.z + this.vel.z * 0.05, this.vel.x * 0.5, this.vel.z * 0.5, 1.3, 0.2);
+      const ahead = sp > 0.1 ? this.tracks.looseAt(this.pos.x + (this.vel.x / sp) * 0.25, this.pos.z + (this.vel.z / sp) * 0.25) : true;
+      d = ahead ? all : 0;
+    }
+    this.wading += (d - this.wading) * ease;
+    this.sunk += (Math.max(0, all * 0.28 - this.pos.y) - this.sunk) * ease;
   }
 
   placePresent() {
@@ -1356,7 +1371,15 @@ export class Level {
         this.supportAt(b.pos.x, b.pos.z, b.pos.y, 0.2);
         audio.bearStep(this.surfaceAt(b.pos, this.supportC), b.pos.clone(), speed > 2.5);
       }
+      if (speed > 0.4 && this.state === 'play' && b.pos.distanceToSquared(this.pos) < 60 * 60 && this.outdoors(b.pos)) {
+        const side = ph % 2 ? 1 : -1, run = speed > 2.5;
+        this.tracks.add(FOOT.bear, b.pos.x + Math.cos(b.yaw) * side * 0.17, b.pos.y, b.pos.z - Math.sin(b.yaw) * side * 0.17, b.yaw - side * 0.1, (run ? 0.075 : 0.065) * (this.def.deepSnow ? 1.2 : 1), { side });
+      }
     }
+    const bank = speed > 0.1 && b.pos.y < 0.4 ? this.def.snowDepth?.(b.pos.x, b.pos.z) || 0 : 0;
+    if (bank > 0.12) this.tracks.wade(b.pos.x, 0, b.pos.z, 0.38, bank);
+    b.sunk = (b.sunk || 0) + (Math.max(0, bank * 0.28 - b.pos.y) - (b.sunk || 0)) * Math.min(1, dt * 10);
+    m.position.y += b.sunk;
     m.userData.body.position.y = Math.abs(s) * 0.06;
     m.userData.body.rotation.z = b.stun > 0 ? Math.sin(this.time * 40) * 0.09 : s * 0.08;
     m.userData.head.rotation.y = speed === 0 ? Math.sin(this.time * 1.5 + b.phase) * 0.5 : 0;
@@ -1574,6 +1597,10 @@ export class Level {
     if (!b.mesh.visible) return;
     b.downT += dt;
     const u = Math.min(1, b.downT / 0.55), out = THREE.MathUtils.clamp((b.downT - 2.2) / 0.4, 0, 1);
+    if (u === 1 && !b.dent) { // it leaves its shape in the snow
+      b.dent = true;
+      if (this.outdoors(b.pos)) this.tracks.add(FOOT.body, b.pos.x - Math.sin(b.yaw) * 0.8, b.pos.y, b.pos.z - Math.cos(b.yaw) * 0.8, b.yaw, 0.08);
+    }
     b.mesh.position.copy(b.pos);
     b.mesh.position.y += u * 0.3;
     b.mesh.rotation.x = -u * u * Math.PI / 2;

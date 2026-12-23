@@ -11,6 +11,7 @@ import { buildTower, yOf, SKY, PH } from './vhouse.js';
 import { wedge, block, bent, chandelier } from './vancouver/site.js';
 import { concrete } from './vancouver/geo.js';
 import { Builder } from '../builder.js';
+import { snowbanks } from '../drifts.js';
 import { audio } from '../audio.js';
 
 const TX = -15, TZ = -38; // the tower's north-west corner
@@ -90,19 +91,13 @@ export default {
       plane(AVE_X[0] + 0.6 + k * 1.95, 12.4, AVE_X[0] + 1.3 + k * 1.95, 15.4, paint, 0.021);
     }
     // ploughed snowbanks along the kerbs
-    const bankM = surface('snow', { sparkle: 1.2 });
-    const bank = (x, z, sx, sz) => {
-      const b = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 8), bankM);
-      b.scale.set(sx, 0.3 + Math.random() * 0.15, sz); b.position.set(x, 0.05, z);
-      b.receiveShadow = true; B.scene.add(b);
-    };
+    const [HW, HE] = HOWE_X, [AW, AE] = AVE_X, k0 = { w: 0.72, h: 0.4 };
+    const along = (z, ...spans) => spans.map(([x0, x1]) => ({ x0, z0: z, x1, z1: z, ...k0 })), up = (x, ...spans) => spans.map(([z0, z1]) => ({ x0: x, z0, x1: x, z1, ...k0 }));
+    this._drifts = snowbanks(B, [
+      ...along(0.2, [-54, HW - 0.8], [HE + 0.8, -3], [-0.6, AW - 4.2], [AE + 0.8, 60]), ...along(11.8, [-54, 7.5], [10, AW - 4.2], [AE + 0.8, 60]),
+      ...up(HE - 0.2, [-101, -79], [-68, -43], [-41, -5]), ...up(HW + 0.2, [-101, -79], [-68, -31], [-29, -5]),
+    ]);
     for (let k = 0; k < 6; k++) plane(HOWE_X[0] + 0.5 + k * 1.5, -3.4, HOWE_X[0] + 1.2 + k * 1.5, -0.4, paint, 0.022);
-    for (let z = -100; z < -6; z += 2.4) if (Math.abs(z + 73.5) > 5) { bank(HOWE_X[1] - 0.45, z, 0.5, 1.4); bank(HOWE_X[0] + 0.45, z, 0.5, 1.4); }
-    for (let x = -54; x < 60; x += 2.4) {
-      if (x > AVE_X[0] - 3 && x < AVE_X[1] + 3) continue;
-      if (Math.abs(x + 23.5) > 6) bank(x + Math.random(), 0.45, 1.4, 0.5);
-      bank(x + Math.random(), 11.55, 1.4, 0.5);
-    }
 
     // ------------------------------------------------ Mew Mew Tower
     this._tower = buildTower(B, TX, TZ);
@@ -214,7 +209,8 @@ export default {
     B.coinFloor(-2.3, -52, yOf(PH), 3, 24);
     return B;
   },
-  groundSurface(x, z) { return onRoad(x, z) ? 'asphalt' : 'snow'; },
+  groundSurface(x, z) { return this.snowDepth(x, z) > 0.08 ? 'deepsnow' : onRoad(x, z) ? 'asphalt' : 'snow'; },
+  snowDepth(x, z) { return this._drifts?.(x, z) || 0; }, // loose snow to wade through
   indoor(x, z, y) { return this._tower?.inside(x, z, y) ? 1 : 0; },
   room(x, z, y) { return this.indoor(x, z, y) ? this._tower.room(x, z, y) : y < 25 ? 'street' : 'open'; },
   // Midnight in the big city: cars hiss past on the slush, with horns and sirens streets away. Up the

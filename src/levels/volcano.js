@@ -187,7 +187,7 @@ export default {
       c.lerp(cRust, S(fbm(x * 0.045 + 9, z * 0.045, 4, 50), 0.12, 0.5) * 0.75 + S(Math.hypot(x, z), 17, 11) * 0.3);
       return c.multiplyScalar(0.92 + 0.28 * noise2(x * 0.9, z * 0.9, 60));
     };
-    const groundM = lavaLit(surface('scoria', { vertexColors: true, normal: 1.35, slope: { name: 'basalt', range: [0.6, 0.86], tint: STEEP } }));
+    const groundM = lavaLit(surface('scoria', { vertexColors: true, normal: 1.35, soft: 1, slope: { name: 'basalt', range: [0.6, 0.86], tint: STEEP } }));
     const ground = B.terrain(height, 180, 180, 0.5, (x, z, h, sl) => {
       const c = tone(x, z, h, sl);
       c.lerp(cPlat, 0.7 * (1 - S(Math.hypot(x - OBS.x, z - OBS.z), OBS.r - 1, OBS.r + 3)));

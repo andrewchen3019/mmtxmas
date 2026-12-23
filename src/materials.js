@@ -78,15 +78,55 @@ export async function preloadTextures(onProgress) {
   })));
 }
 
+// The tracks in the snow around Fergs (tracks.js), shared by every surface that takes them
+export const trackUniforms = {
+  trkMap: { value: null }, trkOn: { value: 0 },
+  trkWin: { value: new THREE.Vector4() },   // centres of the sharp and the coarse tile
+  trkTexel: { value: new THREE.Vector2(0.013, 0.06) }, // metres to a texel in each
+};
+
 // ------------------------------------------------------------------ shader code
+const TRACK_PARS = /* glsl */`
+#ifdef TP_TRACK
+uniform highp sampler2D trkMap; uniform float trkOn; uniform vec4 trkWin; uniform vec2 trkTexel;
+#ifdef TP_DRIFT
+varying float vDrift; // how high the bank was before anybody waded through
+#endif
+// how deep the snow is trodden and how much is pushed up at a point of one tile (k: 0 sharp, 1 coarse)
+vec2 trkAt(vec2 xz, float y, float k, float lod) {
+  float size = k < 0.5 ? 20.0 : 90.0;
+  vec2 uv = (xz - (k < 0.5 ? trkWin.xy : trkWin.zw)) / size + 0.5;
+  if (uv.x < 0.003 || uv.y < 0.003 || uv.x > 0.997 || uv.y > 0.997) return vec2(0.0);
+  vec4 s = textureLod(trkMap, vec2((uv.x + k) * 0.5, uv.y), lod);
+  if (s.b < 0.002) return vec2(0.0);
+  float dy = y - s.g / s.b; // a floor above or below this one is not trodden
+  #ifndef TP_DRIFT
+    s.a = mix(s.a, min(s.a, 0.012), smoothstep(0.0, 2.0, -s.r));
+  #endif
+  return vec2(s.a, clamp(s.r, 0.0, 0.12)) * smoothstep(-0.6, -0.35, dy) * (1.0 - smoothstep(0.75, 0.95, dy));
+}
+float trkNear(vec2 xz) { vec2 d = abs(xz - trkWin.xy); return 1.0 - smoothstep(5.8, 6.9, max(d.x, d.y)); }
+float trkOpen(float a) { return smoothstep(0.07, 0.36, a); } // of a bank
+#endif
+`;
 const VERT_PARS = /* glsl */`
 varying vec3 vTpPos;
 varying vec3 vTpNrm;
 #ifdef TP_OBJECT
 varying vec3 vTpAx; varying vec3 vTpAy; varying vec3 vTpAz;
 #endif
-`;
+` + TRACK_PARS;
 const VERT_MAIN = /* glsl */`
+#ifdef TP_DRIFT
+  vDrift = max(0.0, transformed.y);
+  if (trkOn > 0.5) {
+    float tn = trkNear(transformed.xz);
+    vec2 t = tn > 0.0 ? trkAt(transformed.xz, 0.0, 0.0, 1.5) : vec2(0.0);
+    if (tn < 1.0) t = mix(trkAt(transformed.xz, 0.0, 1.0, 0.0), t, tn);
+    float open = trkOpen(t.x);
+    transformed.y = transformed.y * (1.0 - 0.72 * open) + t.y * (1.0 - open) * min(1.0, vDrift * 6.0);
+  }
+#endif
 {
   vec4 tpP = vec4(transformed, 1.0);
   vec3 tpN = objectNormal;
@@ -124,6 +164,29 @@ uniform float snAmt; uniform float snSpark;
 #endif
 #ifdef TP_SPARK
 uniform float snSparkOnly;
+#endif
+` + TRACK_PARS + /* glsl */`
+
+#ifdef TP_TRACK
+#ifndef TP_SNOW
+uniform float trkSoft;
+#endif
+// (trodden depth, pushed up, slope of the ground x and z) at p; the slope of a bank is worked out from how far it opened
+#ifdef TP_ASH
+#define TRK_SMOOTH 0.9
+#else
+#define TRK_SMOOTH 0.35
+#endif
+vec4 trkGround(vec2 xz, float y, float k, float wide) {
+  float tx = k < 0.5 ? trkTexel.x : trkTexel.y, lod = clamp(log2(max(wide / tx, 1e-3)), 0.0, 6.0), e = max(tx, wide * 0.75);
+  vec2 c = trkAt(xz, y, k, lod), r = trkAt(xz + vec2(e, 0.0), y, k, lod), l = trkAt(xz - vec2(e, 0.0), y, k, lod), f = trkAt(xz + vec2(0.0, e), y, k, lod), b = trkAt(xz - vec2(0.0, e), y, k, lod);
+  #ifdef TP_DRIFT
+    #define TRK_H(t) (t.y * (1.0 - trkOpen(t.x)) * min(1.0, vDrift * 6.0) - 0.72 * vDrift * trkOpen(t.x) - min(t.x, 0.05) * 0.5)
+  #else
+    #define TRK_H(t) (t.y * (1.0 - smoothstep(0.004, 0.03, t.x)) - min(t.x, 0.09))
+  #endif
+  return vec4(c, (TRK_H(r) - TRK_H(l)) / (2.0 * e), (TRK_H(f) - TRK_H(b)) / (2.0 * e));
+}
 #endif
 
 // normalize() of a zero vector is NaN, and bloom smears one NaN pixel into a big black block
@@ -190,6 +253,7 @@ tpCol *= 1.0 + tpVar * (tpNoise(vTpPos * 0.23) + tpNoise(vTpPos * 0.71) * 0.5 - 
 #endif
 float tpSnow = 0.0;
 #ifdef TP_SNOW
+vec3 tpBare;
 {
   vec3 wp = vTpPos;
   #ifdef TP_OBJECT
@@ -203,9 +267,60 @@ float tpSnow = 0.0;
   vec3 sn = texture2D(snN, su).xyz * 2.0 - 1.0;
   vec3 so = texture2D(snO, su).rgb;
   vec3 snw = normalize(vec3(sn.x, sn.z, -sn.y) * vec3(0.6, 1.0, 0.6) + vec3(tpUpN.x, 0.0, tpUpN.z) * 0.3);
+  // fallen snow is never quite level: soft humps and hollows
+  vec3 hp = wp * vec3(2.1, 0.0, 2.1); float h0 = tpNoise(hp) + tpNoise(hp * 3.3) * 0.3;
+  snw = normalize(snw + 0.35 * vec3(h0 - tpNoise(hp + vec3(0.25, 0.0, 0.0)) - tpNoise(hp * 3.3 + vec3(0.25, 0.0, 0.0)) * 0.3, 0.0, h0 - tpNoise(hp + vec3(0.0, 0.0, 0.25)) - tpNoise(hp * 3.3 + vec3(0.0, 0.0, 0.25)) * 0.3));
+  tpBare = tpCol;
   tpCol = mix(tpCol, sc / max(diffuseColor.rgb, vec3(0.05)), tpSnow);
   tpWN = tpSafe(mix(tpWN, snw, tpSnow), snw);
   tpOrm = mix(tpOrm, so, tpSnow);
+}
+#endif
+float trkPress = 0.0, trkPit = 0.0;
+#ifdef TP_TRACK
+if (trkOn > 0.5 && tpUpN.y > 0.35) {
+  #ifdef TP_SNOW
+    float loose = tpSnow;
+  #else
+    float loose = trkSoft;
+  #endif
+  #ifdef TP_SLOPE
+    loose *= 1.0 - smoothstep(0.3, 0.9, 1.0 - smoothstep(tsRange.x, tsRange.y, tpUp + (tpNoise(vTpPos * 0.6) - 0.5) * 0.25));
+  #endif
+  vec2 xz = vTpPos.xz;
+  float wide = max(length(dFdx(xz)), length(dFdy(xz))) * 0.6, tn = trkNear(xz);
+  if (loose > 0.02) {
+    vec4 t = vec4(0.0);
+    if (tn > 0.0) t = trkGround(xz, vTpPos.y, 0.0, wide);
+    if (tn < 1.0) t = mix(trkGround(xz, vTpPos.y, 1.0, wide), t, tn);
+    if (t.x + t.y > 0.0005) {
+      vec2 slope = -tpWN.xz / max(tpWN.y, 0.2);
+      trkPress = smoothstep(0.006, 0.04, t.x) * loose;
+      #ifdef TP_DRIFT
+        slope *= 1.0 - 0.72 * trkOpen(t.x);
+      #endif
+      vec2 dent = t.zw * loose;
+      dent *= min(1.0, 1.5 / max(length(dent), 1e-4)); // loose snow slumps, it has no cliffs
+      slope = slope * (1.0 - TRK_SMOOTH * trkPress) + dent;
+      tpWN = normalize(vec3(-slope.x, 1.0, -slope.y));
+      trkPit = clamp(t.x / 0.09, 0.0, 1.0) * loose;
+      #ifdef TP_SNOW
+        // the snow here is thin: trodden down to wet, icy grit over whatever lies beneath
+        float bare = trkPress * (1.0 - smoothstep(0.75, 1.0, snAmt)) * (0.35 + 0.4 * tpNoise(vTpPos * 21.0));
+        tpCol = mix(tpCol, tpBare * 0.7, bare);
+        tpOrm.g = mix(tpOrm.g, 0.45, bare);
+        tpSnow *= 1.0 - bare;
+      #endif
+      // packed snow is greyer and bluer than the loose crystals, and a little icy
+      #if defined(TP_SNOW) || !defined(TP_ASH)
+        tpCol *= mix(vec3(1.0), vec3(0.78, 0.86, 0.97), trkPress);
+      #else // ash is crushed to a smooth, darker powder
+        tpCol = mix(tpCol, vec3(dot(tpCol, vec3(0.333))) * 0.5, trkPress * 0.8);
+      #endif
+      tpCol *= 1.0 + 0.1 * smoothstep(0.004, 0.02, t.y) * (1.0 - trkPress) * loose;
+      tpOrm.g *= 1.0 - 0.22 * trkPress;
+    }
+  }
 }
 #endif
 diffuseColor.rgb *= tpCol;
@@ -224,6 +339,9 @@ const FRAG_AO = /* glsl */`
   float tpAO = mix(1.0, tpOrm.r, 0.8);
   reflectedLight.indirectDiffuse *= tpAO;
   reflectedLight.indirectSpecular *= tpAO;
+  #ifdef TP_TRACK // little light finds its way down into a footprint
+    reflectedLight.indirectDiffuse *= 1.0 - 0.55 * trkPit; reflectedLight.directDiffuse *= 1.0 - 0.38 * trkPit;
+  #endif
 }
 #if defined(TP_SNOW) || defined(TP_SPARK)
 {
@@ -267,7 +385,7 @@ const surfCache = new Map();
 
 /**
  * surface('rock', { color, scale, normal, roughness, metalness, slope: {name, scale, range:[a,b], tint},
- *                   snow: 0..1, sparkle, object: bool, physical: {...MeshPhysicalMaterial params} })
+ *                   snow: 0..1, sparkle, soft: 0..1 (takes footprints), object: bool, physical: {...MeshPhysicalMaterial params} })
  */
 export function surface(name, opts = {}) {
   const key = name + JSON.stringify(opts);
@@ -311,6 +429,14 @@ export function surface(name, opts = {}) {
   } else if (opts.sparkle) {
     defines.TP_SPARK = '';
     u.snSparkOnly = { value: opts.sparkle };
+  }
+  // snow takes tracks, and so does anything else that is told how `soft` it is (ash)
+  if (!opts.object && !opts.radial && (opts.snow || name === 'snow' || opts.soft)) {
+    defines.TP_TRACK = '';
+    Object.assign(u, trackUniforms);
+    if (!opts.snow) u.trkSoft = { value: opts.soft ?? 1 };
+    if (opts.soft) defines.TP_ASH = '';
+    if (opts.drift) defines.TP_DRIFT = '';
   }
   m.userData.tpUniforms = u;
   patch(m, defines);

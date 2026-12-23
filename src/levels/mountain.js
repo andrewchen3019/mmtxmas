@@ -252,6 +252,7 @@ export default {
     return B;
   },
   groundSurface(x, z) { return 'snow'; },
+  deepSnow: true,
   lightCost(l, p) { return this._castle ? this._castle.lightCost(l, p) : 0; },
   indoor(x, z, y) { return this._castle ? this._castle.indoor(x, z, y) : 0; },
   room(x, z, y) { return this.indoor(x, z, y) ? this._castle.room(x, z, y) : 'glen'; },
