@@ -22,6 +22,8 @@ const S = WORLD.size;              // world tile size in metres
 const HN = 1024;                   // water mask resolution
 const CRUISE = 2300;               // default altitude (m), about 7,500 ft
 const FT = 3.28084;
+const LAND_DIST = 1000;            // a delivery can be started from this close to its beacon (m, over the ground)...
+const LAND_ALT = 1600 / FT;        // ...and this low above it (just over the tallest towers of the city)
 const CLIMB = 140;                 // fastest climb and descent (m/s)
 
 export const DESTINATIONS = [
@@ -692,6 +694,14 @@ export class Overworld {
     return a;
   }
   targetDistance(b) { return Math.hypot(wrapD(b.dest.x - this.pos.x), wrapD(b.dest.z - this.pos.z)); }
+  // close and low enough to land there?
+  canLand(b) { return this.targetDistance(b) <= LAND_DIST && this.pos.y - b.ground <= LAND_ALT; }
+  // what is still in the way of landing
+  landingHint(b) {
+    const far = this.targetDistance(b) > LAND_DIST, high = this.pos.y - b.ground > LAND_ALT;
+    const near = `within ${LAND_DIST / 1000} km`, low = `below ${(Math.round((b.ground + LAND_ALT) * FT / 10) * 10).toLocaleString('en-US')} ft`;
+    return far && high ? `Fly ${near} and ${low} to land` : far ? `Fly ${near} to land` : high ? `Descend ${low} to land` : 'Click the beacon to land!';
+  }
   nextTarget() {
     let best = null, bd = Infinity;
     for (const b of this.buttons) {
@@ -841,16 +851,19 @@ export class Overworld {
         const t = this.autopilot;
         turn = THREE.MathUtils.clamp(this.targetAngle(t) * 2.5, -1, 1);
         const d = this.targetDistance(t);
-        climb = THREE.MathUtils.clamp((Math.max(CRUISE, t.ground + 900) - this.pos.y) / 300, -1, 1);
+        // cruise, then glide down to where Fergs can land
+        const low = t.ground + LAND_ALT - 90, margin = d > 5000 ? 250 : 40;
+        const alt = Math.min(Math.max(CRUISE, low), low + Math.max(0, d - 2500) * 0.3);
+        climb = THREE.MathUtils.clamp((alt - this.pos.y) / 200, -1, 1);
         // stay clear of the mountains on the way, slowing down where they are too steep to clear at this speed
-        const need = this.climbNeeded(this.targetAngle(t), 9000, 250);
+        const need = this.climbNeeded(this.targetAngle(t), 9000, margin);
         if (need > 0) climb = Math.max(climb, Math.min(1, need * this.speed / (CLIMB * 0.7)));
-        else if (climb < 0) climb *= THREE.MathUtils.clamp((this.pos.y - this.surfaceAt(this.pos.x, this.pos.z) - 250) / 300, 0, 1);
-        const want = Math.min(d > 6000 ? 600 : d > 2500 ? 320 : 150, need > 0 ? Math.max(70, CLIMB * 0.7 / need) : Infinity);
+        else if (climb < 0) climb *= THREE.MathUtils.clamp((this.pos.y - this.surfaceAt(this.pos.x, this.pos.z) - margin) / 300, 0, 1);
+        const want = Math.min(d > 6000 ? 600 : d > 2500 ? 320 : 110, need > 0 ? Math.max(70, CLIMB * 0.7 / need) : Infinity);
         this.speed += THREE.MathUtils.clamp(want - this.speed, -dt * 200, dt * 160);
-        if (d < 1500) {
+        if (this.canLand(t)) {
           this.autopilot = null;
-          ui.toast('🎁 Destination below! Click the glowing beacon to land.', 3000);
+          ui.toast('🎁 You have arrived! Click the glowing beacon to land.', 3000);
         }
       }
     }
@@ -934,13 +947,14 @@ export class Overworld {
     this.hoverBtn = null;
     if (this.mouseNDC) {
       const hit = this.pick(this.mouseNDC);
-      this.hoverBtn = hit;
-      this.renderer.domElement.style.cursor = hit && !hit.done ? 'pointer' : 'grab';
+      this.hoverBtn = hit && this.canLand(hit) ? hit : null;
+      this.renderer.domElement.style.cursor = hit && !hit.done && this.canLand(hit) ? 'pointer' : 'grab';
     }
     for (const c of k.clicks) {
       const hit = this.pick(c);
       if (hit) {
         if (hit.done) ui.toast(`✅ Already delivered to ${hit.dest.title}!`, 1600);
+        else if (!this.canLand(hit)) ui.toast(`🛷 Not yet! ${this.landingHint(hit)}.`, 2500);
         else {
           audio.click();
           this.game.enterLevel(hit.dest.level);
@@ -950,7 +964,8 @@ export class Overworld {
     }
     // --- something in the way within the next few seconds
     const warn = !this.autopilot && this.climbNeeded(0, this.speed * 5, 25) * this.speed > this.vs;
-    if (warn !== this.warned) { this.warned = warn; ui.setPrompt(warn ? '⚠️ Pull up! Hold <kbd>Space</kbd> or turn away' : null); }
+    const here = this.buttons.find((b) => !b.done && this.canLand(b));
+    ui.setPrompt(warn ? '⚠️ Pull up! Hold <kbd>Space</kbd> or turn away' : here ? `🎁 Click the red beacon to land at ${here.dest.title}` : null);
     // the voice always finishes, and repeats for as long as the warning lasts
     if (warn && this.time >= (this.nextCall || 0)) { const secs = audio.pullUp(); if (secs) this.nextCall = this.time + secs + 0.35; }
     this.updateHUD();
@@ -1022,7 +1037,7 @@ export class Overworld {
       const km = this.targetDistance(t) / 1000;
       compass = `<div style="margin-top:8px">Next: <b>${t.dest.title}</b><br>
         <span style="display:inline-block;font-size:24px;transform:rotate(${deg}deg)">⬆️</span> ${km.toFixed(1)} km · ${Math.round(km * 1000 / this.speed)} s
-        ${this.autopilot ? ' · <b style="color:#ffd76a">autopilot</b>' : ''}</div>`;
+        ${this.autopilot ? ' · <b style="color:#ffd76a">autopilot</b>' : ''}<br><span style="font-size:13px;opacity:0.85">${this.landingHint(t)}</span></div>`;
     }
     const agl = this.pos.y - Math.max(0, heightAt(this.pos.x, this.pos.z));
     ui.setStats(this.game, true);
@@ -1032,13 +1047,12 @@ export class Overworld {
       <span>HDG</span><b>${Math.round(hdg).toString().padStart(3, '0')}° ${card}</b>
       <span>AGL</span><b>${Math.round(agl * FT / 10) * 10 > 0 ? (Math.round(agl * FT / 10) * 10).toLocaleString('en-US') : 0} ft</b></div>
       ${w?.label || 'Calm night'}${compass}`);
-    ui.setBottom(`<kbd>W</kbd><kbd>S</kbd> throttle &nbsp; <kbd>A</kbd><kbd>D</kbd> bank &nbsp; <kbd>Space</kbd><kbd>C</kbd> climb / descend &nbsp; drag = look around &nbsp; scroll = zoom &nbsp; <kbd>V</kbd> Fergs' eyes &nbsp; <kbd>F</kbd> autopilot &nbsp; <b>click a red beacon</b> to land`);
+    ui.setBottom(`<kbd>W</kbd><kbd>S</kbd> throttle &nbsp; <kbd>A</kbd><kbd>D</kbd> bank &nbsp; <kbd>Space</kbd><kbd>C</kbd> climb / descend &nbsp; drag = look around &nbsp; scroll = zoom &nbsp; <kbd>V</kbd> Fergs' eyes &nbsp; <kbd>F</kbd> autopilot &nbsp; get close and low, then <b>click a red beacon</b> to land`);
   }
 
   setMouse(ndc) { this.mouseNDC = ndc; }
 
   exit() {
-    this.warned = false;
     ui.setPrompt(null);
     audio.stopMusic();
     audio.stopScene();

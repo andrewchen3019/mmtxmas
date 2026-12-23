@@ -54,8 +54,8 @@ numbers are in `JOLLY` and `HEALTH` at the top of `src/jolly.js`.
 | `Space` / `C` | Climb / descend |
 | Mouse drag | Look around 360°. Scroll to zoom |
 | `V` | Switch to Fergs' own eyes |
-| `F` | Autopilot to the nearest delivery |
-| Click a red beacon | Land and start that delivery |
+| `F` | Autopilot to the nearest delivery, down to where Fergs can land |
+| Click a red beacon | Land and start that delivery. Only works within 1 km of it and less than 1,600 ft above it |
 
 The sleigh flies like a plane, about 7,500 ft above Animal Land, and the HUD shows altitude,
 airspeed and heading. It can crash: fly into a mountain, the ground, the sea or a building and it explodes with
