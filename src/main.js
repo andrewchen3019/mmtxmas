@@ -5,7 +5,7 @@ import { ui } from './ui.js';
 import { audio } from './audio.js';
 import { Overworld, DESTINATIONS, loadWorld } from './overworld.js';
 import { Level } from './level.js';
-import { JOLLY } from './jolly.js';
+import { JOLLY, HEALTH } from './jolly.js';
 import { LEVELS } from './levels/index.js';
 import { preloadTextures } from './materials.js';
 import { quality, AutoQuality } from './render.js';
@@ -29,7 +29,9 @@ const game = {
   mode: null,       // active Overworld or Level
   overworld: null,
   delivered: new Set(),
-  jolly: JOLLY.start, // Fergs' jollyness, carried between the sleigh and the scenes
+  health: HEALTH.max, // full again in every scene
+  potions: 0,        // health potions Fergs carries, from scene to scene
+  jolly: JOLLY.start, // the Jolly gun's ammunition, carried between the sleigh and the scenes
   coins: 0,
   bearsBeaten: 0,
   deaths: 0,
@@ -69,7 +71,8 @@ const game = {
       title: def.title,
       facts: [...(info.facts || []), guards],
       body: def.briefing + `<div class="keys"><kbd>W A S D</kbd> move · <kbd>Shift</kbd> sneak · <kbd>Space</kbd> jump · <kbd>E</kbd> place the present · mouse to look (click to lock)<br>
-        <b>Click</b> or <kbd>F</kbd> to fire the Jolly gun. Each shot costs ${JOLLY.shot} jollyness, a 🪙 Jolly coin gives ${JOLLY.coin}, and each hit from a bear's Grinch gun takes ${JOLLY.grinch}.<br>
+        <b>Click</b> or <kbd>F</kbd> to fire the Jolly gun. Each shot costs ${JOLLY.shot} jollyness, a 🪙 Jolly coin gives ${JOLLY.coin}.<br>
+        ❤️ Each hit from a bear's Grinch gun takes ${HEALTH.grinch} health. 🧪 Potions are stored, and used by themselves below ${HEALTH.drinkBelow} health (+${HEALTH.potion}).<br>
         🔔 Your <b>Jingle sense</b> rings faster near the hidden tree. 👂 Guards see all round, hear your gun and call each other for help. Hide in bushes, or use walls.</div>`,
       buttons: [
         { label: 'Start sneaking ▶', onClick: () => this.startLevel(lvl) },
@@ -137,13 +140,13 @@ const game = {
     audio.coin();
   },
 
-  // Fergs touched lava or ran out of jollyness: the only way on is to start the scene again
+  // Fergs touched lava or ran out of health: the only way on is to start the scene again
   died(lvl, cause) {
     this.deaths++;
     this.paused = true;
     const why = cause === 'lava' ? 'Mini Fergs touched the lava and was vaporized.'
-      : `The bears' Grinch guns drained all of Mini Fergs' jollyness.</p>
-        <p>Tip: collect 🪙 Jolly coins, take cover behind walls, and shoot back before you are surrounded.`;
+      : `The bears' Grinch guns drained all of Mini Fergs' health.</p>
+        <p>Tip: collect 🧪 health potions, take cover behind walls, and shoot back before you are surrounded.`;
     ui.overlay('YOU DIED', `<p>${why}</p>`, [
       { label: 'Restart the scene', onClick: () => { ui.hideOverlay(); ui.setAlert(0); lvl.restart(); audio.startMusic('sneak'); this.paused = false; lockPointer(); } },
     ], 'died');
@@ -198,8 +201,8 @@ async function boot() {
     <p>It's Christmas Eve in <b>Animal Land</b>, and Mini Fergs the frog has a sleigh full of presents!</p>
     <p>Fly the Mew Mew sleigh high above the snowy countryside and click the glowing red beacons on the ground to land.
     At each place, sneak past the <b>bear security guards</b>, find the hidden <b>Christmas tree</b> and leave a present under it.</p>
-    <p>🪙 Collect <b>Jolly coins</b> in the sky and on foot to raise your <b>jollyness</b>. The bears' Grinch guns drain it, your
-    Jolly gun spends it, and if it reaches 0 you have to restart the scene!</p>
+    <p>🪙 Collect <b>Jolly coins</b> in the sky and on foot to raise your <b>jollyness</b>, which your Jolly gun
+    uses as ammunition. The bears' Grinch guns drain your ❤️ <b>health</b>: pick up 🧪 potions, because at 0 you have to restart the scene!</p>
     <p>🏙️ Mew Mew Tower &nbsp; 🎓 Lion University &nbsp; 🌋 Volcano Observatory &nbsp; 🏰 Pika's Castle</p>
     <div class="controls">
       <kbd>W / S</kbd><span>Throttle up / down</span>

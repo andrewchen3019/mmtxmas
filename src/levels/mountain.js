@@ -78,7 +78,6 @@ function height(x, z) {
 export default {
   id: 'mountain',
   title: "Pika's Castle",
-  place: ['trail', 'castle hall'], // what the bears call it on the radio: outdoors, indoors
   objective: "Climb the mountain to Pika's Castle, find the Christmas tree inside and leave a present.",
   briefing: `<p>High on a jagged, wind-scoured peak above the <b>Frostpaw</b> range stands <b>Pika's Castle</b> — a
     Scottish-baronial tower house of weathered brown sandstone, all turrets, crow-stepped gables and candle-snuffer roofs.</p>

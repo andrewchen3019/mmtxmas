@@ -13,7 +13,7 @@ import { ColliderGrid, touches, pushOut, rayCollider, closest, topUnder } from '
 import { Footprints } from './footprints.js';
 import { Burn } from './burn.js';
 import { BearTalk, CALLSIGNS } from './bearTalk.js';
-import { JOLLY, Coins, Bolts, makeJollyGun, strike } from './jolly.js';
+import { JOLLY, HEALTH, Coins, potionLook, Bolts, makeJollyGun, strike } from './jolly.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
@@ -64,7 +64,7 @@ export class Level {
     this.game = game;
     this.def = def;
     this.camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.05, 900);
-    this.entryJolly = game.jolly; this.entryCoins = game.coins; // what a restart goes back to
+    this.entryJolly = game.jolly; this.entryCoins = game.coins; this.entryPotions = game.potions; // what a restart goes back to
     this.load();
     const pp = this.cfg.post || {};
     this.pipeline = new Pipeline(renderer, this.scene, this.camera, { exposure: this.cfg.exposure ?? 1.0, ...pp });
@@ -175,6 +175,9 @@ export class Level {
     const spots = survey ? this.coinSpots(survey) : [];
     this.coins = new Coins(s, spots.length + this.bears.length * JOLLY.bearCoins);
     this.coins.set(spots);
+    const flasks = survey ? this.potionSpots(survey, spots) : [];
+    this.potions = new Coins(s, flasks.length + this.squads.length, { radius: 0.26, halo: 1.5, look: potionLook() });
+    this.potions.set(flasks);
     this.reset();
   }
 
@@ -231,6 +234,8 @@ export class Level {
     this.fergs.rotation.x = 0;
     this.bolts.clear();
     this.coins.reset();
+    this.potions.reset();
+    this.game.health = HEALTH.max;
     this.aim = null;
     this.reload = this.firedT = this.grinchT = 0;
     for (const c of B.checkpoints) c.reached = false;
@@ -561,6 +566,7 @@ export class Level {
   // ------------------------------------------------------------ lifecycle
   enter() {
     ui.showHUD(true);
+    audio.loadVoices();
     audio.startMusic('sneak');
     audio.ambience(this.cfg.ambience || 'wind');
     this.time = 0;
@@ -598,6 +604,7 @@ export class Level {
     else { this.updateCamera(dt); this.offsetView(1); }
     this.updateBolts(dt);
     this.coins.update(this.time, dt, this.state === 'play' ? this.pos.clone().setY(this.pos.y + 0.45) : null, () => this.game.collectCoin());
+    this.potions.update(this.time, dt, this.state === 'play' ? this.pos.clone().setY(this.pos.y + 0.45) : null, () => this.collectPotion());
     if (this.state === 'play' && !this.explore) this.aim = this.findAim();
     ui.setCrosshair(this.state === 'play' && !this.explore ? !!this.aim.bear : null);
     // debugging / screenshots: window.__cam = [px, py, pz, lx, ly, lz] pins the camera
@@ -999,7 +1006,7 @@ export class Level {
         if (b.seen) { this.turnToward(b, this.pos, dt, 14); this.shootAt(b, chest, dt); }
       }
       if (dist < 1.3) { // too close: they maul him
-        this.maul += dt * JOLLY.grinch;
+        this.maul += dt * HEALTH.grinch;
         if (this.maul >= 1) { this.maul--; this.grinched(1); }
       }
       this.spread(b);
@@ -1066,7 +1073,6 @@ export class Level {
     }
     return n;
   }
-  placeName(p) { const w = this.def.place || ['gate', 'hall']; return w[this.def.indoor?.(p.x, p.z, p.y, this) > 0.5 ? 1 : 0]; }
   viewYaw() { const d = this.camera.getWorldDirection(_dir); return Math.atan2(d.x, d.z); }
   // Fergs fires: squads in earshot come to look (walls muffle it), and any bear the shot passes
   // close to knows exactly where it came from
@@ -1324,20 +1330,36 @@ export class Level {
     audio.grinchShot(Math.max(0.1, 1 - len / 30));
   }
 
-  grinched(cost = JOLLY.grinch) {
-    this.game.jolly = Math.max(0, this.game.jolly - cost);
+  grinched(cost = HEALTH.grinch) {
+    this.game.health = Math.max(0, this.game.health - cost);
     audio.hurt();
     ui.grinched();
-    if (this.game.jolly > 0) return;
-    // out of jollyness: Fergs keels over
+    if (this.game.health > 0) { this.drink(); return; }
+    // out of health: Fergs keels over
     this.state = 'fallen';
     this.fallT = 0;
     this.bolts.clear();
-    ui.setJolly(0, JOLLY.max, this.game.coins);
+    ui.setStats(this.game);
     ui.setPrompt(null);
     ui.setAlert(0.7);
     audio.stopMusic();
-    audio.outOfJolly();
+    audio.defeated();
+  }
+  // stored potions are drunk by themselves when health gets low
+  drink() {
+    const g = this.game;
+    if (this.explore || g.health >= HEALTH.drinkBelow || !g.potions) return;
+    g.potions--;
+    g.health = Math.min(HEALTH.max, g.health + HEALTH.potion);
+    audio.drink();
+    ui.toast(`🧪 Potion used: +${HEALTH.potion} health`, 1400);
+    this.bolts.splash('potion', this.pos.clone().setY(this.pos.y + 0.6), 30, 2.2);
+  }
+  collectPotion() {
+    this.game.potions++;
+    audio.potion();
+    if (this.game.health < HEALTH.drinkBelow) this.drink();
+    else ui.toast('🧪 Health potion stored', 1200);
   }
   updateFallen(dt) {
     this.fallT += dt;
@@ -1353,10 +1375,11 @@ export class Level {
     if (document.pointerLockElement) document.exitPointerLock();
     this.game.died(this, 'grinch');
   }
-  // start the scene again, with what Fergs had when he arrived (but never less than a fresh start)
+  // start the scene again in full health, with what Fergs had when he arrived (but never too little jollyness)
   restart() {
     this.game.jolly = Math.max(this.entryJolly, JOLLY.start);
     this.game.coins = this.entryCoins;
+    this.game.potions = this.entryPotions;
     this.game.bearsBeaten -= this.bears.filter((b) => b.hp <= 0).length;
     this.reset();
   }
@@ -1408,7 +1431,7 @@ export class Level {
     this.reload -= dt; this.firedT -= dt; this.grinchT -= dt;
     if ((k.firing || (k.pointerLocked && k.clicks.length) || k.down('KeyF')) && this.reload <= 0 && this.aim) {
       this.reload = 0.24;
-      if (this.game.jolly <= JOLLY.shot) { // never shoots away his last bit of jollyness
+      if (this.game.jolly < JOLLY.shot) {
         this.reload = 0.6;
         audio.noJolly();
         ui.toast('🪙 Not jolly enough to shoot! Collect Jolly coins.', 1200);
@@ -1459,7 +1482,10 @@ export class Level {
       this.bolts.splash('jolly', b.pos.clone().setY(b.pos.y + 1), 40, 4);
       this.dropCoins(b);
       this.talk.line(b, 'down', true);
-      if (!this.members(b.g).length) this.talk.squadGone(b.g);
+      if (!this.members(b.g).length) { // the last of its squad
+        this.potions.drop(b.pos.clone().setY(b.pos.y + 0.6));
+        this.talk.squadGone(b.g);
+      }
       return;
     }
     audio.bearHit();
@@ -1518,6 +1544,19 @@ export class Level {
       let left = f.n;
       for (const p of f.cells) { if (!left) break; const k = out.length; add(p, 4); left -= out.length - k; }
     }
+    return out;
+  }
+  // Health potions: a few near the way to the tree, well apart, and one on every indoor floor
+  potionSpots({ start, near, floors }, coins) {
+    const out = [];
+    const add = (p, gap) => {
+      if (coins.some((c) => c.distanceTo(p) < 2) || out.some((c) => c.distanceTo(p) < gap)) return false;
+      out.push(new THREE.Vector3(p.x, p.y + 0.5, p.z));
+      return true;
+    };
+    let left = this.def.potions ?? HEALTH.potions;
+    for (const gap of [28, 12]) for (const p of near) if (left && p.distanceTo(start) > 15 && add(p, gap)) left--;
+    for (const f of floors) f.cells.some((p) => add(p, 3));
     return out;
   }
   // More patrols, somewhere new each visit: beats of 8 to 16 m near the way to the tree, clear of
@@ -1660,7 +1699,7 @@ export class Level {
   // ------------------------------------------------------------ HUD
   updateHUD() {
     if (this.explore) {
-      ui.setJolly(null);
+      ui.setStats(null);
       const pts = this.explorePoints().map((p, i) => `<kbd>${i + 1}</kbd> ${p.name}`).join('<br>');
       ui.setTopLeft(`<h3>🔍 Explore · ${this.def.title}</h3>Test mode: no guards and no tree to find.<br>
         <div style="margin-top:6px">${pts}</div>`);
@@ -1681,7 +1720,7 @@ export class Level {
     ui.setTopLeft(`<h3>🎄 ${this.def.title}</h3>${this.def.objective}<br>
       <div style="margin-top:6px">🔔 Jingle sense: <b>${sense}</b></div><div class="meter"><div style="width:${Math.round(heat * 100)}%"></div></div>
       <div style="margin-top:6px">${status}</div>${this.iceNow ? '<div>🧊 Slippery ice!</div>' : ''}`);
-    ui.setJolly(this.game.jolly, JOLLY.max, this.game.coins);
+    ui.setStats(this.game);
     const left = this.bears.filter((b) => b.hp > 0).length;
     ui.setTopRight(`<h3>🐻 Bears: ${left} of ${this.bears.length} left</h3>Delivered: ${this.game.delivered.size}/4`);
     ui.setBottom(`<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move &nbsp; mouse look &nbsp; <kbd>click</kbd>/<kbd>F</kbd> Jolly gun &nbsp; <kbd>Shift</kbd> sneak / hide in bushes &nbsp; <kbd>Space</kbd> jump &nbsp; <kbd>E</kbd> place present &nbsp; <kbd>Q</kbd> back to sleigh`);

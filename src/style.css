@@ -56,13 +56,18 @@ kbd {
   background: radial-gradient(ellipse at center, transparent 55%, rgba(255, 0, 0, 0.55) 100%);
 }
 
-/* jollyness meter, aiming mark and the flash when a Grinch gun hits */
-#jolly { top: 14px; left: 50%; transform: translateX(-50%); width: 270px; border-color: rgba(255, 215, 106, 0.55); }
-#jolly .row { display: flex; justify-content: space-between; font-size: 17px; font-variant-numeric: tabular-nums; }
-#jolly-coins { color: #ffd76a; font-weight: bold; }
-#jolly-bar { background: linear-gradient(90deg, #e53935, #ffd54f 45%, #43a047); background-size: 266px 100%; }
-#jolly.low { border-color: #ff5252; animation: jollyLow 0.7s ease-in-out infinite alternate; }
-@keyframes jollyLow { to { box-shadow: 0 0 22px #ff5252; } }
+/* health and jollyness, aiming mark and the flash when a Grinch gun hits */
+#stats { top: 14px; left: 50%; transform: translateX(-50%); width: 270px; border-color: rgba(255, 215, 106, 0.55); }
+#stats .row { display: flex; justify-content: space-between; font-size: 17px; font-variant-numeric: tabular-nums; }
+#health { margin-bottom: 7px; }
+#health.hidden { display: none; }
+#health-bar { background: linear-gradient(90deg, #e53935, #ff6f7d); }
+#potions { color: #ff9aa8; font-weight: bold; }
+#coins { color: #ffd76a; font-weight: bold; }
+#jolly-bar { background: linear-gradient(90deg, #ffb300, #43a047); background-size: 266px 100%; }
+#jolly.empty b { color: #ff8a80; }
+#stats.low { border-color: #ff5252; animation: healthLow 0.7s ease-in-out infinite alternate; }
+@keyframes healthLow { to { box-shadow: 0 0 22px #ff5252; } }
 #crosshair { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.75); box-shadow: 0 0 4px #000; }
 #crosshair::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #fff; }
 #crosshair.lock { border-color: #ff4d4d; transform: scale(1.25); box-shadow: 0 0 12px #ff4d4d; }

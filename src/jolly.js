@@ -1,6 +1,8 @@
-// Jollyness: the number that keeps Fergs going. Jolly coins raise it, Grinch guns drain it, and
-// the Jolly gun spends it. This file holds the rules, the coins, the guns' bolts and their splashes.
+// Fergs' two numbers. Health: Grinch guns drain it, potions restore it, and at 0 he dies. Jollyness:
+// the Jolly gun's ammunition, collected as Jolly coins. This file holds the rules, the coins and
+// potions, the guns' bolts and their splashes.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mat, glow } from './models.js';
 import { sparkTexture } from './materials.js';
 
@@ -8,9 +10,15 @@ export const JOLLY = {
   start: 100, max: 200,
   coin: 5,        // gained per Jolly coin
   shot: 2,        // spent per Jolly gun shot
-  grinch: 3, // lost to each Grinch bolt; bears fire bursts of three
   bearHits: 5,    // Jolly gun hits it takes to defeat a bear
-  bearCoins: 5,   // coins a defeated bear drops: enough for the shots it took and a hit or two
+  bearCoins: 5,   // coins a defeated bear drops: the shots it took and then some
+};
+export const HEALTH = {
+  max: 100,       // full again at the start of every scene
+  grinch: 3,      // lost to each Grinch bolt; bears fire bursts of three
+  potion: 40,     // restored by a potion
+  drinkBelow: 60, // a stored potion is drunk as soon as health is below this
+  potions: 4,     // lying around outdoors in each scene; there is one more on each indoor floor, and one from the last bear of each squad
 };
 
 // ---------------------------------------------------------------- coins
@@ -41,16 +49,31 @@ function coinLook() {
   return (coinParts = { geo, mats: [edge, face, face] });
 }
 
+// a round red flask with a heart-warming glow
+let potionParts = null;
+export function potionLook() {
+  if (potionParts) return potionParts;
+  const lathe = (pts) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), 24);
+  const flask = lathe([[0, -1], [0.45, -1], [0.8, -0.75], [0.92, -0.35], [0.8, 0.05], [0.42, 0.38], [0.26, 0.55], [0.26, 0.85]]);
+  const band = lathe([[0.27, 0.72], [0.38, 0.74], [0.38, 0.88], [0.24, 0.9]]);
+  const cork = lathe([[0.22, 0.8], [0.24, 1.15], [0, 1.17]]);
+  const bar = (w, h) => new THREE.BoxGeometry(w, h, 1.98).translate(0, -0.35, 0); // a white cross, front and back
+  const geo = mergeGeometries([flask, band, cork, mergeGeometries([bar(0.72, 0.24), bar(0.24, 0.72)])], true);
+  const m = (color, e, k, r, metalness = 0) => new THREE.MeshStandardMaterial({ color, emissive: e, emissiveIntensity: k, roughness: r, metalness });
+  return (potionParts = { geo, mats: [m('#e0142c', '#ff1030', 0.7, 0.12), m('#ffc21a', '#ff9a10', 0.3, 0.3, 0.7), m('#a8743c', '#000000', 0, 0.9), m('#ffffff', '#ffffff', 0.6, 0.4)], glow: '#ff3a55' });
+}
+
 const PULL = 0.28; // seconds a coin takes to fly to whoever collects it
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
 
+// Things to collect: Jolly coins, or whatever `look` gives (potions)
 export class Coins {
   // radius: coin size. reach / reachY: how near you must come. halo: glow size (in pixels if haloPx).
   // wrap: the world repeats every `wrap` metres (the overworld)
   // count: how many coins there can ever be, dropped ones included
-  constructor(scene, count, { radius = 0.2, reach = 0.9, reachY = 1.2, halo = 1.1, haloPx = false, bob = 0.06, wrap = 0 } = {}) {
+  constructor(scene, count, { radius = 0.2, reach = 0.9, reachY = 1.2, halo = 1.1, haloPx = false, bob = 0.06, wrap = 0, look = coinLook() } = {}) {
     Object.assign(this, { radius, reach, reachY, bob, wrap });
-    const { geo, mats } = coinLook();
+    const { geo, mats } = look;
     this.items = [];
     this.mesh = new THREE.InstancedMesh(geo, mats, Math.max(1, count));
     this.mesh.count = 0;
@@ -59,7 +82,7 @@ export class Coins {
     this.haloPos = new Float32Array(Math.max(1, count) * 3);
     const hg = new THREE.BufferGeometry();
     hg.setAttribute('position', new THREE.BufferAttribute(this.haloPos, 3).setUsage(THREE.DynamicDrawUsage));
-    this.halo = new THREE.Points(hg, new THREE.PointsMaterial({ color: '#ffb637', size: halo, sizeAttenuation: !haloPx, map: sparkTexture(), transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
+    this.halo = new THREE.Points(hg, new THREE.PointsMaterial({ color: look.glow || '#ffb637', size: halo, sizeAttenuation: !haloPx, map: sparkTexture(), transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
     this.halo.frustumCulled = false;
     scene.add(this.mesh, this.halo);
   }
@@ -170,7 +193,7 @@ export class Bolts {
     this.sparks.geometry.attributes.position.needsUpdate = this.sparks.geometry.attributes.color.needsUpdate = true;
   }
   splash(kind, at, n = 14, power = 2.6) {
-    const pal = kind === 'grinch' ? [[0.2, 1, 0.2], [0.7, 1, 0.2]] : [[1, 0.25, 0.2], [1, 0.8, 0.25], [0.3, 1, 0.45], [1, 1, 1]];
+    const pal = kind === 'potion' ? [[1, 0.15, 0.3], [1, 0.5, 0.6], [1, 1, 1]] : kind === 'grinch' ? [[0.2, 1, 0.2], [0.7, 1, 0.2]] : [[1, 0.25, 0.2], [1, 0.8, 0.25], [0.3, 1, 0.45], [1, 1, 1]];
     for (let j = 0; j < n; j++) {
       const i = this.si++ % SPARKS, k = i * 3, a = Math.random() * 6.283, c = pal[j % pal.length], v = power * (0.4 + Math.random() * 0.6);
       this.sl[i] = 0.7 + Math.random() * 0.3;

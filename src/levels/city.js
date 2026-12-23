@@ -24,7 +24,6 @@ const onRoad = (x, z) => (z > ROAD_Z[0] && z < ROAD_Z[1]) || (x > AVE_X[0] && x 
 export default {
   id: 'city',
   title: 'Mew Mew Tower',
-  place: ['street', 'lobby'], // what the bears call it on the radio: outdoors, indoors
   objective: 'Ride up Mew Mew Tower, find the Christmas tree in one of the penthouses and leave a present.',
   briefing: `<p>The sleigh lands on a snowy street in <b>Mew Mew City</b>. Skyscrapers glitter all around.</p>
     <p>The tree is in a penthouse at the very top of <b>Mew Mew Tower</b>, the white tower that starts as a sliver beside the bridge and widens as it climbs.

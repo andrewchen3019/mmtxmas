@@ -1,4 +1,6 @@
 // DOM helpers for the HUD and full-screen overlays.
+import { JOLLY, HEALTH } from './jolly.js';
+
 const $ = (id) => document.getElementById(id);
 
 export const ui = {
@@ -12,18 +14,22 @@ export const ui = {
     if (p.innerHTML !== html) p.innerHTML = html;
     p.classList.remove('hidden');
   },
-  // the jollyness meter; null hides it
-  setJolly(v, max, coins) {
-    const key = v === null ? '' : `${v}/${max}/${coins}`;
-    if (key === this._jolly) return;
-    this._jolly = key;
-    $('jolly').classList.toggle('hidden', v === null);
-    if (v === null) return;
-    const face = v > max * 0.6 ? '😄' : v > max * 0.3 ? '🙂' : v > max * 0.12 ? '😟' : '😱';
-    $('jolly-num').textContent = `${face} Jollyness ${v}`;
-    $('jolly-coins').textContent = `🪙 ${coins}`;
-    $('jolly-bar').style.width = `${(v / max) * 100}%`;
-    $('jolly').classList.toggle('low', v <= max * 0.15);
+  // health, jollyness and what Fergs carries; null hides it. On the sleigh nothing can hurt him: no health
+  setStats(g, sleigh = false) {
+    const key = g ? [g.health, g.jolly, g.coins, g.potions, sleigh].join() : '';
+    if (key === this._stats) return;
+    this._stats = key;
+    $('stats').classList.toggle('hidden', !g);
+    if (!g) return;
+    $('health').classList.toggle('hidden', sleigh);
+    $('health-num').textContent = `❤️ Health ${g.health}`;
+    $('health-bar').style.width = `${(g.health / HEALTH.max) * 100}%`;
+    $('potions').textContent = `🧪 ${g.potions}`;
+    $('jolly-num').textContent = `🎄 Jollyness ${g.jolly}`;
+    $('jolly-bar').style.width = `${(g.jolly / JOLLY.max) * 100}%`;
+    $('coins').textContent = `🪙 ${g.coins}`;
+    $('stats').classList.toggle('low', !sleigh && g.health < 30);
+    $('jolly').classList.toggle('empty', g.jolly < JOLLY.shot * 5);
   },
   // a quick green flash: hit by a Grinch gun
   grinched() {

@@ -10,7 +10,15 @@ let musicTimer = null;
 const MASTER = 0.5;
 
 let voices = 0; // bears talking right now
-const FORMANTS = { a: [730, 1090, 2440], e: [530, 1840, 2480], i: [300, 2200, 2950], o: [570, 840, 2410], u: [320, 870, 2240], y: [300, 2200, 2950] };
+// The bears' recordings by name (src/voices/contact-1.mp3 is 'contact-1'). Placeholders are .wav, so
+// any other format wins over them.
+const voiceFiles = {};
+for (const [path, url] of Object.entries(import.meta.glob('./voices/*.{wav,mp3,ogg,m4a}', { eager: true, query: '?url', import: 'default' }))) {
+  const [, id, ext] = path.match(/([^/]+)\.(\w+)$/);
+  if (ext !== 'wav' || !voiceFiles[id]) voiceFiles[id] = url;
+}
+const clips = {}; // decoded recordings; silent placeholders are left out
+let clipsAsked = false;
 let unlocked = false;
 const buffers = {};
 function ensure() {
@@ -411,50 +419,49 @@ export const audio = {
     tone(420, 0, 0.22, { type: 'sawtooth', vol: 0.09 * vol, glide: 110, bus: sfxBus });
     burst(0, 0.16, 0.2 * vol, ['bandpass', 700, 1.5], { kind: 'pink', sweep: 250 });
   },
-  // Plush-bear speech: a buzzing voice through three moving vowel filters, following the caption's
-  // syllables. Over the radio it is squeezed and hissy.
-  bearVoice(syl, { gain, pan, cutoff, pitch, radio, dur, exclaim, question }) {
-    if (!ensure() || muted || voices >= 4) return;
+  // load the bears' recordings (once)
+  loadVoices() {
+    if (clipsAsked || !ensure()) return;
+    clipsAsked = true;
+    for (const [id, url] of Object.entries(voiceFiles)) {
+      fetch(url).then((r) => r.arrayBuffer()).then((d) => ctx.decodeAudioData(d)).then((b) => {
+        if (b.getChannelData(0).some((v) => Math.abs(v) > 0.01)) clips[id] = b;
+      }).catch((e) => console.warn(`Bear voice ${id} could not be loaded:`, e));
+    }
+  },
+  voiceLength(id) { return clips[id]?.duration || 0; }, // 0: not recorded yet
+  // Play a recording: `gain` and `cutoff` for distance and walls, `pan` for direction. Over the radio
+  // it is squeezed and hissy.
+  bearVoice(id, { gain, pan, cutoff, pitch, radio }) {
+    if (!clips[id] || !ensure() || muted || voices >= 4) return;
     voices++;
-    const t0 = ctx.currentTime + 0.02, end = t0 + dur + 0.3, f0 = 118 * pitch;
-    const out = ctx.createGain(), wall = filt('lowpass', cutoff), side = ctx.createStereoPanner(), env = ctx.createGain();
-    out.gain.value = gain * (radio ? 0.7 : 1); side.pan.value = pan; env.gain.value = 0;
-    out.connect(wall).connect(side).connect(sfxBus);
+    const t0 = ctx.currentTime + 0.02, src = ctx.createBufferSource();
+    src.buffer = clips[id];
+    src.playbackRate.value = 1 + (pitch - 1) * 0.35; // each bear a little different
+    const out = ctx.createGain(), side = ctx.createStereoPanner();
+    out.gain.value = gain * (radio ? 0.7 : 1); side.pan.value = pan;
+    out.connect(filt('lowpass', cutoff)).connect(side).connect(sfxBus);
     if (radio) {
-      const sh = ctx.createWaveShaper(), curve = new Float32Array(256).map((_, i) => Math.tanh((i / 128 - 1) * 3.2));
-      sh.curve = curve;
-      env.connect(filt('highpass', 480)).connect(filt('lowpass', 2700)).connect(sh).connect(out);
+      const sh = ctx.createWaveShaper();
+      sh.curve = new Float32Array(256).map((_, i) => Math.tanh((i / 128 - 1) * 3.2));
+      src.connect(filt('highpass', 480)).connect(filt('lowpass', 2700)).connect(sh).connect(out);
       const h = ctx.createBufferSource(), hg = ctx.createGain();
       h.buffer = buffers.white; h.loop = true; hg.gain.value = 0.03;
       h.connect(filt('bandpass', 3000)).connect(hg).connect(out);
-      h.start(t0); h.stop(t0 + dur);
-    } else env.connect(out);
-    const src = ctx.createOscillator();
-    src.type = 'sawtooth'; src.frequency.value = f0;
-    const bands = [0, 1, 2].map((k) => {
-      const f = filt('bandpass', 800, k ? 9 : 6), g = ctx.createGain();
-      g.gain.value = [1.4, 0.77, 0.31][k];
-      src.connect(f).connect(g).connect(env);
-      return f;
-    });
-    let t = t0 + (radio ? 0.15 : 0);
-    syl.forEach((s, i) => {
-      const u = i / Math.max(1, syl.length - 1), fm = FORMANTS[s.vowel];
-      const tune = exclaim ? 1.18 - 0.2 * u : question && u > 0.7 ? 1 + 0.35 * (u - 0.7) / 0.3 : 1.08 - 0.16 * u;
-      src.frequency.setTargetAtTime(f0 * tune * (s.stress ? 1.12 : 1) * (1 + Math.sin(i * 2.3) * 0.04), t, 0.025);
-      bands.forEach((f, k) => f.frequency.setTargetAtTime(fm[k] * 0.86, t, 0.02));
-      const peak = (exclaim ? 0.5 : 0.36) * (s.stress ? 1.2 : 1);
-      env.gain.setTargetAtTime(peak, t, 0.012);
-      env.gain.setTargetAtTime(s.end ? 0.0001 : peak * 0.55, t + s.len * 0.7, 0.02);
-      t += s.len + s.pause;
-    });
-    env.gain.setTargetAtTime(0, t, 0.03);
-    src.start(t0); src.stop(end);
-    src.onended = () => { voices--; side.disconnect(); };
+      h.start(t0); h.stop(t0 + src.buffer.duration / src.playbackRate.value + 0.2);
+    } else src.connect(out);
+    src.start(t0 + (radio ? 0.15 : 0));
+    src.onended = () => { voices--; setTimeout(() => side.disconnect(), 200); };
   },
   bearHit() { tone(240, 0, 0.14, { type: 'triangle', vol: 0.12, glide: 150, bus: sfxBus }); bell(1319, 0.02, 0.04); },
   bearDown() { tone(260, 0, 0.6, { type: 'triangle', vol: 0.12, glide: 70, bus: sfxBus }); [1047, 1319, 1568].forEach((f, i) => bell(f, 0.25 + i * 0.09, 0.08)); },
-  outOfJolly() {
+  // a glug or three and a warm glow
+  drink() {
+    [0, 0.13, 0.26].forEach((t, i) => tone(230 + i * 60, t, 0.1, { type: 'sine', vol: 0.16, glide: 420 + i * 90, bus: sfxBus }));
+    [784, 988, 1319].forEach((f, i) => bell(f, 0.4 + i * 0.08, 0.06));
+  },
+  potion() { bell(988, 0, 0.07); bell(1319, 0.08, 0.07); bell(1760, 0.16, 0.05); },
+  defeated() {
     [392, 349, 311, 262].forEach((f, i) => tone(f, i * 0.22, 0.35, { type: 'square', vol: 0.07 }));
   },
   hurt() { tone(140, 0, 0.4, { type: 'sawtooth', vol: 0.12 }); tone(90, 0.05, 0.5, { type: 'square', vol: 0.08 }); },

@@ -10,7 +10,7 @@ import { input } from './input.js';
 import { ui } from './ui.js';
 import { audio } from './audio.js';
 import { surface, tex, smokeTexture, sparkTexture } from './materials.js';
-import { Coins, JOLLY } from './jolly.js';
+import { Coins } from './jolly.js';
 import { makeSky, skyEnvironment } from './sky.js';
 import { Pipeline } from './render.js';
 import { facadeTextures, wallsRoofBox } from './levels/common.js';
@@ -927,7 +927,7 @@ export class Overworld {
         ${this.autopilot ? ' · <b style="color:#ffd76a">autopilot</b>' : ''}</div>`;
     }
     const agl = this.pos.y - Math.max(0, heightAt(this.pos.x, this.pos.z));
-    ui.setJolly(this.game.jolly, JOLLY.max, this.game.coins);
+    ui.setStats(this.game, true);
     ui.setTopRight(`<h3>🛷 Over ${this.region.name}</h3>
       <div class="flight"><span>ALT</span><b>${Math.round(this.pos.y * FT / 10) * 10 > 0 ? (Math.round(this.pos.y * FT / 10) * 10).toLocaleString('en-US') : 0} ft</b>
       <span>SPD</span><b>${Math.round(this.speed * 1.944)} kn</b>
