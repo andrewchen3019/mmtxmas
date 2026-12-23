@@ -58,7 +58,7 @@ export function glassMat(style, color, lit) {
       for (let y = 22; y < 256; y += 86) { g.fillStyle = paint('#e8c878', 0.1); g.beginPath(); g.ellipse(64, y + 20, 26, 34, 0, 0, 7); g.fill(); g.stroke(); g.fillStyle = paint(jewels[Math.floor(rnd() * 7)], 0.1); g.beginPath(); g.ellipse(64, y + 26, 12, 22, 0, 0, 7); g.fill(); }
     }
   } else { g.lineWidth = 6; g.strokeRect(0, 0, 128, 256); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.RepeatWrapping;
   const m = lit
     ? new THREE.MeshStandardMaterial({ color: '#1a1a1a', emissive: '#ffffff', emissiveMap: t, emissiveIntensity: style === 'stained' ? 1.1 : 0.95, roughness: 0.2, metalness: 0.1 })
     : new THREE.MeshStandardMaterial({ color: '#ffffff', map: t, roughness: 0.12, metalness: 0.15 });
@@ -108,7 +108,7 @@ export class Batch {
       g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3));
       g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n), 3));
       g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
-      const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true;
+      const m = new THREE.Mesh(g, mat); m.castShadow = !mat.transparent; m.receiveShadow = true;
       m.matrixAutoUpdate = false; B.scene.add(m); B.prebuilt.push(m);
     }
     this.cells.clear();

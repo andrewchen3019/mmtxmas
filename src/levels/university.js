@@ -1,16 +1,17 @@
 // Scene 2: Duke University, a 1:1 rebuild of its West Campus on its surveyed plan
-// (see duke/campus.js): the Chapel at the head of Abele Quad, Crowell, Kilgo, Craven and Few quads
-// and West Union to the west, the libraries, Old Chem, Allen, Social Sciences and Reuben-Cooke to
+// (see duke/campus.js): the Chapel at the head of Abele Quad, Crowell, Kilgo, Craven and Few quads,
+// West Union and the Bryan Center plaza (duke/westunion.js) to the west, the libraries, Old Chem, Allen, Social Sciences and Reuben-Cooke to
 // the east. The tree is in a dorm room on the second floor of Craven House F.
 import * as THREE from 'three';
 import { Builder } from '../builder.js';
-import { mat, makeSantaHat } from '../models.js';
+import { mat, glow, makeSantaHat } from '../models.js';
 import { bench, wreath, M } from './common.js';
 import { surface } from '../materials.js';
-import { makeShrub } from '../flora.js';
+import { makeShrub, makeConifer } from '../flora.js';
 import { G } from './duke/gothic.js';
 import { buildCampus, paved, inBuilding, nearDoor, groundHeight, UP, STEPS_Z } from './duke/campus.js';
 import { FLOOR, treeRoom } from './duke/craven.js';
+import { LOW_X, LOW_Z, TREES, inHall } from './duke/westunion.js';
 import campusData from './duke/campus.json';
 
 const trimM = () => G.trim();
@@ -24,7 +25,7 @@ function oak(B, x, z, h = 10, seed = 1, fine = true) {
   const y0 = B.groundAt(x, z);
   const branch = (p, dir, len, r, depth) => {
     const end = p.clone().addScaledVector(dir, len);
-    const c = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.62, r, len, depth > 3 ? 7 : depth > 1 ? 4 : 3, 1, true), m);
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.62, r, len, depth > 5 ? 14 : depth > 3 ? 8 : depth > 1 ? 4 : 3, 1, true), m);
     c.position.copy(p).add(end).multiplyScalar(0.5);
     c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
     c.castShadow = true; B.scene.add(c);
@@ -73,10 +74,10 @@ export default {
     { name: 'Chapel door', at: [0.5, 56], y: 0.9 },
     { name: 'Rubenstein Library', at: [60, 168] },
     { name: 'East quad: Old Chem and Davison', at: [212, 186] },
-    { name: 'West Union', at: [-108, 168] },
+    { name: 'West Union: the passage', at: [-109.4, 176] },
+    { name: 'Brodhead Center: glass hall and plaza', at: [-111, 141] },
     { name: 'Crowell gate', at: [-233, 184.6] },
     { name: 'Craven lawn: houses E and F', at: [-212, 190], y: UP },
-    { name: 'House F · front door', at: [-223.45, 208], y: UP },
     { name: 'House F · 2nd floor corridor', at: [-214, 215.65], y: FLOOR[2] },
   ],
   bounds: [-345, -130, 262, 322],
@@ -105,14 +106,14 @@ export default {
 
     // ---------------------------------------------- campus security bears
     B.patrol([[-176, 184, 1], [-120, 184, 1]]);
-    B.patrol([[-60, 130, 1], [-60, 190, 1]]);
+    B.patrol([[-111, 104, 1], [-111, 139, 1]]);               // the plaza beside the Brodhead Center
     B.patrol([[-228, 192, 1], [-202, 192, 1]]);               // the raised lawn outside houses E and F
     B.patrol([[-229, 215.65, 1.5], [-210, 215.65, 1.5]], FLOOR[2]); // House F, second-floor corridor
     B.coinFloor(-214, 215.65, FLOOR[1], 2);
     B.coinFloor(-214, 215.65, FLOOR[2], 3, 24);
     return B;
   },
-  indoor(x, z, y) { return x > -235.6 && x < -183.3 && ((z > 210.6 && z < 220.1) || (z > 205.4 && z < 210.6 && x > -194.5 && x < -186.3) || (z >= 220.1 && z < 224.3 && x > -208 && x < -197)) && y < UP + 11 ? 1 : 0; },
+  indoor(x, z, y) { return inHall(x, z, y) || x > -235.6 && x < -183.3 && ((z > 210.6 && z < 220.1) || (z > 205.4 && z < 210.6 && x > -194.5 && x < -186.3) || (z >= 220.1 && z < 224.3 && x > -208 && x < -197)) && y < UP + 11 ? 1 : 0; },
   groundSurface(x, z) { return paved(x, z) || 'snow'; },
 };
 
@@ -149,8 +150,8 @@ function furniture(B) {
   for (let z = 110; z < 285; z += 13) for (const x of [-28, 29]) tree(x + rnd() * 2, z, 18 + rnd() * 5);
   for (let x = -220; x < -45; x += 17) for (const z of [173, 194]) if (z < 180 || x > -186) tree(x + rnd() * 5, z + rnd() * 5, 13 + rnd() * 5);
   for (let x = 46; x < 225; x += 18) for (const z of [173, 196]) tree(x + rnd() * 5, z + rnd() * 5, 13 + rnd() * 5);
-  for (const [x, z] of [[-275, 172], [-262, 196], [-282, 196], [-180, 125], [-178, 240], [-85, 285], [-75, 238], [-130, 240], [85, 280], [160, 250], [-60, 82], [-110, 70], [75, 180]]) tree(x, z, 12 + rnd() * 4);
-  for (const [x, z] of [[-222, 164], [-146, 162], [-90, 162], [-150, 206], [-110, 207], [34, 140], [70, 163], [112, 162], [160, 160], [75, 210], [160, 215]]) if (free(x, z, 2)) magnolia(B, x, z, 6 + rnd() * 2.5);
+  for (const [x, z] of [[-275, 172], [-262, 196], [-282, 196], [-180, 125], [-178, 240], [-85, 285], [-75, 238], [-130, 240], [85, 280], [160, 250], [75, 180]]) tree(x, z, 12 + rnd() * 4);
+  for (const [x, z] of [[-222, 164], [-146, 162], [-150, 206], [-110, 207], [34, 140], [70, 163], [112, 162], [160, 160], [75, 210], [160, 215]]) if (free(x, z, 2)) magnolia(B, x, z, 6 + rnd() * 2.5);
   // Duke Forest and the wooded edges, thickest north of the Chapel
   for (let i = 0; i < 420 && B._wood !== 170; i++) {
     const x = -400 + rnd() * 720, z = -190 + rnd() * 580, out = x < -345 || x > 262 || z < -130 || z > 322;
@@ -159,6 +160,19 @@ function furniture(B) {
     B._wood = (B._wood || 0) + 1;
     if (rnd() < 0.6) B.fir(x, z, 13 + rnd() * 9); else oak(B, x, z, 13 + rnd() * 7, i * 97 + 5, false);
   }
+  // both sides of Chapel Drive below the circle: big oaks in front, magnolias and firs filling the gaps behind them
+  for (let z = 288; z < 322; z += 9) for (const s of [-1, 1]) {
+    const o = s < 0 ? -1.4 : -1; // the drive runs a little west of the axis
+    tree(o + s * (14.5 + rnd() * 2), z + rnd() * 3, 18 + rnd() * 5);
+    for (const d of [21, 28, 36]) { const x = o + s * (d + rnd() * 3), q = z + 3 + rnd() * 4; if (!free(x, q, 2.5)) continue; if (rnd() < 0.45) magnolia(B, x, q, 8 + rnd() * 4); else B.fir(x, q, 23 + rnd() * 8); }
+  }
+  for (const [x, z, h] of [[-31, 268, 7], [-33, 280, 9], [31, 280, 8], [33, 268, 7], [-29, 275, 5], [30, 256, 6]]) if (free(x, z, 2)) magnolia(B, x, z, h);
+  treeBelt(B);
+  // young trees in the garden below the plaza, wound with white lights, and by the passage
+  TREES.forEach(([x, z, h], i) => {
+    const y = B.groundAt(x, z); oak(B, x, z, h, 71 + i * 13, false);
+    for (let k = 0; k < 34; k++) { const f = k / 34, b = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 4), glow('#ffd79a', 5)); b.position.set(x + Math.cos(k * 1.9) * (h * 0.034 - f * 0.05), y + 0.6 + f * h * 0.27, z + Math.sin(k * 1.9) * (h * 0.034 - f * 0.05)); B.scene.add(b); }
+  });
   // cast-iron lanterns along the surveyed walks
   const lamps = [];
   for (const [c, p] of campusData.ways) {
@@ -182,8 +196,7 @@ function furniture(B) {
     const f = new THREE.SpotLight('#ffe2b4', 620, 0, 0.42, 0.7, 1.25);
     f.position.set(x, 1.5, 96); f.target.position.set(0.5, 31, 42); B.scene.add(f, f.target);
   }
-  // clipped hedges beside the lower lawn, and a garland on the Chapel door
-  for (let z = 222; z < 262; z += 2.6) for (const x of [-14.5, 14.5]) if (!paved(x, z)) B.bush(x, z, 0.9, null, '#2e5e34', z % 5 < 2.6);
+  // a garland on the Chapel door
   for (const [x, z] of [[-28, 60], [28, 60]]) if (!paved(x, z)) B.bush(x, z, 0.9);
   wreath(B, -0.4, 3, 46.45); wreath(B, 1.5, 3, 46.45);
   B.lights(new THREE.Vector3(-3, 12.2, 48.2), new THREE.Vector3(4.1, 12.2, 48.2), 18, 0.5);
@@ -191,14 +204,43 @@ function furniture(B) {
   B.snowman(-196, 190); B.snowman(9, 170);
 }
 
+// The trees that close every view at the edge of the map: whole belts of tall evergreens, drawn as instances
+// of a few light trees outside the invisible limits, where nobody can reach them
+function treeBelt(B) {
+  let seed = 31;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const [x0, z0, x1, z1] = [-345, -130, 262, 322], cells = new Map(), spots = [];
+  const put = (x, z, h) => { if (Math.abs(x + 1.5) < 8 && z > 270 && z < 388) return; if (!inBuilding(x, z, 3)) spots.push([x + rnd() * 3 - 1.5, z + rnd() * 3 - 1.5, h * (0.82 + rnd() * 0.4)]); };
+  for (let row = 0; row < 4; row++) {
+    const d = 5 + row * 8, gap = 7.5, o = (row % 2) * gap / 2;
+    for (let x = x0 - d + o; x < x1 + d; x += gap) { put(x, z1 + d, 27 + row * 2.5); if (row < 3) put(x, z0 - d, 18 + row * 2); }
+    if (row < 3) for (let z = z0 - d + o; z < z1 + d; z += gap) { put(x0 - d, z, 18 + row * 2); put(x1 + d, z, 18 + row * 2); }
+  }
+  // Chapel Drive runs on between trees until they close over it
+  for (let z = 352; z < 440; z += 7) for (const x of [-22, -14, 11, 19]) put(x, z, 28);
+  for (let row = 0; row < 3; row++) for (let x = -40; x < 40; x += 6) put(x + row * 2, 392 + row * 9, 33);
+  for (const [x, z, h] of spots) { const i = Math.floor((x + 600) / 200), j = Math.floor((z + 600) / 200), k = i + ',' + j + ',' + ((i + j * 2) % 3); // one kind of tree to a block: fewer draw calls
+     if (!cells.has(k)) cells.set(k, []); cells.get(k).push([x, z, h]); }
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+  for (const [k, list] of cells) {
+    const proto = makeConifer(1, { variant: +k.split(',')[2], density: 0.6 });
+    for (const part of proto.children) {
+      const I = new THREE.InstancedMesh(part.geometry, part.material, list.length);
+      list.forEach(([x, z, h], i) => { q.setFromAxisAngle(up, x * 7 + z); const w = h * (0.95 + ((i * 37) % 10) * 0.03); I.setMatrixAt(i, m.compose(new THREE.Vector3(x, groundHeight(x, z) - 0.2, z), q, new THREE.Vector3(w, h, w))); });
+      I.computeBoundingSphere(); I.receiveShadow = true; B.scene.add(I); (B.prebuilt = B.prebuilt || []).push(I);
+    }
+  }
+}
+
 // Snowy ground: level lawns either side of the terrace edge, sloping between them behind the buildings
 function campusGround(B) {
-  const p = [], idx = [], X = [-560, -236, -210, -185.4, 560], Z = [-460, 148.5, 218, 640];
-  const patch = (x0, z0, x1, z1, h0, h1 = h0) => { const n = p.length / 3; p.push(x0, h0, z0, x0, h0, z1, x1, h1, z1, x1, h1, z0); idx.push(n, n + 1, n + 2, n, n + 2, n + 3); };
-  patch(X[0], Z[0], X[1], Z[3], UP); patch(X[1], Z[1], X[3], Z[2], UP); patch(X[3], Z[0], X[4], Z[3], 0);
-  for (const [z0, z1] of [[Z[0], Z[1]], [Z[2], Z[3]]]) {
-    patch(X[2], z0, X[3], z1, 0);
-    for (let x = X[1]; x < X[2]; x += 1) patch(x, z0, x + 1, z1, groundHeight(x, z0), groundHeight(x + 1, z0));
+  // every edge where the ground steps or bends lies on a grid line; each cell takes its height just inside its corners
+  const p = [], idx = [], uniq = (a) => [...new Set(a.map((v) => +v.toFixed(3)))].sort((q, r) => q - r), e = 0.001;
+  const X = uniq([-560, -185.4, 560, ...LOW_X, ...Array.from({ length: 27 }, (_, i) => -236 + i)]), Z = uniq([-460, 148.5, 218, 640, ...LOW_Z]);
+  for (let i = 0; i < X.length - 1; i++) for (let j = 0; j < Z.length - 1; j++) {
+    const n = p.length / 3, [x0, x1, z0, z1] = [X[i], X[i + 1], Z[j], Z[j + 1]];
+    for (const [x, z, a, b] of [[x0, z0, e, e], [x0, z1, e, -e], [x1, z1, -e, -e], [x1, z0, -e, e]]) p.push(x, groundHeight(x + a, z + b), z);
+    idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));

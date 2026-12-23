@@ -103,7 +103,9 @@ temperature, weather, guards and the briefing). Press **Start sneaking** when yo
    bar), walk around the core to the penthouse lift and ride it to floor 49: the tree is in one of the
    four penthouses. The code is in `src/levels/vhouse.js` and `src/levels/vancouver/`.
 2. **Duke University.** The West Campus at 1:1 scale on its surveyed plan: the Chapel
-   with its cloisters and floodlit tower, Abele Quad and the James B. Duke statue, West Union, the
+   with its cloisters and floodlit tower, Abele Quad and the James B. Duke statue, West Union (the
+   Brodhead Center) with its tower, cloister and lit glass dining hall, the Bryan Center plaza bridging
+   Union Drive and the garden below, the traffic circle and tree-lined Chapel Drive, the
    Crowell clock tower and twin-arched gate, Kilgo, Craven and Few quads, Rubenstein and Perkins
    libraries, Old Chem with its triple-arched loggia, Allen, Social Sciences, Reuben-Cooke and the
    twin-turreted Davison Building. The lawn below the clock
@@ -162,7 +164,7 @@ src/bearLines.js    What they say
 src/voices/         Recordings of the bears' lines (silent placeholders for now; see its README)
 src/builder.js      Helpers that levels use to lay out walls, bushes, lamps, terrain, patrols and tree spots
 src/levels/         The four scenes (city, university, volcano, mountain) and shared props
-src/levels/duke/    West Campus: gothic building kit, buildings and Chapel, surveyed footprints
+src/levels/duke/    West Campus: gothic building kit, buildings and Chapel, West Union and its plaza, traffic circle, surveyed footprints
 src/levels/balintore/  Pika's Castle: geometry kit, exterior, interior, furniture and painted textures
 src/models.js       Procedural models (bear guards, Santa hats, Christmas trees, presents) and the GLB loading
 src/weather.js      Snow, blizzard, rain, embers, sand and frost particles
@@ -192,6 +194,8 @@ three.js examples (MIT).
 Maps, © OpenStreetMap contributors, Overture Maps Foundation, available under the ODbL.
 The Davison Building outline is approximate: it was placed by eye from satellite imagery. Google
 Street View was used only as visual reference; no Google imagery is included in this project.
+The elevations of West Union were checked against the photographs in Wikimedia Commons'
+[Brodhead Center category](https://commons.wikimedia.org/wiki/Category:Brodhead_Center); none are included.
 
 The `.glb` models were exported from the supplied Blender files with Blender's glTF exporter.
 Mini Fergs was decimated to 35% to keep the download small.
