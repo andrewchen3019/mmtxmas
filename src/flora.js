@@ -127,15 +127,16 @@ function shrubGeometry(variant) {
 }
 
 /** A dense shrub of radius r (origin at its base). */
-export function makeShrub(r = 1, { variant = 0, snow = true } = {}) {
+// `tint` and `wood` colour the leaves and the shade inside (dry volcanic scrub is brown, not green).
+export function makeShrub(r = 1, { variant = 0, snow = true, tint = '#e6f0dc', wood = '#15301b', core: k = 1 } = {}) {
   const g = new THREE.Group();
-  const leaves = new THREE.Mesh(shrubGeometry(variant % 3), foliage('leaves', '#e6f0dc'));
+  const leaves = new THREE.Mesh(shrubGeometry(variant % 3), foliage('leaves', tint));
   leaves.castShadow = true;
   leaves.receiveShadow = true;
   leaves.scale.set(r, r * 1.05, r);
   g.add(leaves);
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.72, 12, 8), new THREE.MeshStandardMaterial({ color: '#15301b', roughness: 1 }));
-  core.scale.set(r, r * 0.8, r);
+  const core = new THREE.Mesh(new THREE.SphereGeometry(0.72, 12, 8), new THREE.MeshStandardMaterial({ color: wood, roughness: 1 }));
+  core.scale.set(r * k, r * 0.8 * k, r * k);
   core.position.y = r * 0.55;
   g.add(core);
   if (snow) {

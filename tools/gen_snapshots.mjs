@@ -10,7 +10,7 @@ mkdirSync(dir, { recursive: true });
 const VIEWS = {
   city: [[62, 46, 78], [0, 74, -52], 62],
   uni: [[8, 21, 212], [0, 29, 20], 40],
-  volcano: [[30, 19, 92], [-2, 21, -5], 52],
+  volcano: [[-52, 38, 26], [2, 22, -13], 46],
   mountain: [[30, 62, 62], [2, 44, -32], 50],
 };
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });

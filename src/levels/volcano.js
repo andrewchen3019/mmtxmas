@@ -2,9 +2,10 @@
 // Rivers of lava wrap around the mountain; cross on bridges or stepping stones.
 import * as THREE from 'three';
 import { Builder } from '../builder.js';
-import { mat, glow } from '../models.js';
-import { surface, lavaMaterial, lavaLit, lavaSprayMaterial, rockGeometry, steppingStoneGeometry, smokeTexture } from '../materials.js';
-import { M } from './common.js';
+import { surface, lavaMaterial, lavaLit, lavaSprayMaterial, steppingStoneGeometry } from '../materials.js';
+import { noise2, fbm, ridged } from '../noise.js';
+import { observatory, hut, mast, dish, station, ropeFence, bollard, PRINT } from './observatory.js';
+import { brokenRock, clinker, smoke, flanks, cloudSea, peaks } from './volcanoscape.js';
 import { audio } from '../audio.js';
 
 const PEAK = 34;     // summit height
@@ -23,6 +24,10 @@ const POOLS = [
   { x: -12, z: -40, r: 3 }, { x: 18, z: -36, r: 2.6 },
 ];
 const CRATER_R = 9;
+const MOON = new THREE.Vector3(-0.8, 0.5, 0.33).normalize(); // from the side, so the slopes and the dome have relief
+const HAZE = '#151a29';
+// steaming vents, crusted yellow with sulphur: [x, z, size]
+const FUMAROLES = [[-11.5, 9.5, 1], [12.5, 7, 0.8], [-27, 12, 1.1], [27, -22, 1], [-20, 30, 0.9], [36, 36, 1.2], [6, 64.5, 0.7]];
 
 function rawHeight(x, z) {
   const r = Math.hypot(x, z);
@@ -57,6 +62,9 @@ const craterShore = (x, z) => Math.hypot(x, z) - CRATER_R + Math.sin(Math.atan2(
 const CRATER_Y = 25.6;   // the lava lake in the crater is level
 const TILT = 0.55;       // the streams lie on benches flatter than the mountainside
 
+// levelled ground under the two huts: [x, z, half-size, blend]
+const PADS = [[OBS.x + 12, OBS.z + 2, 2.7, 3], [OBS.x - 12, OBS.z - 1, 2.7, 3]];
+
 // Everything about the lava at (x, z): d = distance to the shore (< 0 on lava), y = level of its surface,
 // (fx, fz) = flow velocity. Where flows meet, their levels and currents blend into each other.
 const L = { d: 0, y: 0, fx: 0, fz: 0 };
@@ -89,15 +97,43 @@ function lava(x, z) {
   return L;
 }
 
+// Erosion gullies, old flow lobes and hummocks of clinker. It fades out beside the lava, at the crossings, on the
+// observatory's terrace and at the landing place, whose shapes matter to the game.
+const CROSS = RINGS.flatMap((ring) => ring.crossings.map((c) => [Math.cos(c.a) * ring.r, Math.sin(c.a) * ring.r]));
+function rough(x, z, d) {
+  const S = THREE.MathUtils.smoothstep, r = Math.hypot(x, z);
+  let k = S(d, 0.8, 5.5) * S(Math.hypot(x - OBS.x, z - OBS.z), OBS.r - 0.5, OBS.r + 6) * (0.25 + 0.75 * S(Math.hypot(x, z - 74), 3, 11));
+  if (k <= 0) return 0;
+  for (const [cx, cz] of CROSS) k *= S(Math.hypot(x - cx, z - cz), 4, 8);
+  const u = x / (r || 1), v = z / (r || 1);
+  const gully = noise2(u * 5.5 + r * 0.012, v * 5.5, 21) * 1.5 * S(r, 14, 40);
+  const lobes = (ridged(x * 0.052, z * 0.052, 3, 4) - 0.5) * 2.1;
+  for (const [px, pz, a, b] of PADS) k *= S(Math.hypot(x - px, z - pz), a, a + b);
+  return k * (gully + lobes + fbm(x * 0.33, z * 0.33, 3, 9) * 0.55);
+}
+// beyond the playing field the mountain falls away into the clouds
+const away = (x, z) => { const q = Math.max(0, Math.hypot(x, z) - 92); return q ? -q * 0.34 * Math.min(1, q / 40) + fbm(x * 0.02, z * 0.02, 4, 31) * Math.min(1, q / 30) * 7 : 0; };
+
 const BANK = 3; // metres over which the ground eases from the shore back to the mountainside
-function height(x, z) {
-  const h = slope(x, z), { d, y } = lava(x, z);
+function heightAt(x, z) {
+  const { d, y } = lava(x, z);
+  let h = slope(x, z) + rough(x, z, d) + away(x, z);
+  for (const [px, pz, a, b] of PADS) { const q = Math.hypot(x - px, z - pz); if (q < a + b) h = THREE.MathUtils.lerp(slope(px, pz), h, THREE.MathUtils.smoothstep(q, a, a + b)); }
   if (d >= BANK) return h;
   if (d < 0) return y - Math.min(0.8, -d * 0.5);
   // chilled lava builds a low levee along the downhill shore
   const S = THREE.MathUtils.smoothstep;
   const levee = 0.42 * S(d, 0, 0.7) * (1 - S(d, 1, BANK)) * S(y - h, -0.4, 0.5);
   return THREE.MathUtils.lerp(y, h, S(d, 0, BANK)) + levee;
+}
+
+// the terrain asks for the same half-metre grid several times over
+const GRID = 183, memo = new Float32Array((GRID * 2 + 1) ** 2).fill(NaN);
+function height(x, z) {
+  const i = x * 2 + GRID, j = z * 2 + GRID;
+  if (i !== Math.floor(i) || j !== Math.floor(j) || i < 0 || j < 0 || i > GRID * 2 || j > GRID * 2) return heightAt(x, z);
+  const k = j * (GRID * 2 + 1) + i;
+  return Number.isNaN(memo[k]) ? (memo[k] = heightAt(x, z)) : memo[k];
 }
 
 // is (x,z) on lava? (ignoring bridges, which are handled by height)
@@ -131,27 +167,40 @@ export default {
   build() {
     const B = new Builder();
     B.config = {
-      vision: 12, sky: '#050208', fog: ['#2a120c', 30, 150], weather: 'embers', ambient: 1.15, moon: 1.4, killY: -30,
-      hemi: ['#a090c0', '#a04a20'], env: 1.25, exposure: 1.6, moonColor: '#b0b8ff',
-      skyOpts: { glow: '#ff4a10', glowAmt: 0.55, milky: 0.8, stars: 0.9 },
-      post: { bloom: 0.5, bloomThreshold: 1.0 },
+      vision: 12, sky: '#050914', fog: [HAZE, 30, 150], fogDensity: 0.0042, weather: 'embers', ambient: 1.7, moon: 3.0, killY: -30,
+      hemi: ['#5d6f9c', '#33261f'], env: 1.0, exposure: 1.5, moonColor: '#b9c8f2', moonDir: MOON.toArray(), envGround: '#1a1210',
+      skyOpts: { glow: '#ff5a1c', glowAmt: 0.01, milky: 1.6, stars: 1.8, ground: HAZE },
+      post: { bloom: 0.42, bloomThreshold: 1.0 },
       ambience: 'lava', ground: 'gravel',
     };
     B.snowy = false;
     B.squad = 2; // many patrols, small ones
 
-    const cRock = new THREE.Color(1.7, 1.6, 1.55), cAsh = new THREE.Color(2.0, 1.85, 1.75), cChar = new THREE.Color(0.75, 0.62, 0.58), cPlat = new THREE.Color(2.0, 1.95, 1.9);
-    const groundM = lavaLit(surface('scoria', { vertexColors: true, slope: { name: 'basalt', range: [0.62, 0.86] } }));
+    // (the scoria texture is reddish brown: these multipliers turn it to) black clinker, ash drifted into the hollows, oxidised red cinder, sulphur round the vents
+    const cRock = new THREE.Color(0.95, 1.95, 2.8), cAsh = new THREE.Color(1.95, 4.0, 6.0), cRust = new THREE.Color(2.1, 2.5, 2.6), cSulphur = new THREE.Color(3.6, 7.0, 2.4), cChar = new THREE.Color(0.45, 0.85, 1.2), cPlat = new THREE.Color(1.6, 3.3, 4.8);
+    const S = THREE.MathUtils.smoothstep, STEEP = new THREE.Color(2.1, 0.95, 0.62);
+    const tone = (x, z, h, sl) => {
+      const c = cRock.clone().lerp(cAsh, S(fbm(x * 0.06, z * 0.06, 4, 40) - sl * 0.45, -0.3, 0.35) * 0.85);
+      c.lerp(cRust, S(fbm(x * 0.045 + 9, z * 0.045, 4, 50), 0.12, 0.5) * 0.75 + S(Math.hypot(x, z), 17, 11) * 0.3);
+      return c.multiplyScalar(0.92 + 0.28 * noise2(x * 0.9, z * 0.9, 60));
+    };
+    const groundM = lavaLit(surface('scoria', { vertexColors: true, normal: 1.35, slope: { name: 'basalt', range: [0.6, 0.86], tint: STEEP } }));
     const ground = B.terrain(height, 180, 180, 0.5, (x, z, h, sl) => {
-      const c = cRock.clone().lerp(cAsh, THREE.MathUtils.clamp(Math.sin(x * 0.3) * Math.cos(z * 0.25) * 0.5 + 0.5, 0, 1) * 0.6);
-      if (Math.hypot(x - OBS.x, z - OBS.z) < OBS.r + 1) c.copy(cPlat);
+      const c = tone(x, z, h, sl);
+      c.lerp(cPlat, 0.7 * (1 - S(Math.hypot(x - OBS.x, z - OBS.z), OBS.r - 1, OBS.r + 3)));
+      for (const [fx, fz, k] of FUMAROLES) { const q = Math.hypot(x - fx, z - fz) + noise2(x * 1.3, z * 1.3, 7) * 0.9; if (q < 2.6 * k) c.lerp(cSulphur, 0.8 * S(2.6 * k - q, 0, 1.8 * k)); }
       // scorched beside the lava
       const near = lava(x, z).d;
-      if (near < 2.5) c.lerp(cChar, 0.75 * (1 - Math.max(0, near) / 2.5));
+      if (near < 2.5) c.lerp(cChar, 0.85 * (1 - Math.max(0, near) / 2.5));
       return c;
     }, 0, 0, groundM);
+    // the world beyond: the mountain's lower flanks, a sea of cloud, and the Frostpaw peaks standing out of it
+    B.terrainInfo = null; // no flat apron
+    flanks(B, height, 90, (x, z, h) => tone(x, z, h, 0.3), surface('scoria', { vertexColors: true, normal: 1.35, scale: 5, slope: { name: 'basalt', range: [0.6, 0.86], scale: 9, tint: STEEP } }));
+    cloudSea(B, -34, MOON, HAZE);
+    peaks(B, -34, MOON, HAZE, [[-38, 470, 190, 105], [-14, 640, 260, 150], [17, 520, 170, 84], [52, 430, 150, 74], [84, 600, 240, 120], [128, 500, 190, 88], [171, 620, 270, 140], [207, 460, 150, 70], [243, 560, 230, 118], [291, 440, 170, 92]]);
     const gp = ground.geometry.attributes.position, glowA = new Float32Array(gp.count);
-    for (let i = 0; i < gp.count; i++) glowA[i] = Math.exp(-Math.max(0, lava(gp.getX(i), gp.getZ(i)).d) / 3.2);
+    for (let i = 0; i < gp.count; i++) glowA[i] = Math.exp(-Math.max(0, lava(gp.getX(i), gp.getZ(i)).d) / 1.9);
     ground.geometry.setAttribute('lavaGlow', new THREE.BufferAttribute(glowA, 1));
     B.animated.push(ground); // keeps its glow attribute (not merged)
 
@@ -211,103 +260,40 @@ export default {
     const cl = new THREE.PointLight('#ff4400', 30, 50, 1.5);
     cl.position.set(0, CRATER_Y + 6, 0);
     B.scene.add(cl);
-    // billowing smoke plume, lit orange from the crater below
-    const plume = new THREE.Group();
-    const puffs = [];
-    for (let i = 0; i < 46; i++) {
-      const sm = new THREE.SpriteMaterial({ map: smokeTexture(), color: '#8a7068', transparent: true, depthWrite: false, opacity: 0.9, fog: true });
-      const sp = new THREE.Sprite(sm);
-      sp.userData.t = i / 46;
-      sp.userData.a = Math.random() * 6.28;
-      sp.userData.s = 0.8 + Math.random() * 0.5;
-      sm.rotation = Math.random() * 6.28;
-      plume.add(sp);
-      puffs.push(sp);
-    }
-    plume.userData.update = (t) => {
-      for (const sp of puffs) {
-        const k = (sp.userData.t + t * 0.012) % 1;
-        const h = PEAK - 4 + k * 70;
-        sp.position.set(Math.sin(sp.userData.a + k * 3) * (2 + k * 14) + k * 18, h, Math.cos(sp.userData.a) * (2 + k * 10));
-        const sz = (6 + k * 30) * sp.userData.s;
-        sp.scale.set(sz, sz, 1);
-        sp.material.opacity = Math.sin(k * Math.PI) * 0.75;
-        // glow from the lava at the bottom of the plume, grey smoke above
-        sp.material.color.setRGB(0.5 + (1 - k) * 1.6, 0.4 + (1 - k) * 0.45, 0.38 + (1 - k) * 0.1);
-        sp.material.rotation += 0.0006;
-      }
-    };
-    B.scene.add(plume);
-    B.animated.push(plume);
+    // the crater's plume bends away on the wind; fumaroles steam on the slopes
+    smoke(B, [
+      { x: 0, y: CRATER_Y + 1, z: 0, n: 74, rise: 105, spread: [4.2, 27], speed: 0.0125, wind: 88, ash: 0.85, glow: 1.5 },
+      { x: 1, y: CRATER_Y, z: 1, n: 12, rise: 17, spread: [2.4, 6], speed: 0.05, wind: 7, ash: 0.35, glow: 1.6, opacity: 0.32 },
+      ...FUMAROLES.map(([x, z, k]) => ({ x, y: height(x, z) + 0.1, z, n: 11, rise: 7.5 * k, spread: [0.22 * k, 2.3 * k], speed: 0.09, wind: 3.6, ash: 0, glow: 0.05, opacity: 0.42 })),
+    ], MOON);
 
-    // ------------------------------------------- the observatory (hollow, door facing south)
+    // ------------------------------------------- the observatory (door facing south) and its outstations
     const ox = OBS.x, oz = OBS.z, oy = OBS_H;
-    const white = surface('metal', { color: '#e9e9e6', metalness: 0.15, roughness: 1.2, scale: 2 });
-    const n = 16, R0 = 6.5;
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2;
-      if (Math.abs(angDiff(a, Math.PI / 2)) < 0.25) continue; // door gap (south, +z)
-      const x = ox + Math.cos(a) * R0, z = oz + Math.sin(a) * R0;
-      B.box(x, oy, z, 2.65, 4.2, 0.5, white, { rotY: -a + Math.PI / 2 });
-    }
-    // ceiling ring + dome
-    B.box(ox, oy + 4.2, oz, 13.6, 0.3, 13.6, M.plaster('#d8d8d4'), { shadow: false });
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(7, 64, 24, 0, Math.PI * 2, 0, Math.PI / 2), surface('metal', { object: true, color: '#dfe3e6', metalness: 1, roughness: 0.75, scale: 2.5 }));
-    // panel seams on the dome
-    for (let i = 0; i < 12; i++) {
-      const seam = new THREE.Mesh(new THREE.TorusGeometry(7.02, 0.04, 4, 48, Math.PI / 2), M.iron());
-      seam.rotation.y = (i / 12) * Math.PI * 2;
-      seam.position.set(ox, oy + 4.4, oz);
-      B.scene.add(seam);
-    }
-    dome.position.set(ox, oy + 4.4, oz); dome.castShadow = true;
-    B.scene.add(dome);
-    const slit = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1, 14.2), glow('#ffd27a', 0.8));
-    slit.position.set(ox, oy + 10.4, oz); B.scene.add(slit);
-    const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.9, 6, 32), new THREE.MeshPhysicalMaterial({ color: '#f2f2f2', metalness: 0.3, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.1 }));
-    scope.position.set(ox, oy + 3.2, oz - 1); scope.rotation.x = 0.7; B.scene.add(scope);
-    B.box(ox, oy, oz - 1.5, 1.6, 1.4, 1.6, M.iron());
-    const labFloor = new THREE.Mesh(new THREE.CircleGeometry(6.4, 48), surface('pavers', { color: '#9aa0a6', scale: 3, physical: { clearcoat: 0.4 } }));
-    labFloor.rotation.x = -Math.PI / 2; labFloor.position.set(ox, oy + 0.02, oz); labFloor.receiveShadow = true;
-    B.scene.add(labFloor);
-    // lab equipment, desks with glowing monitors
-    for (const [dx, dz, r] of [[-4, -2, 0.5], [4, -2, -0.5], [-3.5, 3, 2.4], [3.8, 2.6, -2.4]]) {
-      B.box(ox + dx, oy, oz + dz, 1.8, 0.8, 0.8, M.darkWood(), { rotY: r, occlude: false });
-      const mon = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.45, 0.05), new THREE.MeshPhysicalMaterial({ color: '#05080a', emissive: '#3fc2d6', emissiveIntensity: 1.4, roughness: 0.1, clearcoat: 1 }));
-      mon.position.set(ox + dx, oy + 1.1, oz + dz); mon.rotation.y = r; B.scene.add(mon);
-    }
-    for (const [dx, dz] of [[0, 4], [-4.5, 0.5], [4.5, 0.5]]) {
-      const l = new THREE.PointLight('#ffe0b2', 4, 10, 1.4);
-      l.position.set(ox + dx, oy + 3.6, oz + dz); B.scene.add(l);
-    }
-    // sign + lights over the door
-    B.lights(new THREE.Vector3(ox - 2, oy + 3.8, oz + R0 + 0.3), new THREE.Vector3(ox + 2, oy + 3.8, oz + R0 + 0.3), 10, 0.3);
-    // outbuildings: seismograph shed, weather mast, satellite dish
-    const shedM = surface('metal', { color: '#9aa6ab', metalness: 0.6, roughness: 1.3, scale: 1.5 });
-    B.box(ox + 12, height(ox + 12, oz + 2), oz + 2, 4, 2.6, 3, shedM);
-    B.box(ox - 12, height(ox - 12, oz - 1), oz - 1, 3, 2.4, 4, shedM);
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 8, 8), M.steel());
-    B.cyl(ox + 7, oz + 9, 0.12, height(ox + 7, oz + 9), height(ox + 7, oz + 9) + 8, false, 'metal');
-    mast.position.set(ox + 7, height(ox + 7, oz + 9) + 4, oz + 9); B.scene.add(mast);
-    const blink = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), glow('#ff1744', 3));
-    blink.position.set(ox + 7, height(ox + 7, oz + 9) + 8.1, oz + 9); B.scene.add(blink);
-    const dish = new THREE.Mesh(new THREE.SphereGeometry(1.6, 32, 12, 0, Math.PI * 2, 0, 1.0), new THREE.MeshPhysicalMaterial({ color: '#eef0f0', roughness: 0.5, clearcoat: 0.5, side: THREE.DoubleSide }));
-    const dy = height(ox - 8, oz + 8);
-    dish.position.set(ox - 8, dy + 2.4, oz + 8); dish.rotation.x = -0.9; B.scene.add(dish);
-    B.box(ox - 8, dy, oz + 8, 0.4, 1.6, 0.4, M.steel());
+    observatory(B, ox, oy, oz);
+    // a trodden concrete apron round it
+    const apron = new THREE.Mesh(new THREE.RingGeometry(6.6, 8.25, 72, 1), surface('pavers', { color: '#77736d', scale: 3.2 }));
+    apron.rotation.x = -Math.PI / 2; apron.position.set(ox, oy + 0.03, oz); apron.receiveShadow = true; B.scene.add(apron);
+    hut(B, ox + 12, oz + 2, 4, 3, 2.5, { face: 3, color: '#7b8a80', sign: PRINT.hut });
+    hut(B, ox - 12, oz - 1, 3, 4, 2.4, { face: 1, color: '#8a7f66', sign: PRINT.gas, generator: true });
+    mast(B, ox + 8.6, oz + 5.4);
+    dish(B, ox - 8.4, oz + 7.4, -0.9);
+    for (const [x, z, ry] of [[-6, 15.5, 0.4], [24, 9.5, -0.5], [-31, 24, 0.9], [27, 48, -0.2], [-16.5, -31, 2.6]]) if (!lavaAt(x, z)) station(B, x, z, ry);
+    // a rope along the rim in front of the observatory, and lamps on the way to the door
+    ropeFence(B, Array.from({ length: 12 }, (_, i) => { const a = (-128 + i * 7) * Math.PI / 180; return [Math.cos(a) * 10.4, Math.sin(a) * 10.4]; }), [[2, Math.PI], [9, Math.PI]]);
+    for (const [x, z] of [[-2.6, 9.1], [2.6, 9.1], [-6.6, 10.2], [6.6, 10.2]]) bollard(B, ox + x, oz + z);
 
     // ------------------------------------------- bear guards
     B.patrol([[ox - 8, oz + 10, 1.5], [ox + 8, oz + 10, 1.5]]);          // in front of the observatory
-    B.patrol([[ox, oz + 4.5, 0], [ox - 1.6, oz + 1.5, 1.5], [ox + 1.6, oz + 1.5, 1.5]]);  // inside
+    B.patrol([[ox, oz + 4.5, 0], [ox - 3.1, oz + 1.6, 1.5], [ox + 2.9, oz + 1.9, 1.5]]);  // inside
     B.patrol([[ox + 16.5, oz - 4, 1], [ox + 16.5, oz + 9, 1]]);          // east sheds
-    B.patrol([[ox - 15.5, oz - 4, 1], [ox - 15.5, oz + 11, 1]]);         // west sheds
+    B.patrol([[ox - 15.5, oz - 2.5, 1], [ox - 15.5, oz + 11, 1]]);         // west sheds
     B.patrol([[-12, 47, 1], [8, 47, 1]]);                                // lower slope, between rings 1 and 2
     B.patrol([[-8, 10, 1], [10, 8, 1], [14, -4, 1], [9, -12, 0], [-12, -7, 1], [-13, 2, 0]]); // around the crater rim
     B.patrol([[-35, 35, 1], [-48, 10, 1]]);
     B.patrol([[30, 40, 1], [44, 24, 1]]);
 
     // ------------------------------------------- rocks (cover) and ash shrubs (hiding)
-    const rockM = surface('basalt', { scale: 2.4 });
+    const rockM = surface('basalt', { scale: 2.1, normal: 1.3, color: new THREE.Color(1.7, 1.68, 1.66) });
     const rng = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647;
     const r = rng(1234);
     let placed = 0;
@@ -328,15 +314,21 @@ export default {
       }
       if (!ok) continue;
       const s = 1 + r() * 1.8;
-      const rock = new THREE.Mesh(rockGeometry(placed % 6), rockM);
+      const rock = new THREE.Mesh(brokenRock(placed % 9), rockM);
       const y = height(x, z);
       rock.scale.set(s * (0.9 + r() * 0.4), s * (0.8 + r() * 0.5), s * (0.9 + r() * 0.4));
       rock.position.set(x, y + s * 0.35, z); rock.rotation.set((r() - 0.5) * 0.4, r() * 6, (r() - 0.5) * 0.4);
       B.rock(rock, { bed: true }); // solid to the exact shape of the stone
       placed++;
     }
+    // loose clinker everywhere, thickest on the levees beside the flows
+    clinker(B, rockM, 2700, (q) => {
+      const a = q() * Math.PI * 2, rr = 11 + Math.sqrt(q()) * 74, x = Math.cos(a) * rr, z = Math.sin(a) * rr, d = lava(x, z).d;
+      if (d < 0.5 || q() > 0.35 + Math.exp(-d / 3) || Math.hypot(x - ox, z - oz) < 9.5) return null;
+      return [x, B.groundAt(x, z), z, 0.05 + 0.3 * q() ** 3.5];
+    });
     const shrubs = [[6, 66], [-10, 60], [18, 54], [-30, 50], [-8, 50], [26, 40], [-14, 38], [-40, 26], [36, 6], [16, 24], [-24, 20], [8, 14], [-10, -10], [12, -12], [-16, -26], [16, -26], [-6, -36], [10, -38]];
-    for (const [x, z] of shrubs) if (!lavaAt(x, z)) B.bush(x, z, 1.1, null, '#4a3b2a', false);
+    for (const [x, z] of shrubs) if (!lavaAt(x, z)) B.bush(x, z, 1.1, null, '#4a3b2a', false, { tint: '#ff9a5c', wood: '#1d150e', core: 0.62 });
 
     // ------------------------------------------- tree candidates
     B.tree(ox - 3.5, oz - 4.2);        // inside the observatory
@@ -349,7 +341,10 @@ export default {
 
     return B;
   },
-  groundSurface() { return 'gravel'; },
+  groundSurface(x, z) { return Math.hypot(x - OBS.x, z - OBS.z) < 8.2 ? 'stone' : 'gravel'; },
+  indoor(x, z, y) { return Math.hypot(x - OBS.x, z - OBS.z) < 6.5 && y > OBS_H - 1 && y < OBS_H + 11 ? 0.8 : 0; },
+  // the drum's walls keep its lamps in and the glow of the lava out
+  lightCost(l, p) { const a = this.indoor(l.x, l.z, l.y), b = this.indoor(p.x, p.z, p.y); return a === b ? 0 : b ? Infinity : 30; },
   // lava roar gets louder near the flows; the fountains whoomp when they erupt
   sound(lvl) {
     const x = lvl.pos.x, z = lvl.pos.z;
@@ -419,7 +414,7 @@ function lavaSheet(B, material) {
   return m;
 }
 
-// A timber stair-bridge climbing the mountainside over a ring of lava, from bank to bank along angle `a`.
+// A steel stair-bridge climbing the mountainside over a ring of lava, from bank to bank along angle `a`.
 // Treads, stringers and railings are laid out from the same numbers as their colliders.
 // (`out`: how far beyond the lower shore it starts; less where another stream is close by).
 function stairBridge(B, ring, a, out = 2.4) {
@@ -439,7 +434,7 @@ function stairBridge(B, ring, a, out = 2.4) {
   // leave out the lowest steps where the bank already covers them
   let first = 0;
   for (let i = 0; i < n / 2; i++) if (deck(i) < g(r0 - (i + 0.5) * run) + 0.02) first = i + 1;
-  const plank = surface('planks', { color: '#a08a78', scale: 2.0 }), beamM = surface('planks', { color: '#5f4d40', scale: 1.4 }), iron = M.iron();
+  const plank = surface('metal', { color: '#6f7479', roughness: 0.95, metalness: 0.6, scale: 0.8, normal: 2.2 }), beamM = surface('metal', { color: '#5c3b2c', roughness: 1.2, metalness: 0.3 }), iron = surface('metal', { color: '#b98a1c', roughness: 1.0, metalness: 0.15 }); // galvanised treads, rusty stringers, yellow rails
   const put = (geo, m, r, y, side, tilt = 0) => {
     const o = new THREE.Mesh(geo, m);
     o.position.set(ca * r - sa * side, y, sa * r + ca * side);
@@ -452,7 +447,7 @@ function stairBridge(B, ring, a, out = 2.4) {
     put(tread, plank, r, y - 0.045, 0);
     const rise = i ? y - deck(i - 1) : 0.3;
     if (rise > 0.02) { const o = riser.clone(); o.scale(1, rise + 0.02, 1); put(o, beamM, r + run / 2 - 0.03, y - rise / 2 - 0.05, 0); }
-    B.oblock(x, z, run, W, rot, y - 3, y, false, 'wood');
+    B.oblock(x, z, run, W, rot, y - 3, y, false, 'metal');
     B.colliders[B.colliders.length - 1].step = true;
     const next = Math.min(n - 1, i + 1), dy = (deck(next) - deck(Math.max(0, i - 1))) / (next - Math.max(0, i - 1));
     const len = Math.hypot(run, dy) + 0.03, tilt = -Math.atan2(dy, run);

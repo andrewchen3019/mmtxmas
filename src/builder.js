@@ -139,9 +139,9 @@ export class Builder {
   }
 
   // A bush / hiding spot. Fergs is invisible while sneaking inside one.
-  bush(x, z, r = 1.0, y = null, color = '#2e5e34', withLights = true) {
+  bush(x, z, r = 1.0, y = null, color = '#2e5e34', withLights = true, look = {}) {
     const yy = y ?? this.groundAt(x, z);
-    const g = makeShrub(r, { variant: Math.abs(Math.round(x * 3 + z * 7)), snow: this.snowy !== false });
+    const g = makeShrub(r, { variant: Math.abs(Math.round(x * 3 + z * 7)), snow: this.snowy !== false, ...look });
     if (withLights) {
       const cols = ['#ff3040', '#ffc030', '#40d0ff', '#80ff40'];
       const bulbs = new THREE.Group();

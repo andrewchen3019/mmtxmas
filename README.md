@@ -116,7 +116,10 @@ temperature, weather, guards and the briefing). Press **Start sneaking** when yo
    far end of the corridor. Every door is shut until Fergs opens it (`E`). Craven follows its floor plans (`tools/gen_craven.py` turns the plan PDF into
    `src/levels/duke/craven.json`); the first two floors of houses E and F can be explored. The corridor and room F209 are
    deliberately roomier than the plans (see the top of `craven.js`), so Fergs and the camera have space.
-3. **Big Lion's Volcano Observatory.** Climb the volcano. Rivers of lava run round it in carved channels,
+3. **Big Lion's Volcano Observatory.** Climb the volcano, whose summit stands above a moonlit sea of cloud. The
+   observatory is a concrete drum under a steel dome with its shutter open: inside are a one-metre reflector on a
+   fork mount, the volcanologists' control desk, drum seismographs that are still drawing, and instrument racks. Around it stand
+   the seismic vault, the generator hut, a lattice mast, a dish and GNSS stations on the slopes; fumaroles steam and the crater's plume bends with the wind. Rivers of lava run round it in carved channels,
    with rafts of dark crust drifting and cracking open over the glowing melt, and the
    crater and the hottest pools erupt in lava fountains. Cross on railed stair-bridges or jump the stepping
    stones. Boulders are solid to their exact shape. Touching lava is deadly: Fergs burns up, and the "You Died" screen
@@ -165,6 +168,8 @@ src/bearLines.js    What they say
 src/voices/         Recordings of the bears' lines (silent placeholders for now; see its README)
 src/builder.js      Helpers that levels use to lay out walls, bushes, lamps, terrain, patrols and tree spots
 src/levels/         The four scenes (city, university, volcano, mountain) and shared props
+src/levels/observatory.js  The volcano observatory: drum, dome, telescope, control room, huts, mast and stations
+src/levels/volcanoscape.js  Round the volcano: broken rock, smoke and steam, lower flanks, sea of cloud, distant peaks
 src/levels/duke/    West Campus: gothic building kit, buildings and Chapel, West Union and its plaza, traffic circle, surveyed footprints
 src/levels/balintore/  Pika's Castle: geometry kit, exterior, interior, furniture and painted textures
 src/models.js       Procedural models (bear guards, Santa hats, Christmas trees, presents) and the GLB loading
