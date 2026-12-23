@@ -3,6 +3,7 @@
 import { existsSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 import { LINES } from '../src/bearLines.js';
 import { SCRIPT, SPEAKERS } from '../src/introLines.js';
+import { RESIDENTS } from '../src/residents.js';
 
 const dir = new URL('../src/voices/', import.meta.url);
 mkdirSync(dir, { recursive: true });
@@ -23,11 +24,13 @@ for (const [kind, list] of Object.entries(LINES)) {
     if (!have.has(id)) writeFileSync(new URL(`${id}.wav`, dir), wav);
   }));
 }
-const intro = SCRIPT.map(({ id, who, text }) => {
+const spoken = (id, name, text) => {
   ids.add(id);
   if (!have.has(id)) writeFileSync(new URL(`${id}.wav`, dir), wav);
-  return `| \`${id}\` | ${SPEAKERS[who].name} | ${text} |`;
-});
+  return `| \`${id}\` | ${name} | ${text} |`;
+};
+const intro = SCRIPT.map(({ id, who, text }) => spoken(id, SPEAKERS[who].name, text));
+const thanks = Object.values(RESIDENTS).map(({ name, line }) => spoken(line.id, name, line.text));
 for (const f of have) if (!ids.has(f) && f !== 'README') console.log(`no line uses ${f}`);
 writeFileSync(new URL('README.md', dir), `# Bear voices
 
@@ -56,5 +59,13 @@ browser's own speech reads it out. The scene waits for each recording to end.
 | File name | Speaker | Line |
 | --- | --- | --- |
 ${intro.join('\n')}
+
+## By the Christmas trees
+
+What the residents say when Mini Fergs has placed the present works like the intro, and is in \`src/residents.js\`.
+
+| File name | Speaker | Line |
+| --- | --- | --- |
+${thanks.join('\n')}
 `);
 console.log(`${ids.size} lines`);

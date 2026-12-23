@@ -243,19 +243,9 @@
 <text x="607.2" y="306.5" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3" font-size="17" font-style="italic" font-family="Georgia, serif" fill="#8d744c">Bedroom</text>
 <text x="323.4" y="667.3" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3" font-size="17" font-style="italic" font-family="Georgia, serif" fill="#8d744c">Hall</text>
 </g>
-<g id="layer-trees" inkscape:groupmode="layer" inkscape:label="Christmas tree spots">
-<polygon id="tree-spot-1" points="290.4,891.9 292.6,897.8 299.0,898.1 294.0,902.1 295.7,908.2 290.4,904.7 285.1,908.2 286.8,902.1 281.8,898.1 288.2,897.8" fill="#2fa84f" stroke="#0d5a24"/>
-<polygon id="tree-spot-2" points="484.0,891.9 486.2,897.8 492.6,898.1 487.6,902.1 489.3,908.2 484.0,904.7 478.7,908.2 480.4,902.1 475.4,898.1 481.8,897.8" fill="#2fa84f" stroke="#0d5a24"/>
-<polygon id="tree-spot-3" points="110.0,905.1 112.2,911.0 118.6,911.3 113.6,915.3 115.3,921.4 110.0,917.9 104.7,921.4 106.4,915.3 101.4,911.3 107.8,911.0" fill="#2fa84f" stroke="#0d5a24"/>
-<polygon id="tree-spot-4" points="107.8,575.1 110.0,581.0 116.4,581.3 111.4,585.3 113.1,591.4 107.8,587.9 102.5,591.4 104.2,585.3 99.2,581.3 105.6,581.0" fill="#2fa84f" stroke="#0d5a24"/>
-<polygon id="tree-spot-5" points="204.6,451.9 206.8,457.8 213.2,458.1 208.2,462.1 209.9,468.2 204.6,464.7 199.3,468.2 201.0,462.1 196.0,458.1 202.4,457.8" fill="#2fa84f" stroke="#0d5a24"/>
-<polygon id="tree-spot-6" points="646.8,575.1 649.0,581.0 655.4,581.3 650.4,585.3 652.1,591.4 646.8,587.9 641.5,591.4 643.2,585.3 638.2,581.3 644.6,581.0" fill="#2fa84f" stroke="#0d5a24"/>
-<polygon id="tree-spot-7" points="378.4,597.1 380.6,603.0 387.0,603.3 382.0,607.3 383.7,613.4 378.4,609.9 373.1,613.4 374.8,607.3 369.8,603.3 376.2,603.0" fill="#2fa84f" stroke="#0d5a24"/>
-<polygon id="tree-spot-8" points="646.8,460.7 649.0,466.6 655.4,466.9 650.4,470.9 652.1,477.0 646.8,473.5 641.5,477.0 643.2,470.9 638.2,466.9 644.6,466.6" fill="#2fa84f" stroke="#0d5a24"/>
-<polygon id="tree-spot-9" points="290.4,161.5 292.6,167.4 299.0,167.7 294.0,171.7 295.7,177.8 290.4,174.3 285.1,177.8 286.8,171.7 281.8,167.7 288.2,167.4" fill="#2fa84f" stroke="#0d5a24"/>
-<polygon id="tree-spot-10" points="547.8,181.3 550.0,187.2 556.4,187.5 551.4,191.5 553.1,197.6 547.8,194.1 542.5,197.6 544.2,191.5 539.2,187.5 545.6,187.2" fill="#2fa84f" stroke="#0d5a24"/>
-<polygon id="tree-spot-11" points="633.6,240.7 635.8,246.6 642.2,246.9 637.2,250.9 638.9,257.0 633.6,253.5 628.3,257.0 630.0,250.9 625.0,246.9 631.4,246.6" fill="#2fa84f" stroke="#0d5a24"/>
+<g id="layer-trees" inkscape:groupmode="layer" inkscape:label="Christmas tree">
+<polygon id="tree" points="633.6,300.1 635.8,306.0 642.2,306.3 637.2,310.3 638.9,316.4 633.6,312.9 628.3,316.4 630.0,310.3 625.0,306.3 631.4,306.0" fill="#2fa84f" stroke="#0d5a24"/>
 </g>
 <rect width="752.4000000000001" height="993.3" fill="none" stroke="#999"/>
-<g transform="translate(16,1019.3)" font-size="12"><rect width="110" height="6" fill="#333"/><text y="22">5 m</text><rect x="140" y="-4" width="22" height="12" fill="#3d4450"/><text x="168" y="6">Wall / solid</text><rect x="260" y="-4" width="22" height="12" fill="#9fd3f0"/><text x="288" y="6">Glass</text><polygon points="360.0,-6.0 362.0,-0.7 367.6,-0.5 363.2,3.0 364.7,8.5 360.0,5.4 355.3,8.5 356.8,3.0 352.4,-0.5 358.0,-0.7" fill="#2fa84f"/><text x="374" y="6">Possible Christmas tree spot</text><text y="46" fill="#555">Four penthouses off one hall. The Christmas tree is in one of the star spots.</text></g>
+<g transform="translate(16,1019.3)" font-size="12"><rect width="110" height="6" fill="#333"/><text y="22">5 m</text><rect x="140" y="-4" width="22" height="12" fill="#3d4450"/><text x="168" y="6">Wall / solid</text><rect x="260" y="-4" width="22" height="12" fill="#9fd3f0"/><text x="288" y="6">Glass</text><polygon points="360.0,-6.0 362.0,-0.7 367.6,-0.5 363.2,3.0 364.7,8.5 360.0,5.4 355.3,8.5 356.8,3.0 352.4,-0.5 358.0,-0.7" fill="#2fa84f"/><text x="374" y="6">Christmas tree</text><text y="46" fill="#555">Four penthouses off one hall. The Christmas tree is in the bedroom of 4904, where Mew Mew is waiting.</text></g>
 </svg>

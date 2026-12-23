@@ -78,3 +78,14 @@ browser's own speech reads it out. The scene waits for each recording to end.
 | `brownbear-10` | Brown Bear | The Bear Soldiers can’t stand jollyness! |
 | `brownbear-11` | Brown Bear | Also, remember to collect health potions to heal! |
 | `brownbear-12` | Brown Bear | Good luck, and let the mission begin! |
+
+## By the Christmas trees
+
+What the residents say when Mini Fergs has placed the present works like the intro, and is in `src/residents.js`.
+
+| File name | Speaker | Line |
+| --- | --- | --- |
+| `mewmew-1` | Mew Mew | Thank you for delivering the present, Mini Fergs! |
+| `dukebear-1` | Duke Bear | Thank you for delivering the present, Mini Fergs! |
+| `biglion-1` | Big Lion | Thank you for delivering the present, Mini Fergs! |
+| `pika-1` | Pika | Thank you for delivering the present, Mini Fergs! |

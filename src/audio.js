@@ -402,7 +402,7 @@ export const audio = {
         if (b.getChannelData(0).some((v) => Math.abs(v) > 0.01)) clips[id] = b;
       }).catch((e) => console.warn(`Bear voice ${id} could not be loaded:`, e)))));
   },
-  // Say a line of the intro: its recording, or else the browser's own speech. done() is true once it is over.
+  // Say a line of the intro or of a resident: its recording, or else the browser's own speech. done() is true once it is over.
   speak(id, text, { pitch, rate }) {
     this.hush();
     const line = { over: false, done() { return this.over; }, stop() {} };
@@ -419,7 +419,7 @@ export const audio = {
       u.onend = u.onerror = () => { line.over = true; };
       speechSynthesis.speak(u);
       line.stop = () => speechSynthesis.cancel();
-    } else line.over = true;
+    } else line.over = line.silent = true;
     this.line = line;
     return line;
   },

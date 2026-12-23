@@ -23,7 +23,7 @@ const SHEETS = [
   const { cols, trees } = await pg.evaluate(async () => {
     const g = window.__game; g.mode = null; await g.enterLevel('mountain', true); const L = g.mode; g.mode = null;
     const ox = 8, oy = 40, oz = -32;
-    return { cols: L.colliders.filter((c) => !c.tree).map((c) => ({ a: [c.min.x - ox, c.min.y - oy, c.min.z - oz, c.max.x - ox, c.max.y - oy, c.max.z - oz], occ: !!c.occlude, obb: c.obb && { ...c.obb, cx: c.obb.cx - ox, cz: c.obb.cz - oz }, cyl: c.cyl && { x: c.cyl.x - ox, z: c.cyl.z - oz, r: c.cyl.r } })), trees: L.B.treeSpots.map((t) => [t.x - ox, t.y - oy, t.z - oz]) };
+    return { cols: L.colliders.filter((c) => !c.tree && !c.resident).map((c) => ({ a: [c.min.x - ox, c.min.y - oy, c.min.z - oz, c.max.x - ox, c.max.y - oy, c.max.z - oz], occ: !!c.occlude, obb: c.obb && { ...c.obb, cx: c.obb.cx - ox, cz: c.obb.cz - oz }, cyl: c.cyl && { x: c.cyl.x - ox, z: c.cyl.z - oz, r: c.cyl.r } })), trees: [L.B.treeSpot].map((t) => [t.x - ox, t.y - oy, t.z - oz]) };
   });
   for (const sh of SHEETS) {
     const [[px0, pz0], [px1, pz1]] = sh.view, x0 = X(px0), z0 = Z(pz0), W = (X(px1) - x0) * sh.s, H = (Z(pz1) - z0) * sh.s, u = (x) => ((x - x0) * sh.s).toFixed(1), v = (z) => ((z - z0) * sh.s).toFixed(1);
@@ -44,7 +44,7 @@ const SHEETS = [
 <g>${sh.rooms.map(([t, x, z]) => T(t, u(X(x)), v(Z(z)), 14, 600)).join('\n')}</g></svg>
 ${T('Pika’s Castle · ' + sh.title, 14, -18, 22, 700, 'start')}
 <path d="M14 ${by}h${5 * sh.s}M14 ${by - 5}v10M${14 + 5 * sh.s} ${by - 5}v10" stroke="#1e2430" stroke-width="2"/>${T('5 m', 14 + 5 * sh.s + 8, by + 5, 14, 400, 'start')}
-${T('★ possible tree. ' + sh.note, 14 + 5 * sh.s + 50, by + 5, 13, 400, 'start')}\n</svg>\n`;
+${T('' + (sh.floor === 6.7 ? '★ Christmas tree, with Pika. ' : '') + sh.note, 14 + 5 * sh.s + 50, by + 5, 13, 400, 'start')}\n</svg>\n`;
     const f = path.join(OUT, 'pikas-castle-' + sh.file); fs.writeFileSync(f + '.svg', svg);
     await pg.goto('about:blank'); await pg.setViewportSize({ width: Math.round(W), height: Math.round(H + 110) }); await pg.setContent(`<body style="margin:0">${svg}</body>`); await pg.screenshot({ path: f + '.png' }); console.log(f);
   }

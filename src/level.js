@@ -1,5 +1,5 @@
-// Stealth level engine: Mini Fergs sneaks around at night looking for the Christmas
-// tree while bear security guards patrol with Grinch guns. Shared by all four present-giving scenes.
+// Stealth level engine: Mini Fergs sneaks around at night on his way to the Christmas
+// tree, where the one who lives there is waiting, while bear security guards patrol with Grinch guns. Shared by all four present-giving scenes.
 import * as THREE from 'three';
 import { makeFergs, animateFergs, makeBearGuard, makeChristmasTree, makePresent, mat } from './models.js';
 import { Weather } from './weather.js';
@@ -9,9 +9,11 @@ import { ui } from './ui.js';
 import { audio } from './audio.js';
 import { makeSky, skyEnvironment } from './sky.js';
 import { Pipeline } from './render.js';
-import { ColliderGrid, touches, pushOut, rayCollider, closest, topUnder } from './collide.js';
+import { ColliderGrid, obbCollider, touches, pushOut, rayCollider, closest, topUnder } from './collide.js';
 import { Tracks, FOOT } from './tracks.js';
 import { Burn } from './burn.js';
+import { RESIDENTS } from './residents.js';
+import { makePlush, animateResident, thinPlush, plushReady } from './plush.js';
 import { BearTalk, CALLSIGNS } from './bearTalk.js';
 import { JOLLY, HEALTH, Coins, potionLook, Bolts, makeJollyBlaster, strike } from './jolly.js';
 
@@ -59,7 +61,7 @@ const FAN = [0.05, 0.1, 0.16, 0.23, 0.31, 0.4, 0.5, 0.62, 0.76, 0.92, 1.1, 1.3, 
 
 export class Level {
   constructor(renderer, game, def, opts = {}) {
-    this.explore = !!opts.explore; // test mode: no guards, no tree hunt, teleports and free flight
+    this.explore = !!opts.explore; // test mode: no guards, no present to deliver, teleports and free flight
     this.renderer = renderer;
     this.game = game;
     this.def = def;
@@ -110,6 +112,8 @@ export class Level {
 
     this.weather = new Weather(s, 36);
     this.weather.set(this.cfg.weather, 1);
+
+    this.placeResident(B.resident);
 
     // collision broadphase: static shapes in a grid, moving ones (lifts, doors) checked every time
     this.dynamic = this.colliders.filter((c) => c.dyn);
@@ -174,8 +178,6 @@ export class Level {
     });
     this.talk = new BearTalk(this);
 
-    // the goal: one hidden Christmas tree at a random candidate spot (kept for retries)
-    this.treeSpot = B.treeSpots[Math.floor(Math.random() * B.treeSpots.length)];
     const spots = survey ? this.coinSpots(survey) : [];
     this.coins = new Coins(s, spots.length + this.bears.length * JOLLY.bearCoins);
     this.coins.set(spots);
@@ -253,10 +255,8 @@ export class Level {
 
     if (this.tree) this.scene.remove(this.tree);
     this.fly = false;
-    if (this.explore) { this.tree = null; this.treePos = new THREE.Vector3(1e6, -1e6, 1e6); this.dynamic = this.dynamic.filter((c) => !c.tree); }
-    const t = this.treeSpot;
-    if (!this.explore) {
-    this.tree = makeChristmasTree(2.6, true);
+    const t = this.B.treeSpot;
+    this.tree = makeChristmasTree(t.h, true);
     const ty = t.y ?? this.supportAt(t.x, t.z, this.ground(t.x, t.z) + 0.3);
     this.tree.position.set(t.x, ty, t.z);
     this.tree.rotation.y = t.rot || 0;
@@ -264,7 +264,7 @@ export class Level {
     this.treePos = new THREE.Vector3(t.x, ty, t.z);
     this.dynamic = this.dynamic.filter((c) => !c.tree);
     this.dynamic.push({ min: new THREE.Vector3(t.x - 0.4, ty, t.z - 0.4), max: new THREE.Vector3(t.x + 0.4, ty + 2.4, t.z + 0.4), cyl: { x: t.x, z: t.z, r: 0.4 }, occlude: false, tree: true });
-    }
+    this.thanks = null;
     this.tracks?.clear();
     this.standOn = null;
     for (const m of this.movers) m.reset?.(this);
@@ -616,6 +616,7 @@ export class Level {
   }
   exit() {
     ui.setCaption(null);
+    if (this.thanks) { audio.hush(); ui.speech(null); ui.cinema(false); }
     this.pipeline?.destroy();
     this.pipeline = null;
     this.scene.environment?.dispose();
@@ -660,7 +661,9 @@ export class Level {
       // idle anims during overlays
       for (const b of this.bears) if (b.hp > 0) this.animateBear(b, 0, dt); else this.animateDown(b, dt);
     }
+    this.updateResident(dt);
     if (this.state === 'intro') this.updateIntro(dt);
+    else if (this.thanks?.cut) this.updateThanks(dt);
     else { this.updateCamera(dt); this.offsetView(1); }
     this.updateBolts(dt);
     this.coins.update(this.time, dt, this.state === 'play' ? this.pos.clone().setY(this.pos.y + 0.45) : null, () => this.game.collectCoin());
@@ -870,7 +873,8 @@ export class Level {
 
     // place the present
     const dTree = Math.hypot(this.pos.x - this.treePos.x, this.pos.z - this.treePos.z);
-    if (dTree < 2.3 && Math.abs(this.pos.y - this.treePos.y) < 1.5) {
+    if (!this.explore && dTree < 2.3 && Math.abs(this.pos.y - this.treePos.y) < 1.5
+      && !this.wallsBetween(this.pos.clone().setY(this.pos.y + 0.6), this.treePos.clone().setY(this.treePos.y + 0.8), 1)) { // not from the room next door
       ui.setPrompt('🎄 Press <kbd>E</kbd> to place the present under the tree!');
       if (k.justPressed('KeyE')) this.placePresent();
       return;
@@ -913,8 +917,8 @@ export class Level {
   }
 
   // ------------------------------------------------------------ explore (test) mode
-  // Number keys jump to the places listed in the level's `explore` list, T cycles through the
-  // Christmas-tree spots, F toggles free flight (through walls; Space up, C down, Shift fast).
+  // Number keys jump to the places listed in the level's `explore` list, T to the
+  // Christmas tree, F toggles free flight (through walls; Space up, C down, Shift fast).
   explorePoints() {
     const pts = (this.def.explore || []).map((p) => ({ name: p.name, x: p.at[0], z: p.at[1], y: p.y }));
     return pts.slice(0, 9);
@@ -925,7 +929,7 @@ export class Level {
     this.respawn.copy(this.pos);
     this.vel.set(0, 0, 0); this.velY = 0; this.stepOff = 0; this.fallFrom = this.pos.y;
     this.camCur = null;
-    this.tracks?.dispose(); this.tracks = null;
+    this.tracks.clear();
     ui.toast(`📍 ${name}`, 1200);
   }
   exploreKeys(dt) {
@@ -934,12 +938,11 @@ export class Level {
     for (let i = 0; i < pts.length; i++) {
       if (k.justPressed(`Digit${i + 1}`)) { const p = pts[i]; this.fly = false; this.teleport(p.x, p.z, p.y, p.name); }
     }
-    const spots = this.B.treeSpots;
-    if (k.justPressed('KeyT') && spots.length) {
-      this._spot = ((this._spot ?? -1) + 1) % spots.length;
-      const s = spots[this._spot];
+    if (k.justPressed('KeyT')) { // in front of the tree and whoever waits there
+      const t = this.treePos, r = this.B.resident, d = r.front ?? 1.9;
       this.fly = false;
-      this.teleport(s.x + 1.2, s.z, s.y ?? undefined, `Tree spot ${this._spot + 1} of ${spots.length}`);
+      this.teleport((t.x + r.x) / 2 + Math.sin(r.rot) * d, (t.z + r.z) / 2 + Math.cos(r.rot) * d, t.y, `Christmas tree and ${RESIDENTS[r.who].name}`);
+      this.yaw = r.rot + Math.PI; this.camYaw = r.rot;
     }
     if (k.justPressed('KeyF')) {
       this.fly = !this.fly;
@@ -1045,7 +1048,73 @@ export class Level {
     audio.success();
     this.fergs.rotation.y = Math.atan2(this.treePos.x - this.pos.x, this.treePos.z - this.pos.z);
     if (document.pointerLockElement) document.exitPointerLock();
-    setTimeout(() => this.game.levelComplete(this.def.id), 1400);
+    this.thanks = { t: 0, cut: false, line: null };
+  }
+
+  // ------------------------------------------------------------ whoever waits next to the tree
+  placeResident(r) {
+    if (!r || !plushReady(r.who)) return; // the model could not be loaded: the tree stands alone
+    const y = r.y ?? this.ground(r.x, r.z), mesh = makePlush(r.who, RESIDENTS[r.who].height), { w, d, z, h } = mesh.userData.body;
+    mesh.position.set(r.x, y, r.z);
+    mesh.rotation.y = r.rot;
+    this.scene.add(mesh);
+    this.resident = { ...r, ...RESIDENTS[r.who], mesh, pos: mesh.position.clone() };
+    this.colliders.push(Object.assign(obbCollider(r.x + Math.sin(r.rot) * z, r.z + Math.cos(r.rot) * z, w * 0.86, d * 0.86, r.rot, y, y + h, { occlude: false, surf: 'carpet' }), { resident: true }));
+  }
+  updateResident(dt) {
+    const r = this.resident, T = this.thanks;
+    if (r) {
+      // only drawn close by, on the same storey: there is a lot of fur
+      const d = this.camera.position.distanceTo(r.pos);
+      r.mesh.visible = d < 45 && Math.abs(this.camera.position.y - r.pos.y) < 9;
+      if (r.mesh.visible) {
+        thinPlush(r.mesh, d);
+        const to = Math.atan2(this.pos.x - r.pos.x, this.pos.z - r.pos.z) - r.rot, a = Math.atan2(Math.sin(to), Math.cos(to));
+        const talking = T?.line && !T.line.quiet();
+        r.talk = (r.talk || 0) + ((talking ? 1 : 0) - (r.talk || 0)) * Math.min(1, dt * 8);
+        animateResident(r.mesh, this.time, dt, { look: d < 14 && Math.abs(a) < 2.2 ? a : 0, talk: r.talk, joy: T && T.t < 1.2 ? 1 : 0 });
+      }
+    }
+    if (!T || T.over) return;
+    T.t += dt;
+    if (r && !T.cut && T.t > 0.9) this.cutToThanks();
+    const said = T.line ? T.line.quiet() && T.t > T.from + T.secs + 0.9 : !r && T.t > 1.4;
+    if (!said) return;
+    T.over = true;
+    ui.speech(null); ui.cinema(false);
+    this.game.levelComplete(this.def.id);
+  }
+  // A shot of the resident with the tree, over Fergs' shoulder if there is room, while they say thank you
+  cutToThanks() {
+    const T = this.thanks, r = this.resident, h = r.height, eye = r.pos.clone().setY(r.pos.y + h * 0.72);
+    T.cut = true;
+    this.yaw = this.fergs.rotation.y = Math.atan2(r.pos.x - this.pos.x, r.pos.z - this.pos.z);
+    this.fergs.position.copy(this.pos); this.fergs.visible = true;
+    const side = Math.sign(Math.sin(Math.atan2(this.treePos.x - r.pos.x, this.treePos.z - r.pos.z) - r.rot)) || 1; // where the tree is
+    let best = null;
+    for (const off of [0.25, 0, 0.5, -0.25, -0.5, 0.8, -0.8, 1.1, -1.1]) {
+      const a = r.rot + off * side, dir = new THREE.Vector3(Math.sin(a), 0.16, Math.cos(a)).normalize(), want = 1.9 + h;
+      const reach = Math.min(want, this.camReach(eye, dir, want)), p = eye.clone().addScaledVector(dir, reach);
+      // Fergs should not stand between the camera and the face
+      const f = this.pos.clone().sub(eye).setY(0), along = f.x * dir.x + f.z * dir.z, across = Math.abs(f.x * dir.z - f.z * dir.x);
+      const score = reach - (along > 0 && along < reach + 0.3 && across < 0.55 ? 1.2 : 0) - Math.abs(off) * 0.5;
+      if (!best || score > best.score) best = { score, p };
+    }
+    T.cam = best.p;
+    T.look = eye.clone().lerp(new THREE.Vector3(this.treePos.x, eye.y, this.treePos.z), 0.22);
+    T.from = T.t;
+    T.secs = 3;
+    ui.setPrompt(null);
+    ui.showHUD(false);
+    ui.cinema(true);
+    ui.speech(r.name, r.line.text, r.who);
+    const v = audio.speak(r.line.id, r.line.text, r);
+    T.line = { quiet: () => v.done() && T.t > T.from + (v.silent ? 2.4 : 0) || T.t > T.from + 9 }; // some browsers never say that they finished
+  }
+  updateThanks(dt) {
+    const T = this.thanks, k = Math.min(1, (T.t - T.from) / 6);
+    this.camera.position.copy(T.cam).lerp(T.look, k * 0.1); // creeping closer
+    this.camera.lookAt(T.look);
   }
 
   // ------------------------------------------------------------ bears
@@ -1632,12 +1701,11 @@ export class Level {
 
   // ------------------------------------------------------------ Jolly coins
   // Where things can be placed: every cell that can be walked to (`cells`), and the way from the start
-  // to a few tree spots (`route`)
+  // to the tree and to the places in the level's `coinRoute` (`route`)
   survey() {
     const n = this.nav, sp = this.def.spawn, start = new THREE.Vector3(sp[0], 0, sp[1]), cells = [], route = [];
     this.findPath(start, null, Infinity, cells, true);
-    const ends = shuffle([...this.B.treeSpots]).slice(0, 4);
-    for (const e of [...ends, ...(this.def.coinRoute || []).map(([x, z]) => ({ x, z }))]) { const p = this.findPath(start, e, Infinity, null, true); if (p) route.push(...p); }
+    for (const e of [this.B.treeSpot, ...(this.def.coinRoute || []).map(([x, z]) => ({ x, z }))]) { const p = this.findPath(start, e, Infinity, null, true); if (p) route.push(...p); }
     const at = (c) => { const i = c % n.nx; return new THREE.Vector3(n.b[0] + (i + 0.5) * n.cs, n.H[c], n.b[1] + ((c - i) / n.nx + 0.5) * n.cs); };
     const marks = route.length ? route.filter((_, i) => i % 12 === 0) : [start];
     const some = Math.min(1, 60000 / cells.length); // plenty, even on the huge campus
@@ -1645,7 +1713,7 @@ export class Level {
     const floors = this.B.coinFloors.map((f) => ({ ...f, cells: shuffle(this.floorCells(f)) }));
     return { start, route, near, floors };
   }
-  // Half the coins lead from the start towards the tree spots, the rest lie around that route;
+  // Half the coins lead from the start along that route, the rest lie around that route;
   // B.coinFloor adds some on floors that can only be reached by lift or stairs.
   coinSpots({ route, near, floors }) {
     const out = [], N = this.def.coins ?? 14;
@@ -1815,11 +1883,11 @@ export class Level {
     if (this.explore) {
       ui.setStats(null);
       const pts = this.explorePoints().map((p, i) => `<kbd>${i + 1}</kbd> ${p.name}`).join('<br>');
-      ui.setTopLeft(`<h3>🔍 Explore · ${this.def.title}</h3>Test mode: no guards and no tree to find.<br>
+      ui.setTopLeft(`<h3>🔍 Explore · ${this.def.title}</h3>Test mode: no guards and no present to deliver.<br>
         <div style="margin-top:6px">${pts}</div>`);
       const p = this.pos;
       ui.setTopRight(`<h3>📍 Position</h3>x ${p.x.toFixed(1)} · y ${p.y.toFixed(1)} · z ${p.z.toFixed(1)}<br>${this.fly ? '🕊️ Flying' : '🚶 Walking'} · ${this.surfaceHere?.() || ''}`);
-      ui.setBottom(`<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move &nbsp; <kbd>Space</kbd> jump / up &nbsp; <kbd>C</kbd> down (flying) &nbsp; <kbd>F</kbd> fly through walls &nbsp; <kbd>1</kbd>–<kbd>9</kbd> jump to a place &nbsp; <kbd>T</kbd> next tree spot &nbsp; <kbd>E</kbd> use &nbsp; <kbd>Q</kbd> leave`);
+      ui.setBottom(`<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move &nbsp; <kbd>Space</kbd> jump / up &nbsp; <kbd>C</kbd> down (flying) &nbsp; <kbd>F</kbd> fly through walls &nbsp; <kbd>1</kbd>–<kbd>9</kbd> jump to a place &nbsp; <kbd>T</kbd> Christmas tree &nbsp; <kbd>E</kbd> use &nbsp; <kbd>Q</kbd> leave`);
       ui.setAlert(0);
       return;
     }

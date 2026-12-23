@@ -7,6 +7,8 @@ import { Overworld, DESTINATIONS, loadWorld } from './overworld.js';
 import { Level } from './level.js';
 import { JOLLY, HEALTH } from './jolly.js';
 import { Intro, loadIntro } from './intro.js';
+import { loadPlush } from './plush.js';
+import { RESIDENTS } from './residents.js';
 import { LEVELS } from './levels/index.js';
 import { preloadTextures } from './materials.js';
 import { quality, AutoQuality } from './render.js';
@@ -85,7 +87,7 @@ const game = {
     this.paused = true;
     this.exploring = explore;
     audio.stopMusic();
-    await ui.fade(true, 450);
+    await Promise.all([ui.fade(true, 450), loadPlush([def.resident]).catch((e) => console.error('Nobody waits by the tree:', e))]);
     this.overworld.exit();
     const lvl = new Level(renderer, this, def, { explore });
     this.mode = lvl;
@@ -112,7 +114,7 @@ const game = {
       body: def.briefing + `<div class="keys"><kbd>W A S D</kbd> move · <kbd>Shift</kbd> sneak · <kbd>Space</kbd> jump · <kbd>E</kbd> place the present · mouse to look (click to lock)<br>
         <b>Click</b> or <kbd>F</kbd> to fire the Jolly Blaster. Each shot costs ${JOLLY.shot} jollyness, a 🪙 Jolly coin gives ${JOLLY.coin}.<br>
         ❤️ Each hit from a bear's Grinch gun takes ${HEALTH.grinch} health. 🧪 Potions are stored, and used by themselves below ${HEALTH.drinkBelow} health (+${HEALTH.potion}).<br>
-        🔔 Your <b>Jingle sense</b> rings faster near the hidden tree. 👂 Guards see all round, hear your gun and call each other for help. Hide in bushes, or use walls.</div>`,
+        🔔 Your <b>Jingle sense</b> rings faster near the tree. 👂 Guards see all round, hear your gun and call each other for help. Hide in bushes, or use walls.</div>`,
       buttons: [
         { label: 'Start sneaking ▶', onClick: () => this.startLevel(lvl) },
         { label: 'Back to the sleigh', secondary: true, onClick: () => this.backToOverworld() },
@@ -133,12 +135,12 @@ const game = {
     lockPointer();
   },
 
-  // Explore (test) mode: walk any building on your own, no guards or tree hunt
+  // Explore (test) mode: walk any building on your own, no guards and no present to deliver
   exploreMenu() {
     this.paused = true;
     const icon = { city: '🏙️', uni: '🎓', volcano: '🌋', mountain: '🏰' };
-    ui.overlay('🔍 Explore the buildings', `<p>Test mode: walk around any place on your own. There are no guards and no tree to find.</p>
-      <p>Inside: <kbd>1</kbd>–<kbd>9</kbd> jump to a place, <kbd>T</kbd> visit each tree spot, <kbd>F</kbd> fly through walls, <kbd>Q</kbd> leave.</p>`, [
+    ui.overlay('🔍 Explore the buildings', `<p>Test mode: walk around any place on your own. There are no guards, and no present to deliver.</p>
+      <p>Inside: <kbd>1</kbd>–<kbd>9</kbd> jump to a place, <kbd>T</kbd> go to the Christmas tree, <kbd>F</kbd> fly through walls, <kbd>Q</kbd> leave.</p>`, [
       ...DESTINATIONS.map((d) => ({ label: `${icon[d.level] || '📍'} ${d.title}`, onClick: () => { ui.hideOverlay(); this.enterLevel(d.level, true); } })),
       { label: 'Back', secondary: true, onClick: () => { ui.hideOverlay(); this.exploring = false; this.paused = false; } },
     ]);
@@ -167,7 +169,7 @@ const game = {
       ]);
       return;
     }
-    ui.overlay('Leave this place?', '<p>Fly back to the sleigh? You can come back any time — the tree will be hidden somewhere new.</p>', [
+    ui.overlay('Leave this place?', '<p>Fly back to the sleigh? You can come back any time: the tree stays where it is.</p>', [
       { label: 'Keep sneaking', onClick: () => { ui.hideOverlay(); this.paused = false; } },
       { label: 'Back to the sleigh', secondary: true, onClick: () => this.backToOverworld() },
     ]);
@@ -238,7 +240,8 @@ async function boot() {
     preloadTextures((p) => { prog[1] = p; bar(); }),
     loadWorld((p) => { prog[2] = p; bar(); }),
   ]);
-  loadIntro().catch(() => {}); // in the background; startAdventure deals with a failure
+  // in the background; startAdventure and enterLevel deal with a failure
+  loadIntro().catch(() => {}).then(() => loadPlush(Object.keys(RESIDENTS))).catch(() => {});
   game.overworld = new Overworld(renderer, game);
   game.mode = game.overworld;
   game.overworld.enter(game.delivered);
@@ -247,7 +250,7 @@ async function boot() {
   ui.overlay("Mini Fergs' Christmas Adventure", `
     <p>It's Christmas Eve in <b>Animal Land</b>, and Mini Fergs the frog has a sleigh full of presents!</p>
     <p>Fly the Mew Mew sleigh high above the snowy countryside, mind the mountains (a crash is deadly!), and swoop down close to a glowing red beacon until the <b>LAND</b> button appears.
-    At each place, sneak past the <b>bear security guards</b>, find the hidden <b>Christmas tree</b> and leave a present under it.</p>
+    At each place, sneak past the <b>bear security guards</b>, reach the <b>Christmas tree</b>, where the one who lives there is waiting, and leave a present under it.</p>
     <p>🪙 Collect <b>Jolly coins</b> in the sky and on foot to raise your <b>jollyness</b>, which your Jolly Blaster
     uses as ammunition. The bears' Grinch guns drain your ❤️ <b>health</b>: pick up 🧪 potions, because at 0 you have to restart the scene!</p>
     <p>🏙️ Mew Mew Tower &nbsp; 🎓 Duke University &nbsp; 🌋 Big Lion's Volcano &nbsp; 🏰 Pika's Castle</p>

@@ -4,7 +4,7 @@ A 3D Christmas stealth adventure for the browser, built with [Three.js](https://
 
 It's Christmas Eve in **Animal Land**. Mini Fergs the frog flies the Mew Mew sleigh high above
 the snowy night-time landscape and delivers a present to four places. At each one, Fergs has to find the
-hidden Christmas tree while dodging bear security guards armed with Grinch guns.
+Christmas tree, where the one who lives there is waiting, while dodging bear security guards armed with Grinch guns.
 
 ## Play
 
@@ -83,8 +83,17 @@ temperature, weather, guards and the briefing). Press **Start sneaking** when yo
 | `Q` | Go back to the sleigh |
 | `G` | Change graphics quality (works on the sleigh too) |
 
-- The tree is hidden in a random spot from a set of candidates. The **Jingle sense** meter gets
-  hotter, and the bells ring faster, as you get closer to it.
+- The tree is always in the same place, deep inside the building, and the one who lives there waits next to it. The
+  **Jingle sense** meter gets hotter, and the bells ring faster, as you get closer.
+
+  | Place | The tree | Who is waiting |
+  | --- | --- | --- |
+  | Mew Mew Tower | The bedroom of penthouse 4904, on floor 49 | Mew Mew |
+  | Duke University | Dorm room F209 in the Craven quad | Duke Bear |
+  | Big Lion's Volcano | Inside the observatory, under the dome | Big Lion |
+  | Pika's Castle | The blue bedroom, at the far end of the gallery upstairs | Pika |
+- Once the present is under the tree they say "Thank you for delivering the present, Mini Fergs!" The browser's own
+  speech reads it until there are recordings (see `src/voices/README.md`).
 - There are 26 to 32 bears in every scene. They roam in squads of two or three, somewhere new every visit.
 - The bears think like the ones in Gogo Tower. They see all round, about 22 m outdoors and 13 m indoors, and see
   further once they are alerted. A squad shares what it knows: if one spots you (`!`), all of them come.
@@ -103,8 +112,8 @@ temperature, weather, guards and the briefing). Press **Start sneaking** when yo
    rectangle at the top. Shifting boxes on the west side, stepped terraces on the east and a white screen on the
    south, all with copper soffits; wedge-shaped podium buildings, and a spinning chandelier under the bridge.
    Walk up Howl Street to the front door, take the low-rise lift to floor 20 (pool, library, gym and
-   bar), walk around the core to the penthouse lift and ride it to floor 49: the tree is in one of the
-   four penthouses. The code is in `src/levels/vhouse.js` and `src/levels/vancouver/`.
+   bar), walk around the core to the penthouse lift and ride it to floor 49: the tree is in the
+   bedroom of penthouse 4904, at the south end of the hall. The code is in `src/levels/vhouse.js` and `src/levels/vancouver/`.
 2. **Duke University.** The West Campus at 1:1 scale on its surveyed plan: the Chapel
    with its cloisters and floodlit tower, Abele Quad and the James B. Duke statue, West Union (the
    Brodhead Center) with its tower, cloister and lit glass dining hall, the Bryan Center plaza bridging
@@ -184,7 +193,8 @@ public/models/      Mini Fergs and the Mew Mew sleigh (converted from the origin
 src/main.js         Game flow: title, overworld, levels, health and jollyness, deaths, deliveries, ending
 src/intro.js        The intro: the broadcasting booth, Gogo's lair, camera moves and playback
 src/introLines.js   The intro's script
-src/plush.js        Brown Bear and Gogo: loads them, draws their fur and animates them
+src/plush.js        Brown Bear, Gogo and the residents by the trees: loads them, draws their fur and animates them
+src/residents.js    Who waits by the tree in each place, and what they say
 public/snapshots/   Pictures of the four places for the intro (tools/gen_snapshots.mjs)
 src/overworld.js    The flight view: ground shader, landmarks, beacons, flight model and HUD
 src/terrain.js      The ground under the sleigh: height map and the mesh that follows the camera
@@ -197,7 +207,7 @@ src/jolly.js        Health and jollyness rules, coins, potions, the Jolly Blaste
 src/bearTalk.js     When the bears talk to each other and over the radio
 src/bearLines.js    What they say
 src/voices/         Recordings of the bears' lines (silent placeholders for now; see its README)
-src/builder.js      Helpers that levels use to lay out walls, bushes, lamps, terrain, patrols and tree spots
+src/builder.js      Helpers that levels use to lay out walls, bushes, lamps, terrain, patrols, the tree and who waits by it
 src/levels/         The four scenes (city, university, volcano, mountain) and shared props
 src/levels/observatory.js  The volcano observatory: drum, dome, telescope, control room, huts, mast and stations
 src/levels/volcanoscape.js  Round the volcano: broken rock, smoke and steam, lower flanks, sea of cloud, distant peaks
@@ -218,7 +228,7 @@ src/sky.js          Night sky shader (stars, Milky Way, moon) and the environmen
 src/render.js       Post-processing pipeline, quality levels and automatic quality
 src/flora.js        Fir trees and shrubs made of needle and leaf cards
 public/textures/    Texture sets (colour, normal, AO/roughness/height)
-tools/export_characters.py  Converts BrownBear.blend and Gogo.blend to .glb and .fur
+tools/export_characters.py  Converts the characters' .blend files to .glb and .fur
 tools/gen_snapshots.mjs  Takes the intro's pictures from the real scenes
 tools/gen_sounds.py  Downloads the recordings and cuts public/sounds from them (Python with numpy and scipy, and ffmpeg)
 tools/gen_textures.py  Generates most of the texture sets (Python with numpy, scipy and Pillow)

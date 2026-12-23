@@ -55,7 +55,8 @@ export class Builder {
     this.squad = 3;        // bears in an outdoor patrol
     this.patrols = [];     // [[Vector3...], ...]
     this.coinFloors = [];  // [{x, z, y, n, r}]
-    this.treeSpots = [];   // [{x, z, y?, rot?}]
+    this.treeSpot = null;  // {x, z, y?, rot?, h}
+    this.resident = null;  // {who, x, z, y?, rot, front?: how far in front of them Explore's T key lands}
     this.checkpoints = []; // [{x, y, z, r}]
     this.lavas = [];       // hazard shapes
     this.ices = [];        // {minX,maxX,minZ,maxZ,y}
@@ -169,7 +170,9 @@ export class Builder {
   patrol(points, y = null, size = y === null ? this.squad : 2) {
     this.patrols.push(Object.assign(points.map(([x, z, wait = 0]) => ({ p: new THREE.Vector3(x, y ?? 0, z), wait })), { y, size }));
   }
-  tree(x, z, rot = 0, y = null) { this.treeSpots.push({ x, z, y, rot }); }
+  // the Christmas tree, and who waits next to it (see residents.js), looking towards (tx, tz)
+  tree(x, z, rot = 0, y = null, h = 2.6) { this.treeSpot = { x, z, y, rot, h }; }
+  waiting(who, x, z, tx, tz, y = null) { this.resident = { who, x, z, y, rot: Math.atan2(tx - x, tz - z) }; }
   // n Jolly coins on an indoor floor at height y, anywhere that can be walked to from (x, z)
   coinFloor(x, z, y, n = 8, r = 16) { this.coinFloors.push({ x, z, y, n, r }); }
   checkpoint(x, z, r = 3, y = null) { this.checkpoints.push({ x, z, r, y }); }

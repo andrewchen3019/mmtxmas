@@ -1,7 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="992" height="1064" viewBox="0 -50 992 1064">
 <rect y="-50" width="100%" height="100%" fill="#fff"/><svg y="0" width="992" height="954"><rect width="100%" height="100%" fill="#f7f7f5"/>
-<g><circle cx="1828.3" cy="1224.5" r="40.7" fill="#ead9bd" stroke="#8a6a44" stroke-width="0.8"/>
-<rect x="-9.2" y="-5.4" width="18.4" height="10.9" transform="translate(489.3 723.4) rotate(90.0)" fill="#ead9bd" stroke="#8a6a44" stroke-width="0.8"/>
+<g><rect x="-9.2" y="-5.4" width="18.4" height="10.9" transform="translate(489.3 723.4) rotate(90.0)" fill="#ead9bd" stroke="#8a6a44" stroke-width="0.8"/>
 <rect x="-1.4" y="-26.6" width="2.7" height="53.2" transform="translate(175.5 538.6) rotate(-180.0)" fill="#ead9bd" stroke="#8a6a44" stroke-width="0.8"/>
 <rect x="-20.4" y="-4.1" width="40.8" height="8.2" transform="translate(123.5 486.1) rotate(-90.0)" fill="#ead9bd" stroke="#8a6a44" stroke-width="0.8"/>
 <rect x="-23.5" y="-8.8" width="46.9" height="17.7" transform="translate(148.1 408.7) rotate(0.0)" fill="#ead9bd" stroke="#8a6a44" stroke-width="0.8"/>
@@ -35,18 +34,18 @@
 <rect x="-12.6" y="-12.2" width="25.2" height="24.5" transform="translate(302.0 565.2) rotate(-90.0)" fill="#ead9bd" stroke="#8a6a44" stroke-width="0.8"/>
 <rect x="-9.2" y="-9.2" width="18.4" height="18.4" transform="translate(409.9 396.9) rotate(0.0)" fill="#ead9bd" stroke="#8a6a44" stroke-width="0.8"/>
 <rect x="-32.0" y="-13.9" width="63.9" height="27.9" transform="translate(470.3 463.1) rotate(-180.0)" fill="#ead9bd" stroke="#8a6a44" stroke-width="0.8"/>
-<rect x="-18.7" y="-0.9" width="37.4" height="1.7" transform="translate(293.0 252.1) rotate(276.9)" fill="#ead9bd" stroke="#8a6a44" stroke-width="0.8"/>
+<rect x="-18.5" y="-1.4" width="37.0" height="2.7" transform="translate(292.7 254.4) rotate(-88.2)" fill="#ead9bd" stroke="#8a6a44" stroke-width="0.8"/>
 <rect x="-30.6" y="-6.8" width="61.2" height="13.6" transform="translate(162.1 188.4) rotate(-90.0)" fill="#ead9bd" stroke="#8a6a44" stroke-width="0.8"/>
 <rect x="-27.2" y="-13.6" width="54.4" height="27.2" transform="translate(287.6 155.3) rotate(20.1)" fill="#ead9bd" stroke="#8a6a44" stroke-width="0.8"/>
 <rect x="-7.5" y="-7.5" width="15.0" height="15.0" transform="translate(296.3 130.9) rotate(20.1)" fill="#ead9bd" stroke="#8a6a44" stroke-width="0.8"/>
 <rect x="-12.6" y="-12.2" width="25.2" height="24.5" transform="translate(210.0 215.7) rotate(129.6)" fill="#ead9bd" stroke="#8a6a44" stroke-width="0.8"/>
 <rect x="-12.6" y="-12.2" width="25.2" height="24.5" transform="translate(212.9 161.1) rotate(57.6)" fill="#ead9bd" stroke="#8a6a44" stroke-width="0.8"/>
 <rect x="-9.2" y="-9.2" width="18.4" height="18.4" transform="translate(194.2 241.6) rotate(0.0)" fill="#ead9bd" stroke="#8a6a44" stroke-width="0.8"/>
-<rect x="-18.7" y="-0.9" width="37.4" height="1.7" transform="translate(395.1 247.8) rotate(276.9)" fill="#ead9bd" stroke="#8a6a44" stroke-width="0.8"/>
+<rect x="-18.5" y="-1.4" width="37.0" height="2.7" transform="translate(394.9 250.0) rotate(-88.2)" fill="#ead9bd" stroke="#8a6a44" stroke-width="0.8"/>
 <rect x="-27.2" y="-6.8" width="54.4" height="13.6" transform="translate(487.9 207.1) rotate(90.0)" fill="#ead9bd" stroke="#8a6a44" stroke-width="0.8"/>
 <rect x="-40.8" y="-9.9" width="81.6" height="19.7" transform="translate(382.4 184.1) rotate(-90.0)" fill="#ead9bd" stroke="#8a6a44" stroke-width="0.8"/>
 <rect x="-23.1" y="-15.5" width="46.2" height="30.9" transform="translate(424.3 187.0) rotate(0.0)" fill="#ead9bd" stroke="#8a6a44" stroke-width="0.8"/>
-<rect x="-15.8" y="-0.9" width="31.6" height="1.7" transform="translate(538.9 110.3) rotate(6.9)" fill="#ead9bd" stroke="#8a6a44" stroke-width="0.8"/>
+<rect x="-15.6" y="-1.4" width="31.2" height="2.7" transform="translate(536.7 110.0) rotate(1.8)" fill="#ead9bd" stroke="#8a6a44" stroke-width="0.8"/>
 <rect x="-34.0" y="-6.8" width="68.0" height="13.6" transform="translate(704.7 318.2) rotate(180.0)" fill="#ead9bd" stroke="#8a6a44" stroke-width="0.8"/>
 <rect x="-72.4" y="-24.0" width="144.8" height="47.9" transform="translate(701.8 207.1) rotate(0.0)" fill="#ead9bd" stroke="#8a6a44" stroke-width="0.8"/>
 <rect x="-7.5" y="-7.5" width="15.0" height="15.0" transform="translate(647.2 174.0) rotate(0.0)" fill="#ead9bd" stroke="#8a6a44" stroke-width="0.8"/>
@@ -82,11 +81,11 @@
 <rect x="-5.8" y="-26.5" width="11.6" height="52.9" transform="translate(557.6 751.4) rotate(-282.5)" fill="#ead9bd" stroke="#8a6a44" stroke-width="0.8"/>
 <rect x="123.4" y="1156.2" width="40.8" height="40.8" fill="#ead9bd" stroke="#8a6a44" stroke-width="0.8"/>
 <rect x="463.4" y="1156.2" width="40.8" height="40.8" fill="#ead9bd" stroke="#8a6a44" stroke-width="0.8"/></g>
-<g><circle cx="1382.5" cy="1117.5" r="60.9" fill="#3d3a36"/>
-<circle cx="-484.5" cy="-449.9" r="72.7" fill="#3d3a36"/>
-<circle cx="-941.3" cy="771.3" r="51.5" fill="#3d3a36"/>
-<circle cx="1574.8" cy="808.5" r="77.2" fill="#3d3a36"/>
-<circle cx="-523.5" cy="1340.4" r="92.7" fill="#3d3a36"/>
+<g><rect x="-569.3" y="-510.6" width="171.6" height="123.6" fill="#3d3a36"/>
+<rect x="-994.1" y="723.1" width="105.6" height="96.4" fill="#3d3a36"/>
+<rect x="1504.2" y="730.9" width="145.9" height="153.4" fill="#3d3a36"/>
+<rect x="-624.6" y="1256.9" width="193.7" height="173.3" fill="#3d3a36"/>
+<rect x="-2193.4" y="-941.2" width="150.6" height="200.4" fill="#3d3a36"/>
 <circle cx="129.4" cy="608.4" r="43.5" fill="#3d3a36"/>
 <rect x="499.1" y="829.8" width="33.1" height="27.3" fill="#3d3a36"/>
 <rect x="499.1" y="829.8" width="33.1" height="27.3" fill="#3d3a36"/>
@@ -115,12 +114,23 @@
 <rect x="172.6" y="565.2" width="4.3" height="79.1" fill="#3d3a36"/>
 <rect x="74.8" y="330.8" width="100.7" height="4.3" fill="#3d3a36"/>
 <rect x="166.8" y="284.8" width="8.6" height="50.3" fill="#3d3a36"/>
+<rect x="-23.5" y="-1.4" width="47.1" height="2.7" transform="translate(355.2 352.8) rotate(0.0)" fill="#3d3a36"/>
+<rect x="-23.5" y="-1.4" width="47.1" height="2.7" transform="translate(586.8 352.8) rotate(-180.0)" fill="#3d3a36"/>
+<rect x="-13.5" y="-1.4" width="27.0" height="2.7" transform="translate(632.4 397.7) rotate(90.0)" fill="#3d3a36"/>
+<rect x="-13.5" y="-1.4" width="27.0" height="2.7" transform="translate(632.4 424.9) rotate(-90.0)" fill="#3d3a36"/>
+<rect x="-23.5" y="-1.4" width="47.1" height="2.7" transform="translate(467.4 646.8) rotate(0.0)" fill="#3d3a36"/>
+<rect x="-19.9" y="-1.4" width="39.9" height="2.7" transform="translate(256.4 430.0) rotate(90.0)" fill="#3d3a36"/>
 <rect x="257.4" y="353.8" width="51.8" height="36.0" fill="#3d3a36"/>
 <rect x="257.4" y="617.0" width="46.0" height="28.0" fill="#3d3a36"/>
+<rect x="-17.1" y="-1.4" width="34.1" height="2.7" transform="translate(240.6 306.3) rotate(90.0)" fill="#3d3a36"/>
+<rect x="-18.5" y="-1.4" width="37.0" height="2.7" transform="translate(310.7 272.8) rotate(0.0)" fill="#3d3a36"/>
 <rect x="-37.4" y="-6.8" width="74.8" height="13.6" transform="translate(354.2 148.1) rotate(90.0)" fill="#3d3a36"/>
 <rect x="-34.0" y="-6.8" width="68.0" height="13.6" transform="translate(354.2 227.2) rotate(90.0)" fill="#3d3a36"/>
 <rect x="-40.8" y="-6.8" width="81.6" height="13.6" transform="translate(225.8 265.0) rotate(180.0)" fill="#3d3a36"/>
 <rect x="-25.5" y="-6.8" width="51.0" height="13.6" transform="translate(327.9 110.4) rotate(0.0)" fill="#3d3a36"/>
+<rect x="-18.5" y="-1.4" width="37.0" height="2.7" transform="translate(412.8 268.5) rotate(0.0)" fill="#3d3a36"/>
+<rect x="-15.6" y="-1.4" width="31.2" height="2.7" transform="translate(521.0 125.1) rotate(90.0)" fill="#3d3a36"/>
+<rect x="-19.2" y="-1.4" width="38.4" height="2.7" transform="translate(857.2 349.9) rotate(-180.0)" fill="#3d3a36"/>
 <circle cx="586.8" cy="745.0" r="7.5" fill="#3d3a36"/>
 <rect x="-9.5" y="-7.5" width="19.0" height="15.0" transform="translate(595.4 810.1) rotate(-7.5)" fill="#3d3a36"/>
 <rect x="-9.5" y="-7.5" width="19.0" height="15.0" transform="translate(611.9 805.7) rotate(-22.5)" fill="#3d3a36"/>
@@ -202,7 +212,7 @@
 <circle cx="-94.2" cy="-421.4" r="18.4" fill="#3d3a36"/>
 <circle cx="891.8" cy="-387.4" r="20.4" fill="#3d3a36"/>
 <circle cx="1282.8" cy="360.6" r="16.3" fill="#3d3a36"/></g>
-<g><polygon points="596.9,597.4 599.8,604.4 607.4,605.0 601.7,609.9 603.4,617.3 596.9,613.4 590.4,617.3 592.1,609.9 586.4,605.0 594.0,604.4" fill="#2c7a34" stroke="#fff" stroke-width="1"/><polygon points="908.9,404.6 911.8,411.6 919.4,412.2 913.7,417.1 915.4,424.5 908.9,420.6 902.4,424.5 904.1,417.1 898.4,412.2 906.0,411.6" fill="#2c7a34" stroke="#fff" stroke-width="1"/><polygon points="704.7,46.5 707.6,53.5 715.2,54.1 709.5,59.0 711.2,66.4 704.7,62.5 698.2,66.4 699.9,59.0 694.2,54.1 701.8,53.5" fill="#2c7a34" stroke="#fff" stroke-width="1"/><polygon points="189.8,124.2 192.7,131.2 200.3,131.8 194.6,136.7 196.3,144.1 189.8,140.2 183.3,144.1 185.0,136.7 179.3,131.8 186.9,131.2" fill="#2c7a34" stroke="#fff" stroke-width="1"/></g>
+<g></g>
 <g><text x="205.7" y="701.8" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1e2430" stroke="#fff" stroke-width="3" paint-order="stroke">Entrance hall</text>
 <text x="388.3" y="543.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1e2430" stroke="#fff" stroke-width="3" paint-order="stroke">Great Hall</text>
 <text x="822.7" y="673.1" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1e2430" stroke="#fff" stroke-width="3" paint-order="stroke">Drawing room</text>
@@ -218,5 +228,5 @@
 <text x="207.1" y="852.9" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1e2430" stroke="#fff" stroke-width="3" paint-order="stroke">Front door</text></g></svg>
 <text x="14" y="-18" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="22" font-weight="700" fill="#1e2430" stroke="#fff" stroke-width="3" paint-order="stroke">Pika’s Castle · Principal floor</text>
 <path d="M14 987.5265999999999h170M14 982.5265999999999v10M184 982.5265999999999v10" stroke="#1e2430" stroke-width="2"/><text x="192" y="992.5265999999999" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#1e2430" stroke="#fff" stroke-width="3" paint-order="stroke">5 m</text>
-<text x="234" y="992.5265999999999" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#1e2430" stroke="#fff" stroke-width="3" paint-order="stroke">★ possible tree. Go in at the front door and up the steps. The round stair in the great tower climbs to the bedroom floor.</text>
+<text x="234" y="992.5265999999999" text-anchor="start" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#1e2430" stroke="#fff" stroke-width="3" paint-order="stroke">Go in at the front door and up the steps. The round stair in the great tower climbs to the bedroom floor.</text>
 </svg>

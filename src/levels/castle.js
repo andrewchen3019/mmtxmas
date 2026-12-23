@@ -20,7 +20,7 @@ export function buildCastle(B, ox, oy, oz) {
   const at = (x, z, y) => ({ x: ox + X(x), z: oz + Z(z), y: oy + y });
   return {
     at,
-    trees: [at(1105, 735, PF), at(1322, 601, PF), at(1180, 352, PF), at(822, 406, PF), at(1290, 670, F1), at(1290, 520, F1), at(650, 720, 0), at(1420, 740, -1.55)],
+    tree: at(1288, 519, F1), waiting: at(1284, 474, F1), // in the blue bedroom
     paintings: PAINTINGS, // for tools/gen_paintings.mjs
     fires: K.fires,
     clocks: [[1034, 815, PF], [834, 590, F1]].map(([x, z, y]) => new THREE.Vector3(ox + X(x), oy + y + 1.8, oz + Z(z))), // the longcase clocks

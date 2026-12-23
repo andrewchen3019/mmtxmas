@@ -1,4 +1,4 @@
-// The plush characters of the intro: Brown Bear and Gogo. Their bodies are .glb files and their fur is a
+// The plush characters: Brown Bear and Gogo of the intro, and the residents who wait by the trees. Their bodies are .glb files and their fur is a
 // sample of the hair curves in the original .blend files (tools/export_characters.py). Every strand is
 // drawn as one instance of a thin ribbon, bent along the strand and turned to face the camera.
 import * as THREE from 'three';
@@ -17,19 +17,30 @@ const CAST = {
     arms: [['Left forepaw', [-0.72, 1.75, 0.35]], ['Right forepaw', [0.72, 1.75, 0.35]]],
     bald: { Crown: (x, y, z) => y > 0.72 && Math.hypot(x, z) < 0.6 },
   },
+  // The residents. Their heads turn about `neck`; `jaw` opens about `hinge` and `muzzle` swells when they talk.
+  // `body`: the box they fill on the floor [width, front, back], without the tail
+  mewmew: { neck: [0, 2.95, -0.1], turns: ['Head • tilt'], body: [2.3, 2.5, 1.9] },
+  dukebear: { neck: [0, 2.75, -0.05], turns: ['Face angle'], arms: [['Arm • paw L', [-1.25, 2.1, 0.1]], ['Arm • paw R', [1.25, 2.1, 0.1]]], body: [4.2, 1.9, 1.0] },
+  biglion: { neck: [0, 1.6, 0.75], turns: ['Head pose'], jaw: 'Lower jaw • fitted chin', hinge: [0, 1.0, 1.3], body: [2.5, 2.6, 2.3] },
+  pika: {
+    neck: [0, 1.5, 0.7], body: [2.4, 2.4, 2.0],
+    turns: ['Puff • cheeks and muzzle', 'Eye flange L', 'Eye flange R', 'Jet bead L', 'Jet bead R', 'Folded shell L', 'Folded shell R', 'Mouth hem', 'Mouth hem.001', 'Split seam', 'Meadow greens • folded felt'],
+  },
 };
 
-const files = {};
-export function loadPlush() {
+const files = {}, loading = {};
+export function loadPlush(names) {
   const base = `${import.meta.env.BASE_URL}models/`;
-  return Promise.all(Object.keys(CAST).map(async (name) => {
+  const load = async (name) => {
     const [gltf, fur] = await Promise.all([
       new GLTFLoader().loadAsync(`${base}${name}.glb`),
       fetch(`${base}${name}.fur`).then((r) => { if (!r.ok) throw new Error(`${name}.fur: ${r.status}`); return r.arrayBuffer(); }),
     ]);
     files[name] = { scene: gltf.scene, fur };
-  }));
+  };
+  return Promise.all(names.map((name) => (loading[name] ??= load(name).catch((e) => { delete loading[name]; throw e; }))));
 }
+export const plushReady = (name) => !!files[name];
 
 const SEGMENTS = 3;
 function ribbon() {
@@ -80,7 +91,7 @@ function coatMaterial(coat) {
 }
 
 // Every coat of a character: [{ part, mesh }]
-function buildCoats(buf, bald) {
+function buildCoats(buf, bald = {}) {
   const n = new DataView(buf).getUint32(0, true);
   const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n)));
   const share = { high: 1, medium: 0.7, low: 0.4 }[quality.level]; // fewer, wider strands
@@ -115,7 +126,7 @@ function buildCoats(buf, bald) {
 
 // `height` in metres without a hat. userData: head, arms [their right, their left] and mouth, to animate.
 export function makePlush(name, height) {
-  const cast = CAST[name], { scene, fur } = files[name];
+  const cast = CAST[name], { scene, fur } = files[name], coats = [];
   const g = new THREE.Group(), model = scene.clone(true);
   g.add(model);
   const part = (n) => { let f = null; model.traverse((o) => { if (!f && o.userData.name === n) f = o; }); if (!f) throw new Error(`${name} has no ${n}`); return f; };
@@ -125,15 +136,25 @@ export function makePlush(name, height) {
   for (const { part: p, mesh } of buildCoats(fur, cast.bald)) {
     mesh.material.userData.fur.furWidth.value *= s; // widened in view space, so already in metres
     part(p).add(mesh);
+    coats.push({ mesh, count: mesh.geometry.instanceCount, width: mesh.material.userData.fur.furWidth.value });
   }
-  const arms = cast.arms.map(([n, at]) => {
+  const pivotAt = (at, names) => {
     const pivot = new THREE.Group();
     pivot.position.fromArray(at);
     model.add(pivot);
     pivot.updateMatrixWorld(true);
-    pivot.attach(part(n));
+    for (const n of names) pivot.attach(part(n));
     return pivot;
-  });
+  };
+  const arms = (cast.arms || []).map(([n, at]) => pivotAt(at, [n]));
+  if (cast.neck) { // a resident
+    const jaw = cast.jaw && pivotAt(cast.hinge, [cast.jaw]), neck = pivotAt(cast.neck, cast.turns);
+    if (jaw) neck.attach(jaw);
+    model.scale.setScalar(s);
+    const [w, front, back] = cast.body;
+    Object.assign(g.userData, { model, neck, jaw, arms, coats, scale: s, body: { w: w * s, d: (front + back) * s, z: (front - back) / 2 * s, h: height }, look: 0 });
+    return g;
+  }
   model.scale.setScalar(s);
   const head = part(cast.head), mouth = part(cast.mouth);
   Object.assign(g.userData, { head, mouth, arms, rest: head.rotation.clone(), headY: head.position.y, scale: s });
@@ -152,4 +173,24 @@ export function animatePlush(p, t, talk, arms = [0, 0], swing = 1) {
     a.rotation.x = -up * swing + Math.sin(t * 5 + i * 2) * 0.09 * talk;
     a.rotation.z = side * (up * 0.35 + (up > 0.9 ? Math.sin(t * 9) * 0.22 : 0));
   });
+}
+
+// A resident breathes, turns its head by up to `look` radians towards Fergs, nods while it talks (`talk` 0 to 1)
+// and hops when it is happy (`joy` 0 to 1).
+export function animateResident(p, t, dt, { look = 0, talk = 0, joy = 0 } = {}) {
+  const u = p.userData, { model, neck, jaw, arms, scale } = u;
+  u.look += (THREE.MathUtils.clamp(look, -0.6, 0.6) - u.look) * (1 - Math.exp(-dt * 4));
+  const syllable = Math.abs(Math.sin(t * 9.5)) * (0.6 + 0.4 * Math.sin(t * 3.7)) * talk, hop = Math.abs(Math.sin(t * 7)) * joy, breath = Math.sin(t * 1.7) * 0.008;
+  model.position.y = hop * 0.14;
+  model.scale.set(scale * (1 - breath * 0.5 - hop * 0.02), scale * (1 + breath + hop * 0.04), scale * (1 - breath * 0.5 - hop * 0.02));
+  neck.rotation.set(Math.sin(t * 0.8) * 0.02 + syllable * 0.07, u.look + Math.sin(t * 0.6) * 0.04, Math.sin(t * 0.9) * 0.03 + Math.sin(t * 3.1) * 0.05 * talk);
+  if (jaw) jaw.rotation.x = syllable * 0.2;
+  arms.forEach((a, i) => { a.rotation.z = (i ? 1 : -1) * (Math.sin(t * 9) * 0.12 + 0.12) * Math.max(talk * 0.7, joy); });
+}
+// From far away fewer, wider strands do. `d`: metres to the camera
+export function thinPlush(p, d) {
+  const k = THREE.MathUtils.clamp(1.25 - d / 20, 0.3, 1);
+  if (Math.abs(k - (p.userData.thin || 0)) < 0.04) return;
+  p.userData.thin = k;
+  for (const { mesh, count, width } of p.userData.coats) { mesh.geometry.instanceCount = Math.ceil(count * k); mesh.material.userData.fur.furWidth.value = width / Math.sqrt(k); }
 }

@@ -149,14 +149,16 @@ function onBridge(x, z) {
 
 export default {
   id: 'volcano',
+  resident: 'biglion',
   title: "Big Lion's Volcano Observatory",
-  objective: 'Climb the volcano, find the hidden Christmas tree near the observatory, and leave a present.',
+  objective: 'Climb the volcano, reach the Christmas tree in the observatory, and leave a present for Big Lion.',
   briefing: `<p>Glowing embers drift through the air around <b>Big Lion's Volcano</b>. High on its northern flank sits the
-    <b>volcano observatory</b>, where scientists study the mountain.</p>
+    <b>volcano observatory</b>, where scientists study the mountain. The Christmas tree
+    stands inside, under the dome, and <b>Big Lion</b> is waiting next to it.</p>
     <p>🔥 <b>Hot lava is dangerous!</b> Rivers of lava wrap around the volcano — find the bridges or hop across the stepping stones
     with <kbd>Space</kbd>. Touch the lava and Fergs is vaporized: you have to start the whole climb again!</p>
     <p>The bear guards here won't set foot in lava either…</p>`,
-  success: 'The volcanologists will find a present under their tree, right next to the seismograph. Toasty!',
+  success: 'Big Lion has a present under the tree in the observatory, right next to the seismographs. Toasty!',
   spawn: [0, 74, Math.PI],
   // jump points for Explore (test) mode
   explore: [
@@ -165,6 +167,7 @@ export default {
     { name: 'Crater rim', at: [0, 13] },
   ],
   bounds: [-84, -84, 84, 84],
+  coinRoute: [[OBS.x - 12, OBS.z + 3.5], [-26, -6], [24, -14]], // round the observatory and out to the lonely ridges
   info: { kicker: "Delivery 3 · Big Lion's Volcano", facts: ['🕛 1:02 AM', '🌡️ 34 °C near the vents', '🌋 Lava flows active', '🔭 Observatory at 2,140 m'] },
   establish: { from: [72, 80, 68], via: [36, 46, 86], to: [-7, 6, 84], look: [0, 12, -10], lookTo: [0, 4, 50], dur: 9 },
   build() {
@@ -333,14 +336,9 @@ export default {
     const shrubs = [[6, 66], [-10, 60], [18, 54], [-30, 50], [-8, 50], [26, 40], [-14, 38], [-40, 26], [36, 6], [16, 24], [-24, 20], [8, 14], [-10, -10], [12, -12], [-16, -26], [16, -26], [-6, -36], [10, -38]];
     for (const [x, z] of shrubs) if (!lavaAt(x, z)) B.bush(x, z, 1.1, null, '#4a3b2a', false, { tint: '#ff9a5c', wood: '#1d150e', core: 0.62 });
 
-    // ------------------------------------------- tree candidates
-    B.tree(ox - 3.5, oz - 4.2);        // inside the observatory
-    B.tree(ox - 3.6, oz + 4.4);        // inside, by the door
-    B.tree(ox + 12, oz + 6);           // by the seismograph shed
-    B.tree(ox - 12, oz + 3.5);         // by the store shed
-    B.tree(ox - 8, oz + 12);           // under the satellite dish
-    B.tree(-26, -6);                   // lonely ridge west
-    B.tree(24, -14);                   // lonely ridge east
+    // ------------------------------------------- the tree in the observatory, and Big Lion beside it
+    B.tree(ox - 1.75, oz - 4.85);
+    B.waiting('biglion', ox - 3.75, oz - 2.75, ox - 0.4, oz - 1.1);
 
     return B;
   },

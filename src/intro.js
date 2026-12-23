@@ -20,7 +20,7 @@ const pictures = {};
 let loading = null;
 // Models and snapshots; started while the title is showing
 export function loadIntro() {
-  return (loading ??= Promise.all([loadPlush(), ...Object.keys(PLACES).map((id) => new Promise((ok, no) => {
+  return (loading ??= Promise.all([loadPlush(['brownbear', 'gogo']), ...Object.keys(PLACES).map((id) => new Promise((ok, no) => {
     const i = pictures[id] = new Image();
     i.onload = ok; i.onerror = () => no(new Error(`snapshot ${id}`));
     i.src = `${import.meta.env.BASE_URL}snapshots/${id}.jpg`;

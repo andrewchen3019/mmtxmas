@@ -294,6 +294,7 @@ function penthouses(K, { perimeter, core, con }) {
   presentPile(B, K.X(11.2), K.Z(7.9), 2, K.y);
   // loungers and a dusting of lights out on the terraces
   K.modular(0.5, 1, ['f'], '#8b8f90', 0.9); K.modular(0.5, 11, ['f'], '#8b8f90', 0.9);
-  // the Christmas tree waits in one of the penthouses
-  for (const [u, v] of [[11.2, 2.2], [20, 2.2], [3, 1.6], [2.9, 16.6], [7.3, 22.2], [27.4, 16.6], [15.2, 15.6], [27.4, 21.8], [11.2, 35.4], [22.9, 34.5], [26.8, 31.8]]) B.tree(K.X(u), K.Z(v), 0, K.y);
+  // the Christmas tree is in the bedroom of 4904, as far from the lift as it gets, and Mew Mew waits beside it
+  B.tree(K.X(26.8), K.Z(29.1), 0, K.y, CEIL - 0.58); // the star just clears the ceiling
+  B.waiting('mewmew', K.X(25), K.Z(29.3), K.X(24.7), K.Z(33), K.y);
 }

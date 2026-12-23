@@ -77,14 +77,16 @@ function height(x, z) {
 
 export default {
   id: 'mountain',
+  resident: 'pika',
   title: "Pika's Castle",
-  objective: "Climb the mountain to Pika's Castle, find the Christmas tree inside and leave a present.",
+  objective: "Climb the mountain to Pika's Castle, go up to the blue bedroom and leave a present under the tree for Pika.",
   briefing: `<p>High on a jagged, wind-scoured peak above the <b>Frostpaw</b> range stands <b>Pika's Castle</b> — a
     Scottish-baronial tower house of weathered brown sandstone, all turrets, crow-stepped gables and candle-snuffer roofs.</p>
     <p>🧗 Follow the <b>switchback trail</b> up the mountain; it's a long way down from the edges. Open the doors with <kbd>E</kbd>; the round
-    stair in the great tower climbs to the bedrooms, and the little gate tower leads to the kitchen court. The tree is somewhere in the castle's rooms or grounds.</p>
+    stair in the great tower climbs to the bedrooms, and the little gate tower leads to the kitchen court. The tree is in the
+    <b>blue bedroom</b>, at the far end of the gallery upstairs, and <b>Pika</b> is waiting next to it.</p>
     <p>❄️ Fresh snow everywhere — you'll leave footprints!</p>`,
-  success: "The pikas will find a present under their tree in the castle tomorrow morning — and a trail of tiny frog footprints in the snow.",
+  success: "Pika has a present under the tree in the blue bedroom, and there is a trail of tiny frog footprints in the snow outside.",
   spawn: [0, 84, Math.PI],
   // jump points for Explore (test) mode (castle principal floor is 2.1 m above the forecourt at 40)
   explore: [
@@ -99,7 +101,7 @@ export default {
     { name: 'Kitchen court', at: [-9, -28], y: 40 },
   ],
   bounds: [-75, -78, 75, 92],
-  coinRoute: [[-1, -14]], // up the trail to the forecourt
+  coinRoute: [[-1, -14], [-8.9, -27.3], [23.6, -26.5]], // up the trail to the forecourt, the kitchen court and the south lawn
   info: { kicker: "Delivery 4 · Frostpaw Peaks", facts: ['🕛 1:40 AM', '🌡️ −17 °C', '🌨️ Light snow, gusting wind', '🏰 Pika\'s Castle, 3,050 m'] },
   establish: { from: [70, 95, 60], via: [40, 70, 95], to: [-4, 4, 92], look: [8, 50, -32], lookTo: [0, 3, 70], dur: 9 },
   build() {
@@ -239,8 +241,9 @@ export default {
     for (const [x, z, h] of [[-25, -16, 9], [27.5, -14, 8], [-26, -44, 11], [28, -46, 10], [6, -57, 12], [-10, -57, 9], [19, -56, 10], [30.5, -34, 8]]) B.fir(x, z, h, height(x, z) - 0.2);
     B.box(-5.6, oy, -13.5, 1.6, 0.35, 0.7, surface('planks', { color: '#a0302a', scale: 0.7, snow: 1 }), { occlude: false, surf: 'wood' });
 
-    // ------------------------------------------ tree candidates (all at the castle)
-    for (const t of C.trees) B.tree(t.x, t.z, 0, t.y);
+    // ------------------------------------------ the tree in the blue bedroom, and Pika beside it
+    B.tree(C.tree.x, C.tree.z, 0, C.tree.y);
+    B.waiting('pika', C.waiting.x, C.waiting.z, C.waiting.x - 4, C.waiting.z + 1, C.waiting.y);
 
     // ------------------------------------------ bear guards 
     B.patrol([[-12, 60, 1], [16, 58, 1]]);

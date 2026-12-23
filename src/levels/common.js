@@ -503,6 +503,5 @@ export function furnish(B, fn, ox = 0, oy = 0, oz = 0) {
     B.colliders.push(c);
   }
   for (const h of F.hiding) B.hiding.push({ ...h, x: h.x + ox, z: h.z + oz, y: (h.y ?? 0) + oy });
-  for (const t of F.treeSpots) B.treeSpots.push({ ...t, x: t.x + ox, z: t.z + oz, y: (t.y ?? 0) + oy });
   for (const a of F.animated) B.animated.push(a);
 }

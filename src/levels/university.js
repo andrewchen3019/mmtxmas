@@ -62,13 +62,14 @@ function magnolia(B, x, z, h = 7, y = B.groundAt(x, z)) {
 // ---------------------------------------------------------------- the level
 export default {
   id: 'uni',
+  resident: 'dukebear',
   title: 'Duke University',
-  objective: 'Find the Christmas tree in a second-floor dorm room in House F of the Craven quad and leave a present.',
+  objective: 'Find the Christmas tree in a second-floor dorm room in House F of the Craven quad and leave a present for Duke Bear.',
   briefing: `<p>Snow is settling on the Duke stone of <b>Duke University</b>'s West Campus. The Chapel tower glows over the quad.</p>
     <p>The tree is in a <b>dorm room on the second floor of House F in the Craven quad</b>, at the far west end of the residential quad.
     Climb the steps to the raised lawn below the clock tower, find the gothic doorway marked <b>F</b> on the left and take the stairs at the far end of the corridor.
-    The doors are all shut: open them with <kbd>E</kbd> and check the rooms.</p>`,
-  success: 'Some Duke University students are going to come back from finals to a present under their dorm tree!',
+    The doors are all shut: open them with <kbd>E</kbd> and check the rooms. <b>Duke Bear</b> is waiting next to the tree.</p>`,
+  success: 'Duke Bear has a present under the dorm tree. What a way to end the finals!',
   spawn: [-14, 204, -Math.PI / 2],
   // jump points for Explore (test) mode
   explore: [
@@ -104,7 +105,9 @@ export default {
     B.block(-356, 0, -142, 272, 40, -132); B.block(-356, 0, 322, 272, 40, 334);
 
     // ---------------------------------------------- the tree: room F209
-    B.tree(-230.25, treeRoom[2] + 0.72, 0, FLOOR[2]);
+    B.tree(-230.25, treeRoom[2] + 0.72, 0, FLOOR[2], 2.3);
+    B.waiting('dukebear', treeRoom[1] + 0.5, treeRoom[2] + 1.0, treeRoom[1] + 2.2, treeRoom[2] + 2.4, FLOOR[2] + 0.6); // on the bed
+    B.resident.front = 1.2;
 
     // ---------------------------------------------- campus security bears
     B.patrol([[-176, 184, 1], [-120, 184, 1]]);
