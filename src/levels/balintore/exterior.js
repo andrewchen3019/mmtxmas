@@ -10,11 +10,11 @@ const B1 = Y(870), B2 = Y(762), B3 = Y(663);           // the three string cours
 const wpx = (p) => p * S;
 
 // plinth, wall face, string courses and wallhead cornice of one straight stretch of wall
-function range(K, F, { u0 = 0, u1 = F.L, base = LOW, top = EAVES, strings = [B1, B2, B3], q0, q1, cornice = true, pts, start = u0, end = u1 } = {}) {
+function range(K, F, { u0 = 0, u1 = F.L, base = LOW, top = EAVES, strings = [B1, B2, B3], q0, q1, cornice = true, pts, start = u0, end = u1, plinth = end } = {}) {
   const D = MAT.dress();
   F.wall(MAT.stone(), pts || [V2(u0, base - 1), V2(u1, base - 1), V2(u1, top), V2(u0, top)]);
   const p = base + 1.05;
-  if (base < 4) { F.box(D, start, end, base - 1, p - 0.1, -0.2, 0.13); F.slab(D, [V2(start, p - 0.1), V2(end, p - 0.1), V2(end, p), V2(start, p)], -0.2, 0.09, [], 0.02); }
+  if (base < 4) { F.box(D, start, plinth, base - 1, p - 0.1, -0.2, 0.13); F.slab(D, [V2(start, p - 0.1), V2(plinth, p - 0.1), V2(plinth, p), V2(start, p)], -0.2, 0.09, [], 0.02); }
   for (const y of strings) F.mould(D, y < EAVES ? start : u0, y < EAVES ? end : u1, y, 0.24, 0.11);
   if (cornice) { let a = u0; for (const [p0, p1] of [...(F.dormers || []).sort((i, j) => i[0] - j[0]), [u1, u1]]) { F.mould(D, a, p0, top - 0.06, 0.26, 0.15); a = p1; } }
   if (q0) F.quoins(u0, base + 1.05, q0 === true ? top - 0.2 : q0, 1);
@@ -137,7 +137,8 @@ export function buildExterior(K) {
     F.window(c, Y(573), wpx(9), wpx(9), { lit: false, cols: 1, rows: 1, meet: false, big: 0.7 });
     const crow = K.crow(F, c, y0, F.L / 2 - 0.25, Y(514), 11);
     range(K, F, { base: 0, strings: [B2, B3], cornice: false, q0: B3 - 1, q1: B3 - 1, pts: [V2(0, -1), V2(F.L, -1), V2(F.L, y0), ...crow, V2(0, y0)] });
-    const s = K.face(902, 879, 902, 750); range(K, s, { base: 0, strings: [B2, B3], top: y0, q0: B3 - 0.4, pts: [V2(0, -1), V2(s.u(853), -1), V2(s.u(853), 4.4), V2(s.u(781), 4.4), V2(s.u(781), 10.6), V2(s.L, 10.6), V2(s.L, y0), V2(0, y0)], end: s.u(781) });
+    // north of the stair corridor this wall only shows above its roof: no plinth across the stair inside, nothing below its ceiling
+    const s = K.face(902, 879, 902, 750); range(K, s, { base: 0, strings: [B2, B3], top: y0, q0: B3 - 0.4, pts: [V2(0, -1), V2(s.u(853), -1), V2(s.u(853), 4.625), V2(s.u(781), 4.625), V2(s.u(781), 10.6), V2(s.L, 10.6), V2(s.L, y0), V2(0, y0)], end: s.u(781), plinth: s.u(853) });
     const n = K.face(764, 750, 764, 879);
     n.window(n.u(812), Y(892), wpx(28), wpx(52), { lit: true }); n.window(n.u(812), Y(807), wpx(25), wpx(32), { lit: true }); n.window(n.u(812), Y(742), wpx(28), wpx(46), { lit: false });
     range(K, n, { base: 0, strings: [B2, B3], top: y0, q1: B3 - 0.4 });
@@ -273,17 +274,18 @@ export function buildExterior(K) {
     N.window(u, Y(792), wpx(28), wpx(71), { lit: true }); N.window(u, Y(651), wpx(26), wpx(39), { lit: false });
     N.wall(St, [V2(0, 3), V2(N.L, 3), V2(N.L, y0), ...K.crow(N, c, y0, N.L / 2 - 0.05, Y(528), 12), V2(0, y0)]); N.quoins(0, 6.8, y0, 1); N.quoins(N.L, 6.8, y0, -1);
     const e = K.face(782, 455, 704, 455); e.rect(St, 0, 3, e.L, y0); e.mould(D, 0, e.L, y0, 0.24, 0.12);
-    const w = K.face(704, 590, 850, 590); w.wall(St, [V2(0, 0), V2(w.u(757), 0), V2(w.u(757), 5.2), V2(w.L, 5.2), V2(w.L, y0), V2(0, y0)]); w.mould(D, 0, w.L, y0, 0.24, 0.12);
+    // (a little outside the rooms' own wall at 590, so that the two don't share a plane)
+    const w = K.face(704, 591.5, 850, 591.5); w.wall(St, [V2(0, 0), V2(w.u(757), 0), V2(w.u(757), 5.2), V2(w.L, 5.2), V2(w.L, y0), V2(0, y0)]); w.mould(D, 0, w.L, y0, 0.24, 0.12);
     K.roof('x', X(706), X(706), X(900), X(900), Z(522.5), wpx(68), wpx(68), y0, Y(531)); K.chimney(X(723), Z(475), wpx(37), wpx(39), y0 - 0.6, Y(500), 3);
     // Saloon gable with the triple gothic light
-    const G = K.face(850, 588, 850, 768), gc = G.u(660), gy = Y(622);
+    const G = K.face(850, 591.5, 850, 768), gc = G.u(660), gy = Y(622);
     for (const [z, wd] of [[611, 0.8], [660, wpx(52)], [709, 0.8]]) { const k = G.u(z); G.window(k, Y(784), wd, wpx(88), { arch: 'tudor', cols: wd > 1 ? 3 : 1, lit: true, depth: 0.4, big: 0.8 }); if (wd > 1) for (const s of [-1, 1]) G.box(D, k + s * 0.37 - 0.07, k + s * 0.37 + 0.07, Y(784), Y(699), -0.42, -0.16); }
     G.window(gc, Y(651), wpx(29), wpx(38), { lit: true });
     G.wall(St, [V2(0, 5.2), V2(G.L, 5.2), V2(G.L, gy), ...K.crow(G, gc, gy, 3.0, Y(528), 12), V2(0, gy)]); G.mould(D, 0, G.L, B3, 0.24, 0.1);
     // cloakroom range with three small lights over the servants' hall arch
     const L = K.face(757, 588, 757, 721), lt = Y(790); for (const [z, wd] of [[611, 0.55], [650, 1.0], [688, 0.55]]) L.window(L.u(z), Y(850), wd, 1.55, { lit: true, cols: wd > 0.9 ? 2 : 1, big: 0.7 });
     const h = headPts(L.u(650), -0.8, 4.0, 2.5, 'seg'); L.holes.push(h); L.reveal(D, h, 0, -0.4); L.glass(MAT.lead(), h, -0.4); for (const s of [-0.85, 0.85]) L.box(D, L.u(650) + s - 0.14, L.u(650) + s + 0.14, -1, 1.7, -0.4, -0.05); for (const s of [-1.5, 0, 1.5]) { const p = headPts(L.u(650) + s, 0.1, 0.95, 1.2 + (s ? 0 : 0.25)); L.glass(litGlass(3), p, -0.36); }
-    range(K, L, { base: -0.9, top: lt, strings: [], cornice: true }); K.box(MAT.lead(), X(757), lt - 0.2, Z(588), X(852), lt + 0.02, Z(748));
+    range(K, L, { base: -0.9, top: lt, strings: [], cornice: true }); K.box(MAT.lead(), X(757), lt - 0.2, Z(591.5), X(852), lt + 0.02, Z(748));
   }
   // ------------------------------------------------------------ corner towers
   const sl = (list) => list.map(([a, y, w, h, lit]) => [a, y, w, h, lit]);
@@ -316,7 +318,9 @@ function buildKitchen(K) {
   // kitchen range (east-west ridge between the castle and the office range)
   { const F = K.face(745, 387, 541, 387); for (const p of [559, 617, 676, 733]) F.window(F.u(p), Y(877), p === 733 ? 0.55 : wpx(27), wpx(45), { lit: p > 600, cols: p === 733 ? 1 : 2 }); lo(F); }
   { const F = K.face(553, 591, 757, 591); for (const p of [582, 660, 742]) F.window(F.u(p), 1.0, wpx(28), 1.55, { lit: true }); lo(F); }
-  K.roof('x', X(469), X(469), X(765), X(765), Z(489), wpx(102), wpx(102), E, R);
+  // its roof stops in the wall of the stair block; only the strip east of the block runs on to the castle
+  K.roof('x', X(469), X(469), X(712), X(712), Z(489), wpx(102), wpx(102), E, R);
+  { const k = 2 / 3, z0 = Z(489) - wpx(102), z1 = z0 + wpx(102) * k, y1 = E + (R - E) * k; K.slope(MAT.slate(), [X(712), E, z0], [X(765), E, z0], [X(765), y1, z1], [X(712), y1, z1]); }
   // office range (north-south ridge) with a crow-stepped gable and a stepped chimney-breast on the east
   { const F = K.face(541, 362, 385, 362), c = F.L / 2; lo(F, { q0: 1, q1: 1, pts: [V2(0, -1.5), V2(F.L, -1.5), V2(F.L, E), ...K.crow(F, c, E, F.L / 2 - 0.05, R + 0.45, 11), V2(0, E)] });
     F.box(St, c - 1.42, c + 1.42, -1.5, 3.2, 0, 0.32); F.box(St, c - 1.05, c + 1.05, 3.2, 5.2, 0, 0.28); F.box(St, c - 0.85, c + 0.85, 5.2, R, 0, 0.2); for (const [y, a] of [[3.2, 1.42], [5.2, 1.05]]) F.slab(D, [V2(c - a, y), V2(c + a, y), V2(c + a - 0.35, y + 0.5), V2(c - a + 0.35, y + 0.5)], 0, 0.3);

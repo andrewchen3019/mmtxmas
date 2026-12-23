@@ -87,7 +87,7 @@ export function buildInterior(K) {
     flat(K, flags, rect(884 + (n - 1) * t, 781, 1034, 837), PF + 0.004); K.box(stair, X(884 + 9 * t), PF - 0.6, Z(781), X(884 + 9 * t) + 0.05, PF, Z(837));
     K.box(surface('fabric', { color: '#8c1f22', scale: 0.4 }), X(980), PF + 0.005, Z(797), X(1026), PF + 0.014, Z(821)); for (let i = 0; i < n - 1; i++) { const a = X(884 + i * t), y = EH + r * (i + 1); K.box(T.cloth('#8c1f22', 0.4), a, y, Z(797), a + m(t), y + 0.01, Z(821)); K.box(T.cloth('#8c1f22', 0.4), a - 0.008, y - r, Z(797), a, y, Z(821)); K.box(T.brass(), a - 0.025, y - r + 0.01, Z(796), a - 0.008, y - r + 0.03, Z(822)); }
     const top = (px) => 4.45 + (px - 884) / 150 * 1.45, L = m(150), P = (a, b) => [V2(0, EH - 0.1), V2(L, EH - 0.1), V2(L, b), V2(0, a)];
-    wall(K, 884, 781, 1034, 781, EH, 6, [{ at: 1015, y: PF, w: m(35), h: 2.55, kind: 'door', d: 0.4, wood: dark }], { pts: P(top(884), top(1034)), skirt: 0 });
+    wall(K, 884, 781, 1034, 781, EH, 6, [{ at: 1015, y: PF, w: m(33), h: 2.55, kind: 'door', d: 0.446, wood: dark }], { pts: P(top(884), top(1034)), skirt: 0 });
     const W = wall(K, 1034, 837, 884, 837, EH, 6, [[929, 866], [971, 855], [1010, 840]].map(([at, y]) => ({ at, y: Y(y), w: 0.4, h: 1.5, arch: 'round', kind: 'window', d: 0.2, cols: 1, curtain: null })), { pts: P(top(1034), top(884)), skirt: 0 });
     wall(K, 1034, 781, 1034, 837, PF, 5.9, []); K.face(884, 837, 884, 781).rect(cream, 0, 4.2, m(56), 4.5);
     K.poly(T.ceil(), [[X(884), top(884), Z(781)], [X(1034), top(1034), Z(781)], [X(1034), top(1034), Z(837)], [X(884), top(884), Z(837)]]);
@@ -98,9 +98,9 @@ export function buildInterior(K) {
   {
     K.tag = 'passage'; const n = 10, r = (PF - EH) / n, t = 7.5, C = 5.1;
     sill(K, flags, 813, 735, 850, 761, EH); for (let i = 0; i < n - 1; i++) step(813, 735 - (i + 1) * t - 0.5, 850, 735 - i * t, EH + r * (i + 1));
-    flat(K, flags, rect(773, 590, 813, 705), PF + 0.004); flat(K, flags, rect(813, 574, 850, 667.5), PF + 0.004); flat(K, T.ceil(), rect(773, 574, 850, 761), C, false); K.box(stair, X(811.5), EH, Z(667), X(813), PF, Z(705)); K.box(stair, X(813), EH, Z(666.5), X(850), PF, Z(667.5));
+    flat(K, flags, rect(773, 590, 813, 705), PF + 0.004); flat(K, flags, rect(813, 576, 850, 667.5), PF + 0.004); flat(K, T.ceil(), rect(773, 590, 850, 761), C, false); K.box(stair, X(811.5), EH, Z(667), X(813), PF, Z(705)); K.box(stair, X(813), EH, Z(666.5), X(850), PF, Z(667.5));
     wall(K, 773, 706, 773, 590, PF, C, [611, 650, 688].map((at, i) => ({ at, y: Y(850), w: i === 1 ? 1 : 0.55, h: 1.5, kind: 'window', d: 0.25, cols: i === 1 ? 2 : 1, curtain: null })));
-    wall(K, 773, 590, 814, 590, PF, C); wall(K, 813, 705, 773, 705, PF, C); wall(K, 813, 760, 813, 705, EH, C, [], { skirt: 0 }); wall(K, 850, 574, 850, 760, EH, C, [{ at: 611, y: PF, w: m(28), h: 2.5, kind: 'door', d: 0.4 }], { skirt: 0 }); wall(K, 850, 760, 813, 760, EH, C, [{ at: 831.5, w: m(37), h: 3.4, arch: 'round', kind: 'way', d: 0.02 }], { skirt: 0, cornice: false });
+    wall(K, 773, 590, 814, 590, PF, C); wall(K, 813, 705, 773, 705, PF, C); wall(K, 813, 760, 813, 705, EH, C, [], { skirt: 0 }); wall(K, 850, 590, 850, 760, EH, C, [{ at: 611, y: PF, w: m(28), h: 2.5, kind: 'door', d: 0.4 }], { skirt: 0 }); wall(K, 850, 760, 813, 760, EH, C, [{ at: 831.5, w: m(37), h: 3.4, arch: 'round', kind: 'way', d: 0.02 }], { skirt: 0, cornice: false });
     railing(K, [[X(812), PF, Z(705)], [X(812), PF, Z(668)]]);
     K.solid(810, 705, 813, 760, 0, 6); U.radiator(on(K.face(773, 706, 773, 590), 650, PF), 1.2); U.settle(on(K.face(773, 590, 814, 590), 793, PF), 1.3); U.stag(on(K.face(773, 590, 814, 590), 793, 4.0), 0.8); U.sconce(on(K.face(850, 574, 850, 760), 672, 4.0)); U.painting(on(K.face(850, 574, 850, 760), 640, 3.9, 0.01), 0.7, 0.6, 4);
   }
@@ -112,11 +112,12 @@ export function buildInterior(K) {
     step(722, 510, 742, 575, PF + r * n, 0.3); step(812 - t, 510, 812, 542, F1, 0.45);
     wall(K, 722, 575, 722, 510, PF - 0.1, CF, [{ at: 543, y: Y(792), w: 1.18, h: 3, kind: 'window', curtain: null, d: 0.4 }], { skirt: 0 }); wall(K, 722, 510, 812, 510, PF - 0.1, CF, [], { skirt: 0 }); wall(K, 812, 575, 722, 575, PF - 0.1, CF, [], { skirt: 0 });
     K.box(cream, X(742), PF - 0.1, Z(542), X(812), CF, Z(545)); K.solid(742, 542, 812, 545, PF, CF); K.box(dark, X(742) - 0.03, PF + r * n, Z(541), X(742) + 0.02, CF, Z(546)); flat(K, T.ceil(), rect(722, 510, 858, 590), CF, false);
-    wall(K, 812, 510, 850, 510, PF, CP); wall(K, 850, 510, 850, 576, PF, CP, [{ at: 525, w: m(24), h: 2.5, kind: 'door', d: 0.4 }]); K.face(814, 590, 850, 590).rect(cream, 0, 5.1, m(36), CP); K.face(812, 575, 812, 590).rect(cream, 0, PF, m(15), CP);
+    wall(K, 812, 510, 850, 510, PF, CP); wall(K, 850, 510, 850, 590, PF, CP, [{ at: 525, w: m(24), h: 2.5, kind: 'door', d: 0.4 }]); K.face(850, 590, 812, 590).rect(cream, 0, 5.1, m(38), CP); K.face(812, 590, 812, 575).rect(cream, 0, PF, m(15), CP);
     wall(K, 812, 542, 812, 510, PF, F1 - 0.3, [{ at: 526, w: 0.8, h: 2.1, kind: 'shut' }], { cornice: false }); K.solid(806, 510, 812, 545, PF - 0.2, F1 - 0.45); // cupboard under the stair
     // bedroom-floor landing
     K.tag = 'upper'; flat(K, oak, rect(812, 510, 858, 590), F1 + 0.004); wall(K, 812, 510, 858, 510, F1, CF); wall(K, 858, 590, 812, 590, F1, CF); wall(K, 858, 510, 858, 590, F1, CF, [{ at: 526, w: m(26), h: 2.5, kind: 'way', d: 0.02 }]);
-    railing(K, [[X(812.5), F1, Z(545)], [X(812.5), F1, Z(590)]]); K.face(812, 590, 812, 545).rect(cream, 0, CP, m(45), F1); U.clock(on(K.face(858, 590, 812, 590), 834, F1)); U.sconce(on(K.face(812, 510, 858, 510), 834, 8.7));
+    railing(K, [[X(812.5), F1, Z(545)], [X(812.5), F1, Z(590)]]); K.face(812, 545, 812, 575).rect(cream, 0, CP, m(30), F1); K.face(812, 590, 812, 575).rect(cream, 0, F1, m(15), CF); // the landing's edge, and the end of the wall beside it
+    U.clock(on(K.face(858, 590, 812, 590), 834, F1)); U.sconce(on(K.face(812, 510, 858, 510), 834, 8.7));
     U.sconce(new U.Prop(K, X(770), 6.4, Z(575) - 0.01, Math.PI));
   }
   // ================================================================ the Great Hall (RP3)
