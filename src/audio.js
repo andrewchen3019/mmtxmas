@@ -9,7 +9,7 @@ import { jukebox } from './music.js';
 
 let ctx = null;
 // the busses: `out` is the open air, muffled indoors; `room` the tone of the room; `sfx` everything close by
-let master = null, music = null, sfx = null, out = null, outTone = null, roomBus = null, send = null, wets = null;
+let master = null, world = null, music = null, sfx = null, out = null, outTone = null, roomBus = null, send = null, wets = null;
 let muted = false, unlocked = false;
 const MASTER = 0.72;
 const MAX_VOICES = 28; // one-shots at once; the quiet ones are dropped first
@@ -44,12 +44,13 @@ function ensure() {
     lim.threshold.value = -5; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.12;
     master.connect(comp).connect(lim).connect(ctx.destination);
     music = gain(); music.connect(master);
-    sfx = gain(); sfx.connect(master);
-    roomBus = gain(); roomBus.connect(master);
-    out = gain(); outTone = filt('lowpass', 20000, 0.5); out.connect(outTone).connect(master);
+    world = gain(); world.connect(master); // everything but the music: it falls silent when Fergs dies
+    sfx = gain(); sfx.connect(world);
+    roomBus = gain(); roomBus.connect(world);
+    out = gain(); outTone = filt('lowpass', 20000, 0.5); out.connect(outTone).connect(world);
     // two reverbs, so one room can fade into the next
     send = gain();
-    wets = [0, 1].map(() => { const c = ctx.createConvolver(), into = gain(0), g = gain(0); send.connect(into).connect(c).connect(g).connect(master); return { c, into, g, name: null }; });
+    wets = [0, 1].map(() => { const c = ctx.createConvolver(), into = gain(0), g = gain(0); send.connect(into).connect(c).connect(g).connect(world); return { c, into, g, name: null }; });
     load(CORE);
   }
   if (ctx.state === 'suspended') ctx.resume();
@@ -303,7 +304,7 @@ export const audio = {
   // -------------------------------------------------------------- music
   // The playlist (see music.js) plays on from scene to scene: 'sleigh' in full, 'sneak' softly, 'talk' under speech
   jukebox: box,
-  startMusic(kind = 'sleigh') { box.start(kind); },
+  startMusic(kind = 'sleigh') { if (world) { world.gain.cancelScheduledValues(ctx.currentTime); ease(world.gain, 1, 0.3); } box.start(kind); },
   stopMusic() { box.stop(); },
   funeral() { box.march(); },
 
@@ -373,12 +374,14 @@ export const audio = {
     play('punch', { vol: 0.75 });
     if (now - croakT > 600) { croakT = now; play('croak', { vol: 0.42, rate: 0.95, delay: 0.04 }); }
   },
-  defeated() { play('bodyfall', { vol: 0.6, rate: 1.15, delay: 0.25 }); play('croak', { vol: 0.4, rate: 0.7, bend: 0.7 }); box.prepareMarch(); },
+  // Only Fergs' own end is heard, past the bus of the world, which is cut off until the music starts again
+  dying() { if (ensure()) { world.gain.cancelScheduledValues(ctx.currentTime); ease(world.gain, 0, 0.08); } box.prepareMarch(); return { bus: music, wet: 0 }; },
+  defeated() { const o = this.dying(); play('bodyfall', { vol: 0.6, rate: 1.15, delay: 0.25, ...o }); play('croak', { vol: 0.4, rate: 0.7, bend: 0.7, ...o }); },
   // falling in lava: a heavy splash, a yelp, and a long searing hiss
   vaporize() {
-    play('splatter', { vol: 0.9, rate: 0.8 }); play('blast', { vol: 0.4, rate: 1.3, cut: 500 });
-    play('croak', { vol: 0.6, rate: 1.25, bend: 0.5, delay: 0.05 }); play('sear', { vol: 0.9, delay: 0.12 }); play('splatter', { vol: 0.4, rate: 0.6, delay: 0.9 });
-    box.prepareMarch();
+    const o = this.dying();
+    play('splatter', { vol: 0.9, rate: 0.8, ...o }); play('blast', { vol: 0.4, rate: 1.3, cut: 500, ...o });
+    play('croak', { vol: 0.6, rate: 1.25, bend: 0.5, delay: 0.05, ...o }); play('sear', { vol: 0.9, delay: 0.12, ...o }); play('splatter', { vol: 0.4, rate: 0.6, delay: 0.9, ...o });
   },
 
   // load the bears' recordings (once)
