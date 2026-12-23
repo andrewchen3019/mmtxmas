@@ -127,6 +127,9 @@ const SPEC = {
   'Rubenstein Hall': { eave: 11, style: 'brick' },
 };
 
+// the arch through the low link between House F and Crowell, and Crowell's own door beside it
+const LINK = { x: -238.4, z0: 212.2, z1: 220.2, w: 2, h: 3.3 }, CROWELL_DOOR = 208.4;
+
 // doorways: the nearest wall bay to each point gets a carved entrance
 const DOORS = [
   [-60, 214.3], [-228.5, 159], [-165.4, 160], [-122.8, 157.3], [-299.5, 170], [-289, 198], [-270, 215], [-268, 164.5],
@@ -135,11 +138,11 @@ const DOORS = [
   [44, 214.1], [39.3, 240], [112, 214.7], [134.6, 209.9], [196, 211.3], [220, 203.8], [32.6, 79], [48, 93.4], [191.6, 116.6], [145.8, 88], [-60, 72.4],
 ];
 
-export const nearDoor = (x, z, r) => [...DOORS, ...CRAVEN_DOORS, [-71.7, 157], [-56.2, 154], [-47.7, 155], [-41.2, 138.5], [-198.9, 210.4], [-223.5, 210.4]].some(([a, b]) => Math.hypot(a - x, b - z) < r) || Math.hypot(x - 244, z - 184.8) < 5;
+export const nearDoor = (x, z, r) => [...DOORS, ...CRAVEN_DOORS, [-71.7, 157], [-56.2, 154], [-47.7, 155], [-41.2, 138.5], [-198.9, 210.4], [-223.5, 210.4], [-241.8, CROWELL_DOOR], [LINK.x, LINK.z0]].some(([a, b]) => Math.hypot(a - x, b - z) < r) || Math.hypot(x - 244, z - 184.8) < 5;
 // Entrances with a projecting porch or a loggia, and faces modelled by hand (matched by a point on them)
 const PORCHES = [[196, 211.4], [112, 214.8]];
 const near = (F, x, z, e = 0.8) => { const u = (x - F.x) * F.rx + (z - F.z) * F.rz; return Math.abs((x - F.x) * F.nx + (z - F.z) * F.nz) < e && u > 0 && u < F.L; };
-const FACES = [[[202.2, 159.1], oldChemFront], [[244, 184.8], davisonFront], [[29.3, 89.7], grayBay]];
+const FACES = [[[202.2, 159.1], oldChemFront], [[244, 184.8], davisonFront], [[29.3, 89.7], grayBay], [[-241.8, 201], crowellEast], [[-238.4, 212.2], linkFront]];
 
 SPEC.res2 = SPEC.res1; // the two gates split the long range in two
 
@@ -149,6 +152,7 @@ export function buildCampus(B) {
   for (const b of data.buildings) if (b.name !== 'craven' && !b.name.includes('West Union')) building(B, T, b, SPEC[b.name] || {});
   buildCraven(B, T);
   lifted(B, T, UP, () => { crowellTwinGate(B, T); crowellClockTower(B, T); archBlock(B, T, ARCHES[1]); });
+  linkPassage(B, T);
   terraceEdge(B, T);
   chapel(B, T);
   buildWestUnion(B, T);
@@ -178,7 +182,8 @@ function building(B, T, b, sp) {
   const rings = [b.pts, ...b.holes];
   for (const ring of rings) for (let i = 0; i < ring.length; i++) {
     const a = ring[i], c = ring[(i + 1) % ring.length], F = frame(a, c), L = F.L, inner = F.at(L / 2, 0, -1), base = F.y = baseAt(inner[0], inner[2]);
-    const spans = [[0, L]];
+    const pass = b.name === 'res2' && [LINK.z0, LINK.z1].some((z) => near(F, LINK.x, z, 0.1)) ? (LINK.x - F.x) * F.rx : null, r = LINK.w / 2;
+    const spans = pass === null ? [[0, L]] : [[0, pass - r], [pass + r, L]];
     for (const [u0, u1] of spans) {
       // solid: a thick strip just inside the wall face
       const p = F.at((u0 + u1) / 2, 0, -0.5), l = u1 - u0;
@@ -188,6 +193,12 @@ function building(B, T, b, sp) {
       } else B.oblock(p[0], p[2], l, 1, Math.atan2(-F.rz, F.rx), 0, eave + base, true, 'stone');
       F.quad(T, wallM, u0, u1, -base, eave);
       if (gothic) { F.box(T, t, u0, u1, 0, 0.55, 0, 0.12); F.wedge(T, t, u0, u1, 0.55, 0.72, 0, 0.12); }
+    }
+    if (pass !== null) { // the wall over the arch, and its inner face towards the passage
+      const p = F.at(pass, 0, -0.25), I = frame([F.at(pass + r, 0, -0.5)].map((q) => [q[0], q[2]])[0], [F.at(pass - r, 0, -0.5)].map((q) => [q[0], q[2]])[0], base);
+      archWall(T, F, wallM, pass - r, pass + r, eave, [[pass, LINK.w, LINK.h]]); archWall(T, I, wallM, 0, LINK.w, LINK.h + 0.4, [[r, LINK.w, LINK.h]]);
+      for (let k = 0; k < 3; k++) archBand(T, F, t, pass, 0, LINK.w + k * 0.28, LINK.h + k * 0.16, 0.14, k ? 0 : -0.5, 0.06 + k * 0.07);
+      B.block(p[0] - r, base + LINK.h, p[2] - 0.5, p[0] + r, eave + base, p[2] + 0.5, true, 'stone');
     }
     if (gothic) {
       F.box(T, t, 0, L, eave - 0.3, eave - 0.05, 0, 0.14);
@@ -213,10 +224,10 @@ function building(B, T, b, sp) {
 
   for (const w of wings) {
     const top = eave + baseAt((w[0] + w[2]) / 2, (w[1] + w[3]) / 2);
-    const R = gable(T, w, top, { dir: w[4], rnd, pitch: 1.05 });
+    const R = gable(T, w, top, { dir: w[4], rnd, pitch: 1.05, attic: w[0] !== -244 });
     // stone wall-dormers and chimneys wherever the long side is an outside wall
     for (const F of [R.S, R.N]) {
-      const n = Math.floor(R.len / 7.2);
+      const n = w[0] === -244 ? 0 : Math.floor(R.len / 7.2); // the link has its own gable
       for (let k = 0; k < n; k++) {
         const u = ((k + 0.5) / n) * R.len;
         const clear = [-1.8, 0, 1.8].every((d) => { const q = F.at(u + d, 0, 1.2), p = F.at(u + d, 0, -1); return !inB(b, q[0], q[2]) && inB(b, p[0], p[2]) && ![...wings, ...towers].some((v) => v !== w && inR(v, p[0], p[2])); });
@@ -267,7 +278,7 @@ function windows(T, F, b, sp, style, eave) {
           if (f === st - 1) traceried(T, F, u, y, 1.5, 2.1, 2, glass, { flat: 0.5, thick: 0.16 }); else mullioned(T, F, u, y, 1.5, 1.85, 2, glass, { cusp: true });
           continue;
         }
-        if (w + 0.9 > p) mullioned(T, F, u, y, Math.max(0.6, p - 1.2), 1.7, 1, glass); else mullioned(T, F, u, y, w, 1.75, lights, glass, { hood: style === 'big' && f === st - 1, cusp: style === 'big' });
+        if (w + 0.9 > p) { const v = Math.max(0.6, p - 1.2); mullioned(T, F, u, y, v, 1.7, Math.max(1, Math.round(v / 0.7)), glass); } else mullioned(T, F, u, y, w, 1.75, lights, glass, { hood: style === 'big' && f === st - 1, cusp: style === 'big' });
       }
       if (style === 'big' && i > 0 && L > 14 && !onDoor(i * p)) buttress(T, F, i * p, eave, { d: 0.7, w: 0.7 });
     }
@@ -322,6 +333,49 @@ function davisonFront(T, F) {
   K.box(T, t, 0, r * 2, 11.9, 12.1, 0, 0.3); mullioned(T, K, r, 12.7, 4, 2.4, 5, glass, { cusp: true, transom: 0.5 });
   crenels(T, K, 0, r * 2, 17.2, { h: 0.5 });
   for (const s of [-1, 1]) wallLantern(T, K, r + s * 2.15, 2.6);
+}
+// Crowell's range beside House F, window by window from street-level photographs: [z, first floor, lights]
+function crowellEast(T, F, eave) {
+  const t = G.trim(), glass = () => pickGlass('rect', rnd, 0.42), U = (z) => (z - F.z) * F.rz, W = [0, 0.6, 1.25, 1.9, 2.5, 3.2];
+  for (const [z, f, n] of [[210.7, 0, 2], [205, 0, 2], [194.3, 0, 4], [210.7, 1, 2], [208.4, 1, 1], [205, 1, 2], [195.2, 1, 3], [192, 1, 1], [210.6, 2, 3], [208.4, 2, 1], [205, 2, 2], [199.3, 2, 4], [195.2, 2, 3], [192, 2, 1]]) mullioned(T, F, U(z), 1.15 + f * 3.4, W[n], 1.6, n, glass);
+  // the oriel: five lights on a moulded corbel, over a small three-part window
+  const o = U(199.3), d = 0.55, a = F.at(o - 1.85, 0, d), b = F.at(o + 1.85, 0, d), K = frame([a[0], a[2]], [b[0], b[2]], F.y);
+  F.box(T, G.stone(), o - 1.85, o + 1.85, 4.0, 6.75, 0, d); F.box(T, t, o - 1.95, o + 1.95, 6.75, 6.95, 0, d + 0.12); F.box(T, t, o - 1.95, o + 1.95, 3.85, 4.1, 0, d + 0.1);
+  for (let k = 0; k < 4; k++) F.box(T, t, o - 1.75 + k * 0.12, o + 1.75 - k * 0.12, 3.6 - k * 0.24, 3.85 - k * 0.24, 0, d - k * 0.13);
+  mullioned(T, K, 1.85, 4.5, 3.1, 1.75, 5, glass);
+  mullioned(T, F, o, 1.0, 1.25, 1.5, 2, glass); for (const s of [-1.5, 1.5]) mullioned(T, F, o + s, 1.0, 0.6, 1.5, 1, glass);
+  const u = U(CROWELL_DOOR), w = 1.5, h = 2.45;
+  archFill(T, F, G.oak(), u, 0, w, h, 0.03); F.box(T, G.iron(), u + 0.5, u + 0.6, 1.0, 1.12, 0.03, 0.09);
+  for (let k = 0; k < 3; k++) archBand(T, F, t, u, 0, w + k * 0.28, h + k * 0.16, 0.14, 0, 0.12 + k * 0.05);
+  F.box(T, t, u - 1.05, u + 1.05, 0, 0.08, 0, 1); wallLantern(T, F, u, h + 0.75);
+  for (const z of [212.02, 197]) { const p = U(z); F.box(T, G.copper(), p - 0.06, p + 0.06, 0.2, eave - 0.9, 0, 0.13); F.box(T, G.copper(), p - 0.2, p + 0.2, eave - 0.9, eave - 0.45, 0, 0.28); }
+}
+// The link to House F: an arch at the foot, two storeys of windows in one limestone panel with three shields between, a gable on top
+function linkFront(T, F, eave) {
+  const t = G.trim(), s = G.stone(), u = (LINK.x - F.x) * F.rx, glass = () => pickGlass('rect', rnd, 0.6);
+  F.box(T, t, u - 1.15, u + 1.15, 4.75, 9.95, 0, 0.06);
+  const D = Object.assign(Object.create(Object.getPrototypeOf(F)), F, { x: F.x + F.nx * 0.06, z: F.z + F.nz * 0.06 });
+  mullioned(T, D, u, 5.0, 1.8, 1.5, 3, glass, { cusp: true }); mullioned(T, D, u, 8.15, 1.8, 1.5, 3, glass);
+  for (const q of [-0.6, 0, 0.6]) { D.box(T, t, u + q - 0.2, u + q + 0.2, 7.25, 7.65, 0, 0.09); T.poly(t, [D.at(u + q, 6.95, 0.09), D.at(u + q + 0.2, 7.25, 0.09), D.at(u + q - 0.2, 7.25, 0.09)]); }
+  mullioned(T, F, (-240.95 - F.x) * F.rx, 1.15, 1.0, 1.5, 2, glass);
+  // the gable, running back into the roof
+  const r = 1.7, y0 = eave + 0.35, top = y0 + r * 1.15, p = (a, y, w) => F.at(u + a, y, w), e = 0.05, back = (y) => -(y - eave) / 1.05;
+  T.poly(s, [p(-r, eave - 0.3, e), p(r, eave - 0.3, e), p(r, y0, e), p(0, top, e), p(-r, y0, e)]);
+  T.poly(s, [p(-r, eave - 0.3, 0), p(-r, eave - 0.3, e), p(-r, y0, e), p(-r, y0, back(y0))]); T.poly(s, [p(r, eave - 0.3, e), p(r, eave - 0.3, 0), p(r, y0, back(y0)), p(r, y0, e)]);
+  T.poly(G.slate(), [p(r, y0, e), p(r, y0, back(y0)), p(0, top, back(top)), p(0, top, e)]); T.poly(G.slate(), [p(-r, y0, back(y0)), p(-r, y0, e), p(0, top, e), p(0, top, back(top))]);
+  for (const q of [-1, 1]) {
+    const a = [p(q * (r + 0.12), y0 - 0.15, 0.16), p(0, top, 0.16), p(0, top + 0.24, 0.16), p(q * (r + 0.12), y0 + 0.09, 0.16)]; T.poly(t, q > 0 ? a : a.reverse());
+    const b = [p(q * (r + 0.12), y0 + 0.09, 0.16), p(0, top + 0.24, 0.16), p(0, top + 0.24, -0.2), p(q * (r + 0.12), y0 + 0.09, -0.2)]; T.poly(t, q > 0 ? b : b.reverse());
+  }
+}
+// the covered way behind that arch
+function linkPassage(B, T) {
+  const { x, z0, z1, w, h } = LINK, r = w / 2, y = UP, H = h + 0.4, s = G.stone();
+  for (const q of [-1, 1]) { const a = x + q * r, b = a + q * 0.4; T.box(s, Math.min(a, b), y, z0 + 0.4, Math.max(a, b), y + H, z1 - 0.4); B.block(Math.min(a, b), y, z0, Math.max(a, b), y + H, z1, true, 'stone'); }
+  T.poly(G.trim(), [[x - r, y + H, z0 + 0.4], [x + r, y + H, z0 + 0.4], [x + r, y + H, z1 - 0.4], [x - r, y + H, z1 - 0.4]]);
+  B.block(x - r, y + H, z0, x + r, y + H + 0.3, z1, true, 'stone');
+  T.box(G.lantern(), x - 0.13, y + H - 0.6, 216, x + 0.13, y + H - 0.25, 216.26); T.box(G.iron(), x - 0.02, y + H - 0.25, 216.11, x + 0.02, y + H, 216.15);
+  B._lights = [...(B._lights || []), [x, y + H - 0.9, 216.1]];
 }
 // Gray Building: the gabled bay beside its door is almost all window, a gridded limestone screen
 function grayBay(T, F, eave) {
@@ -725,6 +779,7 @@ function grounds(B, T) {
   // walks round the raised lawn: across the foot of the clock tower and along both ranges to the arches
   ribbon([[-237, 163.5], [-237, 206.8], [-199, 206.6], [-195, 203.6], [-186, 203.4]], 2.2, stone, 0.032, 'stone');
   for (const x of [-198.87, -223.45]) ribbon([[x, 206.7], [x, 209.6]], 2, stone, 0.034, 'stone'); // to the doors of houses E and F
+  ribbon([[-237, 206.8], [LINK.x, 209.4], [LINK.x, 223]], 2, stone, 0.035, 'stone'); ribbon([[-237, CROWELL_DOOR], [-241.2, CROWELL_DOOR]], 2, stone, 0.036, 'stone'); // the arch beside House F, Crowell's door
   ribbon([[-189.3, 203.4], [-189.3, 187.6], [-187, 187.6]], 2, stone, 0.033, 'stone');
   ribbon([[-237, 163.5], [-194, 166.4]], 2, stone, 0.031, 'stone');
   ribbon([[-187.2, STEPS_Z], [-181, STEPS_Z]], 2.9, stone, 0.03, 'stone');

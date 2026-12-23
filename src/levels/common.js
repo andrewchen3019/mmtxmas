@@ -288,6 +288,37 @@ export function bed(B, x, z, rotY = 0, color = '#3949ab') {
   const stocking = new THREE.Mesh(roundedBox(0.18, 0.35, 0.08, 0.03), M.fabric('#b71c1c')); stocking.position.set(0.5, 0.85, -1.2); g.add(stocking);
   place(B, g, x, z, rotY, 1.6, 2.2, 0.6);
 }
+// dorm furniture in light oak: a twin bed with a slatted headboard, a desk with its chair, a television on a low cabinet
+const lightOak = () => surface('planks', { color: new THREE.Color(4.2, 3.6, 2.4), scale: 1.4, roughness: 0.8 });
+const rail = (g, m, w, h, d, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; };
+export function twinBed(B, x, z, rotY = 0, color = '#24446e') {
+  const g = new THREE.Group(), w = lightOak(), soft = (a, b, c, r, col, y, pz) => { const o = new THREE.Mesh(roundedBox(a, b, c, r), M.fabric(col)); o.position.set(0, y, pz); g.add(o); return o; };
+  for (const s of [-1, 1]) { rail(g, w, 0.04, 0.16, 2.0, s * 0.49, 0.36, 0); rail(g, w, 0.07, 1.05, 0.07, s * 0.48, 0.525, -1.02); rail(g, w, 0.07, 0.55, 0.07, s * 0.48, 0.275, 1.02); }
+  rail(g, w, 1.04, 0.07, 0.08, 0, 1.06, -1.02); rail(g, w, 0.9, 0.06, 0.05, 0, 0.62, -1.02); rail(g, w, 0.9, 0.16, 0.05, 0, 0.36, 1.02);
+  for (let i = 0; i < 6; i++) rail(g, w, 0.05, 0.4, 0.03, -0.375 + i * 0.15, 0.84, -1.02);
+  soft(0.94, 0.22, 1.96, 0.06, '#e6e2dc', 0.52, 0); soft(1.02, 0.12, 1.4, 0.05, color, 0.61, 0.3); soft(0.68, 0.15, 0.42, 0.07, color, 0.7, -0.72).rotation.x = 0.25;
+  place(B, g, x, z, rotY, 1.04, 2.1, 0.66);
+}
+export function desk(B, x, z, rotY = 0) { // its back is towards -z
+  const g = new THREE.Group(), w = lightOak(), dark = mat('#1b1d20', { roughness: 0.4 });
+  rail(g, w, 1.2, 0.04, 0.6, 0, 0.75, 0); for (const s of [-1, 1]) for (const d of [-0.26, 0.26]) rail(g, w, 0.05, 0.73, 0.05, s * 0.56, 0.365, d);
+  rail(g, w, 1.1, 0.1, 0.03, 0, 0.67, 0.26); rail(g, w, 1.1, 0.05, 0.03, 0, 0.15, -0.26);
+  rail(g, dark, 0.36, 0.015, 0.25, 0.05, 0.778, 0.05); rail(g, dark, 0.36, 0.24, 0.015, 0.05, 0.89, -0.09).rotation.x = -0.25;                   // a laptop
+  rail(g, mat('#c8ccd0', { roughness: 0.5 }), 0.03, 0.38, 0.03, -0.42, 0.96, -0.18); rail(g, glow('#ffe2b0', 1.6), 0.22, 0.05, 0.08, -0.34, 1.15, -0.14); // and a lamp
+  rail(g, w, 0.42, 0.04, 0.42, 0.05, 0.46, 0.34); rail(g, w, 0.42, 0.42, 0.03, 0.05, 0.75, 0.55);
+  for (const s of [-1, 1]) for (const d of [0.16, 0.53]) rail(g, w, 0.035, 0.46, 0.035, 0.05 + s * 0.18, 0.23, d);
+  place(B, g, x, z, rotY, 1.2, 0.6, 0.78);
+}
+export function television(B, x, z, rotY = 0) { // faces +z
+  const g = new THREE.Group(), dark = mat('#101214', { roughness: 0.25 }), c = document.createElement('canvas'); c.width = 256; c.height = 144;
+  const k = c.getContext('2d'), sky = k.createLinearGradient(0, 0, 0, 144); sky.addColorStop(0, '#0e1c4a'); sky.addColorStop(1, '#4a6ab0'); k.fillStyle = sky; k.fillRect(0, 0, 256, 144); // a snowy Christmas film
+  k.fillStyle = '#eef4ff'; k.beginPath(); k.ellipse(128, 160, 190, 52, 0, 0, 7); k.fill(); k.fillStyle = '#1e5a34'; for (const [px, s] of [[70, 1], [186, 1.3], [225, 0.8]]) for (let i = 0; i < 3; i++) { k.beginPath(); k.moveTo(px, 118 - (70 - i * 18) * s); k.lineTo(px - (12 + i * 6) * s, 118 - (38 - i * 18) * s); k.lineTo(px + (12 + i * 6) * s, 118 - (38 - i * 18) * s); k.fill(); }
+  k.fillStyle = '#ffffff'; for (let i = 0; i < 50; i++) k.fillRect((i * 67) % 256, (i * 41) % 130, 2, 2);
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
+  rail(g, M.wood('#5a4636'), 1.7, 0.45, 0.4, 0, 0.225, 0); rail(g, dark, 0.5, 0.03, 0.24, 0, 0.465, 0); rail(g, dark, 0.1, 0.12, 0.06, 0, 0.53, 0); rail(g, dark, 1.46, 0.86, 0.05, 0, 1.0, 0);
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.79), new THREE.MeshStandardMaterial({ color: '#000000', emissive: '#ffffff', emissiveMap: tx, emissiveIntensity: 0.9, roughness: 0.3 })); scr.position.set(0, 1.0, 0.027); g.add(scr);
+  place(B, g, x, z, rotY, 1.7, 0.4, 1.4);
+}
 export function shelf(B, x, z, rotY = 0) {
   const g = new THREE.Group();
   const wood = M.darkWood();

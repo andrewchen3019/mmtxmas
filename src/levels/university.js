@@ -65,7 +65,8 @@ export default {
   objective: 'Find the Christmas tree in a second-floor dorm room in House F of the Craven quad and leave a present.',
   briefing: `<p>Snow is settling on the Duke stone of <b>Duke University</b>'s West Campus. The Chapel tower glows over the quad.</p>
     <p>The tree is in a <b>dorm room on the second floor of House F in the Craven quad</b>, at the far west end of the residential quad.
-    Climb the steps to the raised lawn below the clock tower, find the gothic doorway marked <b>F</b> on the left, take the stairs at the far end of the corridor and check the rooms.</p>`,
+    Climb the steps to the raised lawn below the clock tower, find the gothic doorway marked <b>F</b> on the left and take the stairs at the far end of the corridor.
+    The doors are all shut: open them with <kbd>E</kbd> and check the rooms.</p>`,
   success: 'Some Duke University students are going to come back from finals to a present under their dorm tree!',
   spawn: [-14, 204, -Math.PI / 2],
   // jump points for Explore (test) mode
@@ -78,7 +79,7 @@ export default {
     { name: 'Brodhead Center: glass hall and plaza', at: [-111, 141] },
     { name: 'Crowell gate', at: [-233, 184.6] },
     { name: 'Craven lawn: houses E and F', at: [-212, 190], y: UP },
-    { name: 'House F · 2nd floor corridor', at: [-214, 215.65], y: FLOOR[2] },
+    { name: 'House F · 2nd floor corridor', at: [-214, 215.9], y: FLOOR[2] },
   ],
   bounds: [-345, -130, 262, 322],
   info: { kicker: 'Delivery 2 · Duke University, West Campus', facts: ['🕛 12:15 AM', '🌡️ −1 °C', '🌨️ Light snow', '⛪ Chapel tower, 64 m'] },
@@ -102,15 +103,15 @@ export default {
     B.block(-356, 0, -142, 272, 40, -132); B.block(-356, 0, 322, 272, 40, 334);
 
     // ---------------------------------------------- the tree: room F209
-    B.tree(treeRoom[1] + 0.8, treeRoom[2] + 0.8, 0, FLOOR[2]);
+    B.tree(-230.25, treeRoom[2] + 0.72, 0, FLOOR[2]);
 
     // ---------------------------------------------- campus security bears
     B.patrol([[-176, 184, 1], [-120, 184, 1]]);
     B.patrol([[-111, 104, 1], [-111, 139, 1]]);               // the plaza beside the Brodhead Center
     B.patrol([[-228, 192, 1], [-202, 192, 1]]);               // the raised lawn outside houses E and F
-    B.patrol([[-229, 215.65, 1.5], [-210, 215.65, 1.5]], FLOOR[2]); // House F, second-floor corridor
-    B.coinFloor(-214, 215.65, FLOOR[1], 2);
-    B.coinFloor(-214, 215.65, FLOOR[2], 3, 24);
+    B.patrol([[-229, 215.9, 1.5], [-210, 215.9, 1.5]], FLOOR[2]); // House F, second-floor corridor
+    B.coinFloor(-214, 215.9, FLOOR[1], 2);
+    B.coinFloor(-214, 215.9, FLOOR[2], 3, 24);
     return B;
   },
   indoor(x, z, y) { return inHall(x, z, y) || x > -235.6 && x < -183.3 && ((z > 210.6 && z < 220.1) || (z > 205.4 && z < 210.6 && x > -194.5 && x < -186.3) || (z >= 220.1 && z < 224.3 && x > -208 && x < -197)) && y < UP + 11 ? 1 : 0; },
@@ -190,7 +191,9 @@ function furniture(B) {
   for (const [x, y, z] of B._lights || []) { const l = new THREE.PointLight('#ffd8a0', 22, 20, 1.5); l.position.set(x, y, z); B.scene.add(l); }
   for (const [x, z, r] of [[-7, 178, Math.PI / 2], [7, 178, -Math.PI / 2], [-7, 191, Math.PI / 2], [7, 191, -Math.PI / 2], [-200, 180, 0], [-150, 188.5, Math.PI], [-100, 180, 0], [90, 180, 0], [150, 188.5, Math.PI]]) if (!paved(x, z)) bench(B, x, z, r, B.groundAt(x, z));
   terraceFurniture(B);
-  for (const x of [-202.4, -227.2]) plankBench(B, x, 208.9);
+  plankBench(B, -202.4, 209.1, 0, '#8a7358'); plankBench(B, -227.3, 209.1, 0, '#b03448'); plankBench(B, -240.7, 204.6, Math.PI / 2, '#6a48a0', true);
+  // shrubs under the windows of house F and either side of the arch beside it
+  for (const [x, z, r] of [[-216.2, 209.2, 0.7], [-217.9, 209.3, 0.85], [-219.6, 209.2, 0.8], [-221, 209.4, 0.6], [-236.4, 210.9, 0.75], [-240.7, 211, 0.75], [-240.6, 201.6, 0.8], [-240.7, 196.3, 0.8]]) B.bush(x, z, r, null, '#2e5e34', false);
   // the Chapel tower is floodlit from the lawn
   for (const x of [-20, 21]) {
     const f = new THREE.SpotLight('#ffe2b4', 620, 0, 0.42, 0.7, 1.25);
@@ -265,15 +268,28 @@ function terraceFurniture(B) {
     b.position.set(-184.55, 0, 200.2 + i * 0.62); b.rotation.set(0.09 * (i % 2 ? 1 : -1), 0.08 * i, 0); B.scene.add(b);
   });
   B.block(-185.3, 0, 199.9, -183.7, 0.9, 202.4, false);
-  for (let z = 170.5; z < 204.5; z += 1.9) if (Math.abs(z - STEPS_Z) > 3) B.bush(-187.2, z, 0.85 + (Math.round(z) % 3) * 0.12, null, '#2e5e34', false);
+  for (let z = 170.5; z < 198; z += 1.9) // stops short of the archway beside house E
+    if (Math.abs(z - STEPS_Z) > 3) B.bush(-187.2, z, 0.85 + (Math.round(z) % 3) * 0.12, null, '#2e5e34', false);
 }
 
-// The big plank benches in front of the houses, left as bare weathered wood
-function plankBench(B, x, z) {
-  const w = mat('#8a7358', { roughness: 0.8 }), y = B.groundAt(x, z), L = 3.2;
-  for (const [h, d, py, pz] of [[0.09, 0.75, 0.5, 0], [0.85, 0.08, 0.85, 0.36], [0.45, 0.07, 0.24, -0.32], [0.45, 0.07, 0.24, 0.32]]) B.box(x, y + py - h / 2, z + pz, L, h, d, w, { collide: false });
-  for (const s of [-1, 1]) B.box(x + s * (L / 2), y, z, 0.09, 0.85, 0.85, w, { collide: false });
-  B.block(x - L / 2, y, z - 0.42, x + L / 2, y + 0.55, z + 0.42, false);
+// The big painted house benches: a deep seat a frog has to jump for and a high sloping back.
+// Boxed in down to the ground, or (`legs`) standing on a row of posts. The back is towards local -z.
+function plankBench(B, x, z, rot = 0, color = '#8a7358', legs = false) {
+  const m = mat(color, { roughness: 0.7 }), g = new THREE.Group(), L = 2.8, y = B.groundAt(x, z);
+  const part = (w, h, d, px, py, pz, rx = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(px, py, pz); o.rotation.x = rx; o.castShadow = o.receiveShadow = true; g.add(o); };
+  part(L + 0.1, 0.07, 0.95, 0, 0.86, 0.08);
+  for (let i = 0; i < 3; i++) part(L, 0.25, 0.06, 0, 1.03 + i * 0.27, -0.44 - i * 0.055, -0.2);
+  if (legs) { for (const d of [-0.32, 0.46]) { part(L, 0.14, 0.08, 0, 0.75, d); for (let i = 0; i < 5; i++) part(0.16, 0.83, 0.1, -L / 2 + 0.1 + i * (L - 0.2) / 4, 0.415, d); } }
+  else { for (let i = 0; i < 3; i++) part(L, 0.26, 0.06, 0, 0.14 + i * 0.275, 0.49); part(L, 0.8, 0.05, 0, 0.42, -0.3); }
+  for (const s of [-1, 1]) { // the ends: posts, rails and a brace
+    for (const d of [-0.32, 0.12, 0.46]) part(0.09, 0.83, 0.12, s * (L / 2 - 0.05), 0.415, d);
+    part(0.09, 0.12, 0.9, s * (L / 2 - 0.05), 0.12, 0.08); part(0.1, 0.95, 0.1, s * (L / 2 - 0.05), 1.25, -0.56, -0.2);
+  }
+  const snow = new THREE.Mesh(new THREE.BoxGeometry(L, 0.05, 0.7), surface('snow', { object: true, scale: 1.2, sparkle: 0.6 })); snow.position.set(0, 0.91, 0.12); g.add(snow);
+  const face = rot || Math.PI; // rot 0: its back to the wall behind it, looking out over the lawn
+  g.position.set(x, y, z); g.rotation.y = face; B.scene.add(g);
+  B.oblock(x, z, L, 1.05, face, y, y + 0.92, false, 'wood');
+  B.oblock(x - Math.sin(face) * 0.52, z - Math.cos(face) * 0.52, L, 0.16, face, y, y + 1.75, true, 'wood');
 }
 
 // evergreen shrubs along the foot of the walls facing the two main quads and Abele Quad

@@ -3,10 +3,11 @@
 // gables and doorways follow the photograph of houses E and F from the clock tower lawn. The first
 // two floors of houses E and F can be walked through, with the third-floor corridor above.
 import * as THREE from 'three';
-import plan from './craven.json';
+import surveyed from './craven.json';
+import { audio } from '../../audio.js';
 import { surface } from '../../materials.js';
 import { mat, glow } from '../../models.js';
-import { G, frame, pickGlass, mullioned, crenels, buttress, octagon, chimney, gable, archWall, archBand, archFill, archPts, wallLantern } from './gothic.js';
+import { G, Batch, frame, pickGlass, mullioned, crenels, buttress, octagon, chimney, gable, archWall, archBand, archFill, archPts, wallLantern } from './gothic.js';
 
 export const UP = 1.5;                 // level of the terrace houses E and F stand on
 export const FLOOR = [0, UP + 0.96, UP + 4.16, UP + 7.36];
@@ -15,6 +16,35 @@ export const GATE = [-191.7, 200.6, -186.2, 205.2, 203.4]; // archway under room
 const E_DOOR = -198.87, F_DOOR = -223.45, FRONT = 210.4;
 // where the roofline changes height, long walls are split
 const BREAKS = [-200.5, -183.2, -165.3, -130.4, -121.4, -105.4];
+// The surveyed plan, loosened a little so that Fergs and his camera have room inside: the corridor is half a
+// metre wider (taken off the rooms behind it), F209 a metre wider (taken off F207), and the walls between the
+// corridor and the two common rooms are left out, because they are glass
+const zOut = (z) => (z < 215.6 || z > 219.6 ? z : z < 216.6 ? z + 0.5 : 217.1 + (z - 216.6) * 2.5 / 3);
+const COMMONS = [{ x0: -235.08, x1: -227.25, door: -228.5 }, { x0: -210.08, x1: -204.27, door: -206.6 }];
+const inCommons = (x0, x1) => COMMONS.some((c) => x0 > c.x0 - 0.05 && x1 < c.x1 + 0.03);
+const plan = { ...surveyed, walls: {}, doors: {}, clear: {}, partitions: {} };
+for (const f of [1, 2, 3]) {
+  const wide = (a, x = 1.0) => [a[0] + x, a[1], a[2] + x, a[3]];
+  plan.walls[f] = surveyed.walls[f].flatMap((w) => {
+    const [x0, z0, x1, z1] = w, shut = z0 > 215 && z1 < 216.8;
+    if (f === 1 && ((shut && inCommons(x0, x1)) || (z1 < 220.4 && ((x0 > -235 && x1 < -234.1) || (x0 > -209.95 && x1 < -209.25 && z1 < 220.3 && z1 - z0 < 0.2))))) return [];
+    if (f === 2 && z0 > 210.93 && z1 < 215.1) {
+      if (x0 === -229.92) return [wide(w)];
+      if (x0 >= -229.8 && x1 <= -228.6) return [];
+      if (x0 === -231.12) return [x1 > -230 ? [-230.2, z0, -228.92, z1] : wide(w, 0.92)];
+    }
+    return [w];
+  }).map(([a, b, c, d]) => [a, zOut(b), c, zOut(d)]);
+  if (f === 2) plan.walls[f].push([-229.95, 214.9, -228.6, 215.03]);
+  plan.doors[f] = surveyed.doors[f].filter(([x, z]) => !(f === 1 && z > 216 && inCommons(x, x))).map(([x, z, ...q]) => (q[3] === 'E205' ? [-190.5, 205.6, 'z', -1, 1.18, 'E205'] : [x, zOut(z), ...q])); // E205 is entered from the end of its corridor
+  plan.clear[f] = surveyed.clear[f].map(([n, a, b, c, d]) => (f === 2 && n === 'F209' ? [n, a, 210.96, -228.94, 213.54] : [n, f === 2 && n === 'F207' ? -228.77 : a, zOut(b), c, zOut(d)]));
+  // some gaps in the survey are only recesses with a wall right behind: their doors never open, and the
+  // room number goes to the real door next to them
+  const D = plan.doors[f], blind = ([x, z, ax, s]) => plan.walls[f].some((w) => (ax === 'z' ? w[0] < x + 0.2 && w[2] > x - 0.2 && w[1] < Math.max(z + s * 0.12, z + s * 0.75) && w[3] > Math.min(z + s * 0.12, z + s * 0.75) : w[1] < z + 0.2 && w[3] > z - 0.2 && w[0] < Math.max(x + s * 0.12, x + s * 0.75) && w[2] > Math.min(x + s * 0.12, x + s * 0.75)));
+  for (const d of D) d[6] = blind(d);
+  for (const d of D) if (d[6] && d[5]) { const n = D.filter((e) => !e[6] && !e[5] && e[1] === d[1] && Math.abs(e[0] - d[0]) < 2.6)[0]; if (n) { n[5] = d[5]; d[5] = ''; } }
+  plan.partitions[f] = surveyed.partitions[f].map(([a, b, c, d]) => [a, zOut(b), c, zOut(d)]);
+}
 const RINGS = plan.rings.map((r) => r.flatMap((a, i) => {
   const b = r[(i + 1) % r.length], d = b[0] - a[0];
   if (Math.abs(a[0] + 186.17) < 0.1 && Math.abs(b[0] + 186.17) < 0.1) return [a, [a[0], 205.2]]; // the archway's side and the wing behind it
@@ -65,7 +95,7 @@ export function buildCraven(B, T) {
       }
       solid(B, F, L, base, eave, ef, holes);
       for (const u of holes) entrance(B, T, F, u);
-      if (ef && m[0] < -184.2) lining(T, F, L, eave, holes, wins);
+      if (ef && m[0] < -184.2) lining(T, F, L, eave, holes, wins, [L + 0.3, -0.3].map((u) => { const q = F.at(u, 0, -0.3); return inside(q[0], q[2]) ? WALL : 0; }));
     }
     F.box(T, t, 0, L, eave - 0.14, eave - 0.02, 0, 0.1);
     // battlements where no roof comes down to the wall
@@ -79,9 +109,9 @@ export function buildCraven(B, T) {
       if (gate && f === 1) continue;
       if (f === 1 && DOORS.some((d) => Math.hypot(d[0] - x, d[1] - z) < 2.4)) continue;
       const stair = F.nz < -0.9 && (Math.abs(x + 198.6) < 1.1 || x < -232.4) && west(x);  // landing windows sit between the floors
-      const y = 0.96 + (f - 1) * ST + (stair ? -0.35 : 0.78), h = stair && x < -232 ? 2.1 : f === 1 ? 1.65 : 1.5;
-      if (y + h > eave - 0.05 && !(eave === 7.6)) { if (f === 3) dormer(T, F, u, eave, y, w, n, h); continue; }
-      mullioned(T, F, u, y, w, h, n, lit, { cusp: f === 1 });
+      const y = 0.96 + (f - 1) * ST + (stair ? -0.35 : 0.78), h = stair && x < -232 ? 2.45 : f === 1 ? 1.65 : 1.5;
+      if (y + h > eave - 0.05 && !(eave === 7.6)) { if (f === 3 && x > -233) dormer(T, F, u, eave, y, w, n, h); continue; }
+      mullioned(T, F, u, y, w, h, n, lit, { cusp: f === 1 && n > 2, transom: h > 2 ? 0.62 : 0 });
     }
   }
   roofs.forEach((r) => drawRoof(T, r));
@@ -118,10 +148,11 @@ function solid(B, F, L, base, eave, thin, holes) {
   put(u, L, 0, base + eave);
 }
 // plaster inside the outer walls of the walk-in houses, with the windows seen from the rooms
-function lining(T, F, L, eave, holes, wins) {
+// (`past`: how far it runs on at either end, to meet the next wall's plaster where the building turns outwards)
+function lining(T, F, L, eave, holes, wins, [e0, e1]) {
   const I = Object.assign(Object.create(Object.getPrototypeOf(F)), F, { x: F.x + F.rx * L - F.nx * WALL, z: F.z + F.rz * L - F.nz * WALL, rx: -F.rx, rz: -F.rz, nx: -F.nx, nz: -F.nz }), m = inner();
   const H = Math.max(eave, 7.4), hs = holes.map((u) => L - u).sort((a, b) => a - b).map((u) => [u, 1.5, 2.45]);
-  if (hs.length) archWall(T, I, m.white, 0, L, H, hs); else I.quad(T, m.white, 0, L, 0, H);
+  if (hs.length) archWall(T, I, m.white, -e0, L + e1, H, hs); else I.quad(T, m.white, -e0, L + e1, 0, H);
   for (const [f, x, z, nx, nz, w, n] of wins) {
     const u = L - ((x - F.x) * F.rx + (z - F.z) * F.rz), off = (x - F.x) * F.nx + (z - F.z) * F.nz;
     if (f === 3 || Math.abs(off) > 0.2 || u < 0.3 || u > L - 0.3 || nx * F.nx + nz * F.nz < 0.9) continue;
@@ -131,21 +162,22 @@ function lining(T, F, L, eave, holes, wins) {
     for (const yy of [y - 0.05, y + 0.7, y + 1.42]) I.box(T, m.frame, u - w / 2 - 0.05, u + w / 2 + 0.05, yy, yy + 0.05, 0, yy < y ? 0.14 : 0.05);
   }
 }
-// moulded limestone arch flush in the wall, oak door standing open, one stone step
+// moulded limestone arch flush in the wall, an oak door with a lantern above it, one stone step
 function entrance(B, T, F, u) {
   const t = G.trim(), w = 1.5, h = 2.45;
   archBand(T, F, t, u, 0, w, h, 0.12, -WALL, 0.05); archBand(T, F, t, u, 0, w + 0.24, h + 0.14, 0.14, 0, 0.12); archBand(T, F, t, u, 0, w + 0.52, h + 0.3, 0.1, 0, 0.2);
   F.box(T, t, u - 1.05, u + 1.05, 0, 0.08, 0, 1.0);
-  const h0 = F.at(u + w / 2, 0, -0.1), D = frame([h0[0], h0[2]], [h0[0] + F.nx * 0.96 + F.rx * 0.3, h0[2] + F.nz * 0.96 + F.rz * 0.3], F.y + 0.08);
-  const E = frame([D.at(1.45, 0)[0], D.at(1.45, 0)[2]], [D.x, D.z], D.y);
-  for (const [K, c] of [[D, 0.72], [E, 0.73]]) {
-    archFill(T, K, G.oak(), c, 0, w - 0.1, h - 0.1, 0.03);
-    for (const q of [-0.36, 0, 0.36]) K.box(T, G.iron(), c + q - 0.012, c + q + 0.012, 0.1, 1.9, 0.03, 0.045);
-    for (const q of [-0.18, 0.18]) K.quad(T, pickGlass('rect', () => 0, 1), c + q - 0.13, c + q + 0.13, 1.35, 1.95, 0.05);
-    K.box(T, G.iron(), c - 0.6, c + 0.6, 0.98, 1.06, 0.03, 0.1);
-  }
-  const p = D.at(0.72, 0); B.oblock(p[0], p[2], 1.4, 0.1, Math.atan2(-D.rz, D.rx), F.y, F.y + 2.3, false);
-  wallLantern(T, F, u - 1.5, 2.2);
+  // the leaf: oak boards with six leaded panes above, hung on the left and opening outwards
+  addDoor(B, { at: F.at(u - w / 2 + 0.02, 0, -0.2), y: F.y + 0.08, shut: Math.atan2(-F.rz, F.rx), swing: -1.75, w: w - 0.04, h: h - 0.1, name: 'the front door', build(g) {
+    const L = new Batch(), W = w - 0.04, c = W / 2;
+    for (const [K, k] of [[frame([0, 0.03], [W, 0.03]), 1], [frame([W, -0.03], [0, -0.03]), -1]]) {
+      archFill(L, K, G.oak(), c, 0, W, h - 0.1, 0);
+      for (const x of [-0.36, 0, 0.36]) { for (const y of [1.18, 1.56]) K.quad(L, pickGlass('rect', () => 0, 1), c + x - 0.14, c + x + 0.14, y, y + 0.33, 0.012); K.box(L, G.door(), c + x - 0.14, c + x + 0.14, 0.22, 0.95, 0, 0.02); }
+      K.box(L, G.iron(), c + k * 0.6 - 0.05, c + k * 0.6 + 0.05, 0.95, 1.2, 0, 0.05); K.box(L, G.iron(), c - 0.6, c + 0.6, 1.02, 1.08, 0.03, 0.08);
+    }
+    L.emit({ scene: g });
+  } });
+  wallLantern(T, F, u, h + 0.75);
 }
 function closedDoor(T, wins, x, z) {
   for (const ring of plan.rings) for (let i = 0; i < ring.length; i++) for (const F of [frame(ring[i], ring[(i + 1) % ring.length]), frame(ring[(i + 1) % ring.length], ring[i])]) {
@@ -195,7 +227,7 @@ function roofList() {
   ];
 }
 function drawRoof(T, r) {
-  const R = gable(T, r.w, r.top, { dir: r.dir, pitch: r.pitch, ends: r.ends, attic: false, finial: false });
+  const R = gable(T, r.w, r.top, { dir: r.dir, pitch: r.pitch, ends: r.ends, attic: false, finial: false, gutter: west((r.w[0] + r.w[2]) / 2) ? G.copper() : null });
   if (R.len > 22 && r.w[0] > -209) for (let u = 9; u < R.len - 6; u += 17) { const q = R.S.at(u, 0, -R.span / 2 + 1.2); chimney(T, q[0], q[2], r.top + R.rise * 0.55, r.top + R.rise + 1.2, R.alongX); }
 }
 // the pieces picked out by hand from the photograph
@@ -209,13 +241,14 @@ function details(T) {
   N.quad(T, G.iron(), m - 0.1, m + 0.1, 13.4, 14.4, 0.02); for (const q of [-0.17, 0.17]) N.box(T, t, m + q - 0.07, m + q + 0.07, 13.3, 14.5, 0, 0.05);
   const W = frame([-194.65, 205.2], [-194.65, 210.4], UP);
   W.box(T, s, 0, 0.7, 10, 11.2, -0.8, 0.02, true); W.box(T, t, -0.06, 0.76, 11.2, 11.34, -0.86, 0.1, true);
-  // lead boxes: flat dormers over the bay of house E and beside the end stair
-  for (const [x, w] of [[-207.95, 1.5], [-230.6, 1.5]]) {
+  // lead boxes: flat dormers over the bay of house E
+  for (const [x, w] of [[-207.95, 1.5]]) {
     const D = frame([x + w / 2 + 0.25, FRONT + 0.75], [x - w / 2 - 0.25, FRONT + 0.75], UP);
     D.box(T, G.lead(), 0, D.L, 7.3, 9.2, -2.2, 0); D.box(T, G.lead(), -0.12, D.L + 0.12, 9.2, 9.32, -2.3, 0.15, true); mullioned(T, D, D.L / 2, 7.95, w, 1.05, 2, lit);
   }
-  // lead downpipes and their hopper heads
-  for (const x of [-200.35, -211.15, -224.9]) { const K = frame([x + 1, FRONT], [x - 1, FRONT], UP); K.box(T, G.lead(), 0.94, 1.06, 0.1, 6.2, 0, 0.13); K.box(T, G.lead(), 0.82, 1.18, 6.2, 6.6, 0, 0.26); }
+  // copper downpipes and their hopper heads
+  for (const x of [-200.35, -211.15, -225.6, -228.95]) { const K = frame([x + 1, FRONT], [x - 1, FRONT], UP); K.box(T, G.copper(), 0.94, 1.06, 0.1, 6.2, 0, 0.13); K.box(T, G.copper(), 0.82, 1.18, 6.2, 6.6, 0, 0.26); }
+  T.box(s, -235.5, UP + 10.4, 212.9, -234.5, UP + 14.6, 214.5); T.box(t, -235.6, UP + 14.6, 212.8, -234.4, UP + 14.85, 214.6); // stack on the gable towards Crowell
   // chimneys: one round stack on the ridge between the houses, two broad square ones towards the arch
   const y = UP + 6.8 + 5.9;
   T.box(s, -210.4, y - 1.6, 214.7, -209.4, y + 0.9, 215.9); T.box(t, -210.5, y + 0.9, 214.6, -209.3, y + 1.05, 216);
@@ -263,19 +296,20 @@ function gateway(B, T) {
 // ================================================================ inside houses E and F
 let M_ = null;
 const inner = () => (M_ ||= {
-  white: surface('plaster', { color: '#f0efeb' }), brick: surface('ybrick', { color: '#ead9a8', scale: 0.95, variation: 0.12 }), ceil: surface('plaster', { color: '#f6f6f4', scale: 0.7 }),
+  white: mat('#efece2', { roughness: 0.9 }), brick: surface('ybrick', { color: '#ead9a8', scale: 0.95, variation: 0.12 }), ceil: mat('#f4f3ee', { roughness: 0.95 }),
   terrazzo: surface('marble', { color: '#d6d0c6', scale: 0.6, physical: { clearcoat: 0.7, clearcoatRoughness: 0.15 } }), tile: surface('marble', { color: '#b9c6c8', scale: 1.4 }),
   step: surface('marble', { color: '#6a6a6a', scale: 1 }), door: mat('#a97a48', { roughness: 0.55 }), frame: mat('#4a4d50', { roughness: 0.5 }),
+  boards: surface('oakfloor', { color: '#f0dcc0' }), pane: new THREE.MeshStandardMaterial({ color: '#cfe6ea', transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0.2, depthWrite: false, side: THREE.DoubleSide }), frost: new THREE.MeshStandardMaterial({ color: '#f2f8fa', transparent: true, opacity: 0.6, roughness: 0.8, depthWrite: false, side: THREE.DoubleSide }),
   blue: mat('#1f6f8f', { roughness: 0.6 }), strip: glow('#f4faff', 3), night: new THREE.MeshStandardMaterial({ color: '#141c2c', roughness: 0.12, metalness: 0.4 }), steel: mat('#9aa0a4', { roughness: 0.35, metalness: 0.7 }),
 });
-const CZ = [214.97, 216.33];                                    // the long corridor
+const CZ = [214.97, zOut(216.33)];                                    // the long corridor
 // stairs: [x of the up flight, x of the second flight], z of the half landing's edge and of the corridor end
 const STAIRS = {
   E: { x0: -199.77, x1: -197.48, z0: 210.95, zl: 212.45, z1: 214.9 },
   F: { x0: -235.1, x1: -232.8, z0: 210.95, zl: 211.95, z1: 214.63 },
 };
 const ENTRY = { x0: -224.27, x1: -222.6, z0: 210.95, z1: 214.5 };
-const AREA = [[-235.15, 210.95, -183.7, 219.66], [-209.3, 209.9, -206.5, 210.95], [-230.6, 219.66, -226.2, 221.3], [-214.8, 219.66, -210.4, 221.3], [-206.75, 219.66, -197.4, 224.1], [-194.1, 205.75, -186.7, 210.95]];
+const AREA = [[-235.15, 210.95, -183.7, 220.32], [-209.3, 209.9, -206.5, 210.95], [-230.6, 220.32, -226.2, 221.3], [-214.8, 220.32, -210.4, 221.3], [-206.75, 220.32, -197.4, 224.1], [-194.1, 205.75, -186.7, 210.95]];
 
 function houses(B) {
   const T = new (B._T.constructor)(), m = inner();
@@ -285,7 +319,7 @@ function houses(B) {
     ...(f > 1 ? Object.values(STAIRS).map((s) => (f === 3 ? [(s.x0 + s.x1) / 2, s.z0, s.x1, s.z1] : [s.x0, s.z0, s.x1, s.z1])) : []),
   ];
   for (const f of [1, 2, 3]) {
-    const y = FLOOR[f], areas = f === 3 ? [[-235.15, 210.95, -183.7, 219.66], [-194.1, 205.75, -186.7, 210.95]] : f === 2 ? [...AREA, [-191.15, 201.15, -186.75, 205.75]] : AREA;
+    const y = FLOOR[f], areas = f === 2 ? [...AREA, [-191.15, 201.15, -186.75, 205.75]] : AREA;
     // floors, cut round the stairwells
     for (const a of areas) for (const [x0, z0, x1, z1] of cut(a, holes(f))) { T.box(m.ceil, x0, y - 0.3, z0, x1, y - 0.02, z1); T.poly(m.terrazzo, [[x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0]]); B.block(x0, y - 0.3, z0, x1, y, z1, true, 'tile'); }
     B.zone(-235.2, 201, -183.6, 224.2, 'tile', y - 0.4, y + 2.6);
@@ -296,7 +330,7 @@ function houses(B) {
       const shaft = Object.values(STAIRS).some((s) => x1 > s.x0 - 0.8 && x0 < s.x1 + 0.8 && z1 > s.z0 && z0 < 215.1);
       if (f === 1 && inR([STAIRS.E.x0, 210.9, STAIRS.E.x1, 214.9], (x0 + x1) / 2, (z0 + z1) / 2)) continue; // the cupboard under the stair
       if (f === 1 && inR([-235.2, 210.9, -232.85, 214.9], (x0 + x1) / 2, (z0 + z1) / 2)) continue;
-      if (f === 3 && !shaft) { z0 = Math.max(z0, 214.75); z1 = Math.min(z1, 216.6); if (z1 - z0 < 0.03) continue; }
+      if (f === 3 && !shaft) { z0 = Math.max(z0, 214.75); z1 = Math.min(z1, 217.1); if (z1 - z0 < 0.03) continue; }
       const hall = (z1 > CZ[0] - 0.12 && z1 < CZ[0] + 0.1) || (z0 > CZ[1] - 0.12 && z0 < CZ[1] + 0.1);
       const low = f === 1 && x1 > -224.8 && x0 < -222.2 && z0 < 214.9 || f === 1 && x1 > -200.7 && x0 < -196.6 && z0 < 214.9;
       const y0 = low ? UP : y, top = y + CEIL;
@@ -310,19 +344,21 @@ function houses(B) {
       if (hall && z0 < 215) T.poly(m.brick, [[x0, y0, z1 + 0.006], [x1, y0, z1 + 0.006], [x1, top, z1 + 0.006], [x0, top, z1 + 0.006]]);
       else if (hall) T.poly(m.brick, [[x1, y0, z0 - 0.006], [x0, y0, z0 - 0.006], [x0, top, z0 - 0.006], [x1, top, z0 - 0.006]]);
     }
-    for (const [x0, z0, x1, z1] of plan.partitions[f]) if (f < 3 && z0 > 216.5) { const e = 0.02; box(m.steel, x0 - e, y + 0.1, z0 - e, x1 + e, y + 2, z1 + e, { occlude: false }); }
+    for (const [x0, z0, x1, z1] of plan.partitions[f]) if (f < 3 && z0 > 216.5 && !(z1 - z0 < 0.02 && Math.abs(x1 - x0 - 1.04) < 0.03)) { // (those are the heaters under the windows)
+      const e = 0.02; box(m.steel, x0 - e, y + 0.1, z0 - e, x1 + e, y + 2, z1 + e, { occlude: false }); }
     doorways(B, T, f, box);
     lights(B, T, f);
   }
   // third floor: rooms stay shut, so close the wing corridor and the way through to house D
   const y3 = FLOOR[3];
   box(m.white, -191.2, y3, 214.8, -189.7, y3 + CEIL, 214.97); box(m.door, -190.95, y3, 214.97, -189.95, y3 + 2.1, 215.0, { solid: false });
-  for (const f of [1, 3]) { box(m.white, f === 1 ? -185.3 : -184, FLOOR[f], CZ[0], f === 1 ? -185.1 : -183.8, FLOOR[f] + CEIL, CZ[1]); box(m.door, f === 1 ? -185.36 : -184.06, FLOOR[f], 215.15, f === 1 ? -185.3 : -184, FLOOR[f] + 2.1, 216.15, { solid: false }); }
-  T.box(m.ceil, -235.15, y3 + CEIL, 213.75, -183.7, y3 + CEIL + 0.15, 217);
+  for (const f of [1, 3]) { box(m.white, f === 1 ? -185.3 : -184, FLOOR[f], CZ[0], f === 1 ? -185.1 : -183.8, FLOOR[f] + CEIL, CZ[1]); box(m.door, f === 1 ? -185.36 : -184.06, FLOOR[f], 215.4, f === 1 ? -185.3 : -184, FLOOR[f] + 2.1, 216.4, { solid: false }); }
+  T.box(m.ceil, -235.15, y3 + CEIL, 213.75, -183.7, y3 + CEIL + 0.15, 217.5);
   B.block(-235.15, y3 + CEIL, 210.95, -183.7, y3 + CEIL + 0.3, 219.6, true);
   box(m.ceil, -191.15, FLOOR[2] + CEIL, 201.15, -186.75, FLOOR[3] - 0.02, 205.2); // ceiling of room E205
   stairs(B, T, box);
   entries(B, T, box);
+  for (const c of COMMONS) glazing(B, T, box, c);
   furnishRooms(B, T, box);
   T.emit(B);
 }
@@ -366,19 +402,70 @@ function sign(text, w, h, bg, fg, px = 64) {
   const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
   return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tx, roughness: 0.5 }));
 }
-// every door off the corridors: a steel frame, a lintel, an oak leaf and the room number beside it
+// every door off the corridors: a steel frame, a lintel, an oak leaf (shut until Fergs opens it) and the room number beside it
 function doorways(B, T, f, box) {
   const m = inner(), y = FLOOR[f];
-  for (const [x, z, ax, side, w, name] of plan.doors[f]) {
+  for (const [x, z, ax, side, w, name, blind] of plan.doors[f]) {
     if (f === 3 && ax === 'x') continue;
     const r = w / 2, along = ax === 'z', t = 0.09, P = (u, d) => (along ? [x + u, z + d * side] : [x + d * side, z + u]);
     const slab = (mt, u0, u1, d0, d1, y0, y1, o) => { const a = P(u0, d0), b = P(u1, d1); box(mt, Math.min(a[0], b[0]), y0, Math.min(a[1], b[1]), Math.max(a[0], b[0]), y1, Math.max(a[1], b[1]), o); };
     slab(along ? m.brick : m.white, -r, r, -t, t, y + 2.12, y + CEIL);
     for (const s of [-1, 1]) slab(m.frame, s * r - 0.03, s * r + 0.03, -t - 0.02, t + 0.02, y, y + 2.12, { solid: false });
-    const shut = f === 3 || (name && !plan.clear[f].some((c) => c[0] === name) && !/T$/.test(name));
-    if (shut) slab(m.door, -r, r, -0.03, 0.03, y, y + 2.12); else if (name) slab(m.door, r - 0.05, r, t, t + w * 0.92, y, y + 2.1, { occlude: false });
+    if (f === 3 || blind) slab(m.door, -r, r, -0.03, 0.03, y, y + 2.12);
+    else if (x < -185 && !(f === 1 && x === -191.07)) { // (not the way into the lawn wing, nor to house D)
+      const h = P(r - 0.03, 0), away = P(-r, 0), into = P(r - 0.03, 1), a = Math.atan2(-(away[1] - h[1]), away[0] - h[0]), o = Math.atan2(-(into[1] - h[1]), into[0] - h[0]);
+      addDoor(B, { at: [h[0], 0, h[1]], y, shut: a, swing: Math.atan2(Math.sin(o - a), Math.cos(o - a)), w: w - 0.06, h: 2.1, name: name.replace(/T$/, '') || 'the door', build: (g) => leaf(g, w - 0.06, m.door) });
+    }
     if (name) { const g = sign(name, 0.3, 0.17, '#1f6f9a', '#ffffff', 72), q = P(-r - 0.28, -t - 0.012); g.position.set(q[0], y + 1.5, q[1]); g.rotation.y = along ? (side > 0 ? Math.PI : 0) : side > 0 ? -Math.PI / 2 : Math.PI / 2; B.scene.add(g); }
   }
+}
+// ---------------------------------------------------------------- doors that open
+// A leaf hung at `at`, reaching along its own +x: turned to `shut` when closed and by `swing` more when open.
+function addDoor(B, { at, y, shut, swing, w, h, name, glass = false, build }) {
+  const g = new THREE.Group(); build(g);
+  g.position.set(at[0], y, at[2]); g.rotation.y = shut;
+  const mid = (a) => [at[0] + Math.cos(a) * w / 2, at[2] - Math.sin(a) * w / 2], block = (a, occlude) => { const p = mid(a); B.oblock(p[0], p[1], w, 0.08, a, y - 0.05, y + h, occlude, 'wood'); return B.colliders.at(-1); };
+  const [cx, cz] = mid(shut), D = { cx, cz, y, name, open: false, k: 0, closed: block(shut, !glass), ajar: block(shut + swing, false) };
+  D.ajar.off = true;
+  D.toggle = () => { D.open = !D.open; D.closed.off = D.open; D.ajar.off = !D.open; audio.door(); };
+  g.userData.update = (t, dt) => { const to = D.open ? 1 : 0; if (D.k === to) return; D.k += Math.sign(to - D.k) * Math.min(Math.abs(to - D.k), dt * 2.6); g.rotation.y = shut + swing * D.k * D.k * (3 - 2 * D.k); };
+  B.scene.add(g); B.animated.push(g);
+  if (!B._doors) { // one prompt for all of them: the nearest door, preferring the one Fergs is facing
+    B._doors = [];
+    const pick = (l) => {
+      let best = null, bd = 1.5;
+      for (const d of B._doors) {
+        if (Math.abs(l.pos.y - d.y) > 0.8) continue;
+        const dx = d.cx - l.pos.x, dz = d.cz - l.pos.z, r = Math.hypot(dx, dz); if (r > 1.35) continue;
+        const s = r - 0.35 * (dx * Math.sin(l.yaw) + dz * Math.cos(l.yaw)) / (r || 1);
+        if (s < bd) { bd = s; best = d; }
+      }
+      return best;
+    };
+    B.interactables.push({ prompt(l) { const d = pick(l); return d && `🚪 Press <kbd>E</kbd> to ${d.open ? 'close' : 'open'} ${d.name}`; }, act(l) { pick(l)?.toggle(); } });
+  }
+  B._doors.push(D);
+}
+const slabMesh = (g, mt, x0, x1, y0, y1, d) => { const o = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, d), mt); o.position.set((x0 + x1) / 2, (y0 + y1) / 2, 0); o.castShadow = !mt.transparent; o.receiveShadow = true; g.add(o); };
+function leaf(g, w, mt) { slabMesh(g, mt, 0, w, 0.01, 2.1, 0.045); slabMesh(g, inner().steel, w - 0.19, w - 0.06, 1.0, 1.04, 0.16); slabMesh(g, inner().steel, w - 0.1, w - 0.05, 0.92, 1.12, 0.06); }
+// A common room's front: panes from floor to ceiling in dark steel, with a glass door
+function glazing(B, T, box, { x0, x1, door }) {
+  const m = inner(), y = FLOOR[1], z = CZ[1], r = 0.5, top = 2.55, o = { occlude: false };
+  const bar = (a, b, y0, y1, d = 0.04) => T.box(m.frame, a, y + y0, z - d, b, y + y1, z + d);
+  box(m.white, x0, y + top, z - 0.08, x1, y + CEIL, z + 0.08); bar(x0, x1, top - 0.07, top, 0.05);
+  for (const [a, b] of [[x0, door - r], [door + r, x1]]) {
+    const n = Math.max(1, Math.round((b - a) / 1.25));
+    bar(a, b, 0, 0.08); for (let i = 0; i <= n; i++) { const x = a + (b - a) * i / n; bar(x - 0.025, x + 0.025, 0, top); }
+    const F = frame([a, z], [b, z], y); F.quad(T, m.pane, 0, F.L, 0.08, top); F.quad(T, m.frost, 0, F.L, 0.95, 1.1, 0.004);
+    B.block(a, y, z - 0.05, b, y + CEIL, z + 0.05, false, 'tile');
+  }
+  bar(door - r, door + r, 2.12, 2.18); frame([door - r, z], [door + r, z], y).quad(T, m.pane, 0, 2 * r, 2.18, top); B.block(door - r, y + 2.12, z - 0.05, door + r, y + CEIL, z + 0.05, false);
+  addDoor(B, { at: [door + r - 0.03, 0, z], y, shut: Math.PI, swing: Math.PI / 2, w: 2 * r - 0.06, h: 2.1, name: 'the common room', glass: true, build(g) {
+    const w = 2 * r - 0.06, k = 0.05; slabMesh(g, m.pane, k, w - k, k, 2.1 - k, 0.012);
+    for (const q of [[0, k, 0.01, 2.1], [w - k, w, 0.01, 2.1], [k, w - k, 0.01, 0.1], [k, w - k, 2.04, 2.1]]) slabMesh(g, m.frame, ...q, 0.05);
+    slabMesh(g, m.steel, w - 0.14, w - 0.11, 0.8, 1.4, 0.14);
+  } });
+  const g = sign('COMMON ROOM', 1.1, 0.2, '#1f7ea0', '#ffffff', 30); g.position.set(door, y + top + 0.17, z - 0.09); g.rotation.y = Math.PI; B.scene.add(g);
 }
 function lights(B, T, f) {
   const m = inner(), y = FLOOR[f] + CEIL, zc = (CZ[0] + CZ[1]) / 2;
@@ -425,35 +512,61 @@ function entries(B, T, box) {
 }
 
 // ---------------------------------------------------------------- furniture
-import { bed, table, shelf, sofa, rug, furnish, M } from '../common.js';
+import { twinBed, desk, television, table, sofa, rug, furnish, M } from '../common.js';
+// the rooms are boarded; corridors, stairs and common rooms are terrazzo
+const BOARDS = {
+  1: [[-232.68, 210.95, -224.5, 214.92], [-222.62, 210.95, -200.3, 214.92], [-218.4, 216.9, -210.9, 221.25], [-196.8, 210.95, -191.8, 214.92], [-190.3, 210.95, -185.2, 214.92], [-196.7, 216.9, -185.2, 220.3], [-194.1, 205.9, -186.7, 210.8]],
+  2: [[-232.68, 210.95, -200.3, 214.92], [-235.1, 216.9, -226.9, 221.25], [-220, 216.9, -203, 221.25], [-196.8, 210.95, -191.3, 214.92], [-189.6, 210.95, -183.7, 214.92], [-196.7, 216.9, -183.7, 220.3], [-193.8, 206.7, -191.3, 210.8], [-189.6, 206.7, -186.7, 210.8]],
+};
 function furnishRooms(B, T, box) {
-  const m = inner(), cols = ['#7a1a2a', '#1f4a6a', '#2e5a34', '#5a2a6a', '#c8a030', '#8e2430', '#283593'];
+  const m = inner(), cols = ['#7a1a2a', '#1f4a6a', '#2e5a34', '#5a2a6a', '#b08a28', '#3a4a5a', '#283593'];
+  for (const f of [1, 2]) for (const r of BOARDS[f]) for (const a of AREA) {
+    const [x0, z0, x1, z1] = [Math.max(r[0], a[0]), Math.max(r[1], a[1]), Math.min(r[2], a[2]), Math.min(r[3], a[3])], y = FLOOR[f] + 0.006; if (x1 - x0 < 0.1 || z1 - z0 < 0.1) continue;
+    T.poly(m.boards, [[x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0]]); B.zone(x0, z0, x1, z1, 'wood', FLOOR[f] - 0.4, FLOOR[f] + 2.6);
+  }
   let k = 0;
   for (const f of [1, 2]) for (const [name, x0, z0, x1, z1] of plan.clear[f]) {
     const y = FLOOR[f], w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; k++;
     const l = new THREE.PointLight('#ffe2b8', 2.4, 7, 1.6); l.position.set(cx, y + CEIL - 0.45, cz); B.scene.add(l);
-    T.box(m.strip, cx - 0.3, y + CEIL - 0.04, cz - 0.3, cx + 0.3, y + CEIL - 0.01, cz + 0.3);
+    T.box(m.strip, cx - Math.min(0.65, w / 3), y + CEIL - 0.08, cz - 0.09, cx + Math.min(0.65, w / 3), y + CEIL - 0.01, cz + 0.09);
     if (/T$/.test(name)) { T.poly(m.tile, [[x0, y + 0.01, z1], [x1, y + 0.01, z1], [x1, y + 0.01, z0], [x0, y + 0.01, z0]]); continue; }
-    if (name === 'F209') continue; // kept clear for the tree, dressed below
-    const north = cz < 215, zw = north ? z0 : z1, s = north ? 1 : -1;        // the window side
+    if (name === 'F209') continue; // furnished below
+    // twin beds with their heads to the window wall and desks along the sides, never in the way of the door
+    const north = cz < 215, zw = north ? z0 : z1, s = north ? 1 : -1;
+    const ways = plan.doors[f].map(([x, z, ax, side]) => (ax === 'z' ? [x - 0.6, Math.min(z, z + side * 1.5), x + 0.6, Math.max(z, z + side * 1.5)] : [Math.min(x, x + side * 1.3), z - 0.6, Math.max(x, x + side * 1.3), z + 0.6]));
+    const taken = [...ways], fits = (a, b, hw, hd) => { const q = [a - hw, b - hd, a + hw, b + hd]; if (q[0] < x0 - 0.02 || q[2] > x1 + 0.02 || q[1] < z0 - 0.02 || q[3] > z1 + 0.02 || taken.some((e) => q[0] < e[2] && q[2] > e[0] && q[1] < e[3] && q[3] > e[1])) return false; taken.push(q); return true; };
     furnish(B, (F) => {
-      bed(F, x0 + 0.85, zw + s * 1.15, north ? 0 : Math.PI, cols[k % 7]);
-      if (w > 3.9) bed(F, x1 - 0.85, zw + s * 1.15, north ? 0 : Math.PI, cols[(k + 3) % 7]); else if (w > 2.7) table(F, x1 - 0.35, zw + s * 0.7, 0.6, 1.2);
-      if (d > 3) rug(F, cx, cz, Math.min(1.6, w * 0.45), 1.5, ['#6a2a2a', '#2a4a6a', '#4a6a3a'][k % 3]);
+      const bedAt = (x, c) => { if (fits(x, zw + s * 1.1, 0.52, 1.06)) twinBed(F, x, zw + s * 1.1, north ? 0 : Math.PI, c); };
+      const deskAt = (side, a) => { const x = side < 0 ? x0 + 0.33 : x1 - 0.33; if (fits(x, zw + s * a, 0.31, 0.61)) desk(F, x, zw + s * a, -side * Math.PI / 2); };
+      bedAt(x0 + 0.56, cols[k % 7]); if (w > 3.3) bedAt(x1 - 0.56, cols[(k + 3) % 7]); else if (w > 2.5) deskAt(1, 0.75);
+      for (const side of [-1, 1]) deskAt(side, 2.85);
+      if (w > 3 && d > 3) rug(F, cx, zw + s * 1.5, Math.min(1.5, w - 2.4), 1.6, ['#6a2a2a', '#2a4a6a', '#4a6a3a'][k % 3]);
     }, 0, y, 0);
   }
-  // F209: one bed under the window, the tree in the corner beside it
+  // F209, as in its photograph: a navy bed along the left wall with its head to the window, storage cubes at
+  // its foot, a cabinet beside it and the desk on the right. The tree stands under the window between them.
   const [, x0, z0, x1] = treeRoom, y = FLOOR[2];
-  furnish(B, (F) => { bed(F, x1 - 0.85, z0 + 1.15, 0, '#1f4a6a'); }, 0, y, 0);
-  B.lights(new THREE.Vector3(x0 + 0.1, y + 2.6, z0 + 0.2), new THREE.Vector3(x1 - 0.1, y + 2.6, z0 + 0.2), 12, 0.25);
-  // the two commons rooms, with their kitchens along the end wall
-  const y1 = FLOOR[1], counter = (a, b, c, d) => { box(M.wood('#d8c8b0'), a, y1, b, c, y1 + 0.88, d, { occlude: false }); T.box(m.terrazzo, a - 0.03, y1 + 0.88, b - 0.03, c + 0.03, y1 + 0.93, d + 0.03); };
-  counter(-234.95, 216.95, -234.35, 220.1 - 0.5); counter(-232.7, 217.9, -231.8, 219.6);       // F kitchen and island
-  counter(-209.2, 217, -208.6, 219.5); counter(-206.9, 218.2, -206, 219.6);                    // E kitchen and island
   furnish(B, (F) => {
-    sofa(F, -229.4, 218.2, Math.PI / 2, '#2e5a74'); table(F, -227.7, 218.4, 0.8, 1.2); rug(F, -228, 218.4, 2.6, 2.4, '#4a6a5a');
-    sofa(F, -204, 221.6, 0, '#2e5a74'); table(F, -204, 222.9, 1.2, 0.7); rug(F, -204, 222.6, 2, 2, '#6a5a3a');
+    twinBed(F, x0 + 0.56, z0 + 1.1, 0, '#1f3f6e'); desk(F, x1 - 0.33, z0 + 1.75, -Math.PI / 2); rug(F, -230.6, z0 + 2.2, 1.1, 1.0, '#2f5fa8');
+    const black = mat('#17181b', { roughness: 0.8 }), grey = M.fabric('#7f8f9c');
+    F.box(x0 + 0.4, 0, z0 + 2.42, 0.76, 0.42, 0.38, black); F.box(x0 + 0.4, 0.42, z0 + 2.42, 0.42, 0.32, 0.36, grey);
+    F.box(x0 + 1.3, 0, z0 + 0.24, 0.38, 0.6, 0.4, mat('#ece8de', { roughness: 0.5 })); F.box(x0 + 1.3, 0.6, z0 + 0.2, 0.18, 0.09, 0.05, glow('#3a8aff', 1.2), { collide: false });
+    F.box(-229.56, 0, 213.86, 1.26, 2.1, 0.03, inner().door);
+  }, 0, y, 0);
+  B.lights(new THREE.Vector3(x0 + 0.1, y + 2.6, z0 + 0.2), new THREE.Vector3(x1 - 0.1, y + 2.6, z0 + 0.2), 12, 0.25);
+  // The common rooms: a kitchen along the end wall, and a sofa in front of the television
+  const y1 = FLOOR[1], cream = mat('#e9e4d8', { roughness: 0.5 }), dark = mat('#1a1c1f', { roughness: 0.3 });
+  const kitchen = (x, za, zb) => { // against a wall at x, facing +x: fridge, then a counter with sink and hob, cupboards above
+    box(m.steel, x, y1, za, x + 0.68, y1 + 1.8, za + 0.72, { occlude: false }); T.box(dark, x + 0.68, y1 + 1.15, za + 0.01, x + 0.69, y1 + 1.17, za + 0.71); T.box(dark, x + 0.68, y1 + 1.25, za + 0.08, x + 0.72, y1 + 1.6, za + 0.11);
+    const a = za + 0.76; box(cream, x, y1, a, x + 0.6, y1 + 0.88, zb, { occlude: false }); T.box(m.step, x, y1 + 0.88, a, x + 0.64, y1 + 0.92, zb);
+    T.box(cream, x, y1 + 1.45, a, x + 0.35, y1 + 2.2, zb); for (let z = a; z < zb - 0.2; z += 0.5) { T.box(dark, x + 0.6, y1 + 0.1, z, x + 0.605, y1 + 0.86, z + 0.012); T.box(dark, x + 0.35, y1 + 1.45, z, x + 0.355, y1 + 2.2, z + 0.012); }
+    const c = a + 0.55, h = zb - 0.5; T.box(m.steel, x + 0.12, y1 + 0.92, c - 0.28, x + 0.52, y1 + 0.93, c + 0.28); T.box(m.steel, x + 0.08, y1 + 0.92, c - 0.015, x + 0.11, y1 + 1.2, c + 0.015); T.box(m.steel, x + 0.08, y1 + 1.18, c - 0.015, x + 0.28, y1 + 1.21, c + 0.015);
+    T.box(dark, x + 0.08, y1 + 0.92, h - 0.3, x + 0.56, y1 + 0.93, h + 0.3); T.box(dark, x + 0.6, y1 + 0.2, h - 0.28, x + 0.61, y1 + 0.75, h + 0.28);
+  };
+  kitchen(-234.94, 217.15, 220.15); kitchen(-209.92, 217.15, 220.1);
+  furnish(B, (F) => {
+    television(F, -227.2, 219.3, -Math.PI / 2); sofa(F, -230.7, 219.3, Math.PI / 2, '#2e5a74'); table(F, -229.3, 219.3, 0.55, 1.0); rug(F, -229.3, 219.3, 2.2, 2.2, '#4a6a5a');
+    television(F, -205.1, 223.2, Math.PI); sofa(F, -205.1, 220.3, 0, '#2e5a74'); table(F, -205.1, 221.6, 1.0, 0.55); rug(F, -205.1, 221.6, 2.2, 2.0, '#6a5a3a');
   }, 0, y1, 0);
-  for (const [x, z] of [[-229, 218.4], [-233, 218.4], [-204, 221.8]]) { const l = new THREE.PointLight('#ffe6c0', 3, 8, 1.5); l.position.set(x, y1 + 2.4, z); B.scene.add(l); }
-  void shelf;
+  for (const [x, z] of [[-229.2, 218.9], [-233, 218.6], [-205.2, 221.2], [-207.8, 218.6]]) { const l = new THREE.PointLight('#ffe6c0', 3.4, 8, 1.5); l.position.set(x, y1 + 2.4, z); B.scene.add(l); T.box(m.strip, x - 0.5, y1 + CEIL - 0.06, z - 0.09, x + 0.5, y1 + CEIL - 0.01, z + 0.09); }
 }

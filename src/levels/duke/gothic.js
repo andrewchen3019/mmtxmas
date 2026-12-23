@@ -275,7 +275,7 @@ export function gable(T, [x0, z0, x1, z1], eave, o = {}) {
   for (const F of [S, N]) {
     const p = (u, y, w) => F.at(u, y, w), dy = ov * (rise / (span / 2));
     T.poly(slate, [p(0.3, -dy, ov), p(len - 0.3, -dy, ov), p(len - 0.3, rise, -span / 2), p(0.3, rise, -span / 2)]);
-    F.box(T, G.lead(), 0.3, len - 0.3, -dy - 0.02, -dy + 0.12, ov - 0.05, ov + 0.12); // gutter
+    F.box(T, o.gutter || G.lead(), 0.3, len - 0.3, -dy - 0.02, -dy + 0.12, ov - 0.05, ov + 0.12); // gutter
   }
   const E = alongX ? [frame([x0, z0], [x0, z1], eave), frame([x1, z1], [x1, z0], eave)] : [frame([x1, z0], [x0, z0], eave), frame([x0, z1], [x1, z1], eave)];
   E.forEach((F, i) => {

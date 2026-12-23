@@ -76,7 +76,7 @@ temperature, weather, guards and the briefing). Press **Start sneaking** when yo
 | `Shift` | Sneak. Guards notice you from less far away, and you can't be seen at all while sneaking inside a bush |
 | Left click or `F` | Fire the Jolly Blaster at the aiming mark (hold to keep firing). The mark turns red when it is on a bear |
 | `Space` | Jump |
-| `E` | Place the present under the tree |
+| `E` | Place the present under the tree. Also opens and closes doors and works the lifts |
 | `Q` | Go back to the sleigh |
 | `G` | Change graphics quality (works on the sleigh too) |
 
@@ -113,8 +113,9 @@ temperature, weather, guards and the briefing). Press **Start sneaking** when yo
    street-level panoramas. The tree is in a second-floor dorm
    room in House F of the Craven quad: walk down the long quad towards the clock tower, climb the steps
    to the raised lawn, go in through the gothic doorway marked F on the left and take the stairs at the
-   far end of the corridor. Craven follows its floor plans (`tools/gen_craven.py` turns the plan PDF into
-   `src/levels/duke/craven.json`); the first two floors of houses E and F can be explored.
+   far end of the corridor. Every door is shut until Fergs opens it (`E`). Craven follows its floor plans (`tools/gen_craven.py` turns the plan PDF into
+   `src/levels/duke/craven.json`); the first two floors of houses E and F can be explored. The corridor and room F209 are
+   deliberately roomier than the plans (see the top of `craven.js`), so Fergs and the camera have space.
 3. **Big Lion's Volcano Observatory.** Climb the volcano. Rivers of lava run round it in carved channels,
    with rafts of dark crust drifting and cracking open over the glowing melt, and the
    crater and the hottest pools erupt in lava fountains. Cross on railed stair-bridges or jump the stepping
