@@ -91,23 +91,41 @@ export function verdure(s = 1) {
     for (let y = 0; y < h; y += 2) { g.fillStyle = 'rgba(0,0,0,.09)'; g.fillRect(0, y, w, 1); }
   })));
 }
-// Dark varnished oils: glen landscapes (even) and sitters (odd)
-export function oil(s = 0) {
-  return once('oil' + s, () => new THREE.MeshPhysicalMaterial({ roughness: 0.7, clearcoat: 0.08, clearcoatRoughness: 0.5, map: paint(320, 256, (g, w, h) => {
+// The pictures in the gilt frames are files, public/paintings/<id>.jpg, so that anyone can hang their own. A file of
+// any shape and size will do: it is trimmed to the frame. If it is missing, the old painted scene `s` hangs there.
+export function picture(id, fw, fh, s) {
+  return once('picture' + id, () => {
+    const k = 1024 / Math.max(fw, fh), c = document.createElement('canvas'); c.width = Math.round(fw * k); c.height = Math.round(fh * k);
+    const g = c.getContext('2d'); g.fillStyle = '#2a2013'; g.fillRect(0, 0, c.width, c.height);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    const img = new Image();
+    img.onload = () => {
+      const z = Math.max(c.width / img.width, c.height / img.height), w = img.width * z, h = img.height * z;
+      g.imageSmoothingQuality = 'high'; g.drawImage(img, (c.width - w) / 2, (c.height - h) / 2, w, h); t.needsUpdate = true;
+    };
+    img.onerror = () => { g.drawImage(oil(s), 0, 0, c.width, c.height); t.needsUpdate = true; };
+    img.src = `${import.meta.env.BASE_URL}paintings/${id}.jpg`;
+    return new THREE.MeshPhysicalMaterial({ roughness: 0.7, clearcoat: 0.08, clearcoatRoughness: 0.5, map: t });
+  });
+}
+// Dark varnished oils: glen landscapes (even) and sitters (odd), drawn `k` times their size
+export function oil(s = 0, k = 1) {
+  return once(`oil${s}/${k}`, () => paint(320 * k, 256 * k, (g, w, h) => {
+    w /= k; h /= k; g.scale(k, k);
     const R = rng(s * 577 + 21);
     if (s % 2) {
       const b = g.createRadialGradient(w * 0.4, h * 0.35, 8, w / 2, h / 2, w * 0.6); b.addColorStop(0, '#5a452c'); b.addColorStop(1, '#120b06'); g.fillStyle = b; g.fillRect(0, 0, w, h);
-      g.filter = 'blur(2px)'; const E = (c, x, y, a, b2, r = 0) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, a, b2, r, 0, 7); g.fill(); }, cx = w / 2 + 4, cy = h * 0.36, hair = ['#2b1a0f', '#8d8578', '#4a2c16'][s % 3];
+      g.filter = `blur(${2 * k}px)`; const E = (c, x, y, a, b2, r = 0) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, a, b2, r, 0, 7); g.fill(); }, cx = w / 2 + 4, cy = h * 0.36, hair = ['#2b1a0f', '#8d8578', '#4a2c16'][s % 3];
       E(['#191517', '#321214', '#161d26'][s % 3], w / 2, h * 1.05, 84, 118); E('#2a2220', w / 2 - 44, h * 0.98, 26, 80, 0.25); // coat
       E(hair, cx, cy - 4, 30, 37); g.fillStyle = '#6d4630'; g.fillRect(cx - 12, cy + 18, 24, 32); // hair, neck
       const f = g.createRadialGradient(cx - 9, cy - 5, 2, cx, cy + 3, 36); f.addColorStop(0, '#d2a47a'); f.addColorStop(0.55, '#a87350'); f.addColorStop(1, '#4b2c1a'); g.fillStyle = f; g.beginPath(); g.ellipse(cx, cy + 4, 21, 28, 0, 0, 7); g.fill();
       E(hair, cx + 3, cy - 21, 23, 11, 0.15); g.fillStyle = '#cfc4aa'; g.beginPath(); g.moveTo(cx - 17, cy + 43); g.lineTo(cx + 17, cy + 43); g.lineTo(cx, cy + 88); g.fill(); E('#1a1412', cx, cy + 46, 13, 5); // linen and cravat
-      g.filter = 'blur(1.2px)'; for (const q of [-8, 8]) { E('rgba(50,26,14,.75)', cx + q, cy + 1, 5, 2.6); E('rgba(70,38,20,.7)', cx + q, cy - 5, 6, 1.4); } E('rgba(90,48,28,.6)', cx + 3, cy + 9, 2.5, 7); E('rgba(110,45,34,.8)', cx, cy + 20, 7, 1.8); if (s % 3) { E(hair, cx - 18, cy + 12, 4, 13); E(hair, cx + 18, cy + 12, 4, 13); } g.filter = 'none';
+      g.filter = `blur(${1.2 * k}px)`; for (const q of [-8, 8]) { E('rgba(50,26,14,.75)', cx + q, cy + 1, 5, 2.6); E('rgba(70,38,20,.7)', cx + q, cy - 5, 6, 1.4); } E('rgba(90,48,28,.6)', cx + 3, cy + 9, 2.5, 7); E('rgba(110,45,34,.8)', cx, cy + 20, 7, 1.8); if (s % 3) { E(hair, cx - 18, cy + 12, 4, 13); E(hair, cx + 18, cy + 12, 4, 13); } g.filter = 'none';
     } else {
       const b = g.createLinearGradient(0, 0, 0, h); b.addColorStop(0, '#5d5a4a'); b.addColorStop(0.45, '#d0ab6c'); b.addColorStop(0.5, '#5a5036'); b.addColorStop(1, '#1c170d'); g.fillStyle = b; g.fillRect(0, 0, w, h);
       for (const [y, c, a] of [[0.42, '#6e6a5a', 32], [0.52, '#4a4630', 20], [0.72, '#2a2613', 10]]) { g.fillStyle = c; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 8) g.lineTo(x, h * y + Math.sin(x * 0.021 + s + y * 30) * a + R() * 5); g.lineTo(w, h); g.fill(); }
       g.fillStyle = 'rgba(230,205,150,.65)'; g.beginPath(); g.ellipse(w * 0.5, h * 0.68, 78, 7, 0, 0, 7); g.fill();
     }
     for (let i = 0; i < 700; i++) { g.strokeStyle = R() < 0.5 ? 'rgba(0,0,0,.1)' : 'rgba(255,220,160,.07)'; g.beginPath(); const x = R() * w, y = R() * h; g.moveTo(x, y); g.lineTo(x + R() * 16, y + R() * 5); g.stroke(); }
-  }) }));
+  }).image);
 }

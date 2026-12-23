@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Kit, X, Z, PF, F1, EH } from './balintore/kit.js';
 import { buildExterior } from './balintore/exterior.js';
 import { buildInterior } from './balintore/interior.js';
+import { PAINTINGS } from './balintore/furniture.js';
 
 export { PF, F1, EH };
 // plan rectangles (survey px) that are under a roof
@@ -12,6 +13,7 @@ const ROOFED = [[780, 366, 1326, 826], [757, 588, 860, 706], [766, 700, 902, 876
 
 export function buildCastle(B, ox, oy, oz) {
   const K = new Kit(B, ox, oy, oz);
+  PAINTINGS.length = 0;
   buildExterior(K);
   buildInterior(K);
   K.flush();
@@ -19,6 +21,7 @@ export function buildCastle(B, ox, oy, oz) {
   return {
     at,
     trees: [at(1105, 735, PF), at(1322, 601, PF), at(1180, 352, PF), at(822, 406, PF), at(1290, 670, F1), at(1290, 520, F1), at(650, 720, 0), at(1420, 740, -1.55)],
+    paintings: PAINTINGS, // for tools/gen_paintings.mjs
     fires: K.fires,
     clocks: [[1034, 815, PF], [834, 590, F1]].map(([x, z, y]) => new THREE.Vector3(ox + X(x), oy + y + 1.8, oz + Z(z))), // the longcase clocks
     // how a room sounds: the stone hall and stairs, the tall Great Hall, or a furnished chamber

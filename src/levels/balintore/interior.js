@@ -21,7 +21,7 @@ function wall(K, xa, za, xb, zb, y0, y1, ops = [], { mat = T.cream(), wood = T.d
     const p = headPts(u, y, w, h, arch); F.holes.push(p.map((q) => V2(q.x, q.y <= y0 + 0.001 ? y0 - 0.02 : q.y)));
     F.reveal(o.kind === 'door' ? wd : mat, p, 0, -(o.d ?? 0.4));
     if (o.kind === 'door') U.architrave(F, u, y, w, h, wd);
-    if (o.leaf) { const hw = o.two ? w / 2 : w; for (const s of o.two ? [-1, 1] : [o.leaf]) { const [x, z] = F.pt(u + s * (w / 2 - 0.03), 0.03), a = Math.atan2(F.nx, F.nz) - Math.PI / 2 + (s > 0 ? -0.12 : 0.12); U.leaf(new U.Prop(K, x, y + 0.012, z, a), hw - 0.03, h - 0.03, wd); const [q, r] = F.pt(u + s * (w / 2 - 0.03), 0.03 + hw / 2); K.obb(q, r, hw, 0.05, a, y, y + h, false, 'wood'); } }
+    if (o.leaf) U.door(F, u, y, w, h, { side: o.leaf, two: o.two, ...(wd === T.white() ? { mat: wd } : {}) });
   }
   F.wall(mat, pts || [V2(0, y0 - 0.06), V2(F.L, y0 - 0.06), V2(F.L, y1), V2(0, y1)]);
   const run = (yy, h, w, M) => { let a = 0; for (const [p, q] of [...gaps.sort((i, j) => i[0] - j[0]), [F.L, 0]]) { if (p > a + 0.02) { F.box(M, a, p, yy, yy + h, 0, w); F.box(M, a, p, yy + h, yy + h + 0.03, 0, w * 0.55); } a = Math.max(a, q); } };
@@ -73,9 +73,9 @@ export function buildInterior(K) {
 
   // ================================================================ entrance hall (RP1)
   {
-    const H = room(K, 'hall', [782, 760, 884, 861], EH, 4.2, { floor: flags,
+    const H = room(K, 'hall', [782, 761.4, 884, 861], EH, 4.2, { floor: flags,
       w: [{ at: 834, w: 1.5, h: Y(831) - EH, arch: 'round', kind: 'way', d: 0.05 }], s: [{ at: 809, w: m(56), h: 3.55, arch: 'seg', kind: 'way', d: 0.75 }], e: [{ at: 831.5, w: m(37), h: 3.4, arch: 'round', kind: 'way', d: 0.5 }] });
-    U.hearth(H.n, 810, EH, { w: 1.7, h: 1.4, mat: stair }); U.painting(on(H.n, 810, 2.95, 0.01), 1.1, 0.8, 2); U.stag(on(H.n, 781, 3.0)); U.stag(on(H.n, 845, 3.0), 0.9);
+    U.hearth(H.n, 810, EH, { w: 1.7, h: 1.4, mat: stair }); U.painting(on(H.n, 810, 2.95, 0.01), 1.1, 0.8, 2, 'entrance-hall-1-landscape'); U.stag(on(H.n, 781, 3.0)); U.stag(on(H.n, 845, 3.0), 0.9);
     U.rug(put(K, 833, 812, EH, Math.PI / 2), 2.6, 1.7, 3, '#7a1d20', '#20304a'); U.ringLight(K, 833, 811, 3.1, 4.2, 0.36, 9);
     U.settle(on(H.e, 798, EH), 1.0); U.sideTable(put(K, 874, 850, EH), 0.24); U.candelabrum(put(K, 874, 850, EH), 0, 0.69, 0, false); U.shield(on(H.e, 868, 2.4)); U.shield(on(H.w, 868, 2.6)); U.shield(on(H.w, 800, 2.6));
     U.swag(on(H.s, 809, EH), -1.3, 1.3, 3.75, 0.1, 0.35);
@@ -91,18 +91,18 @@ export function buildInterior(K) {
     const W = wall(K, 1034, 837, 884, 837, EH, 6, [[929, 866], [971, 855], [1010, 840]].map(([at, y]) => ({ at, y: Y(y), w: 0.4, h: 1.5, arch: 'round', kind: 'window', d: 0.2, cols: 1, curtain: null })), { pts: P(top(1034), top(884)), skirt: 0 });
     wall(K, 1034, 781, 1034, 837, PF, 5.9, []); K.face(884, 837, 884, 781).rect(cream, 0, 4.2, m(56), 4.5);
     K.poly(T.ceil(), [[X(884), top(884), Z(781)], [X(1034), top(1034), Z(781)], [X(1034), top(1034), Z(837)], [X(884), top(884), Z(837)]]);
-    U.painting(new U.Prop(K, X(930), 3.6, Z(781) + 0.01), 0.8, 1.0, 1); U.painting(new U.Prop(K, X(965), 4.0, Z(781) + 0.01), 0.75, 0.95, 5); U.clock(on(K.face(1034, 781, 1034, 837), 815, PF)); U.sconce(new U.Prop(K, X(990), 4.3, Z(781) + 0.01));
+    U.painting(new U.Prop(K, X(930), 3.6, Z(781) + 0.01), 0.8, 1.0, 1, 'front-stair-1-portrait'); U.painting(new U.Prop(K, X(965), 4.0, Z(781) + 0.01), 0.75, 0.95, 5, 'front-stair-2-portrait'); U.clock(on(K.face(1034, 781, 1034, 837), 815, PF)); U.sconce(new U.Prop(K, X(990), 4.3, Z(781) + 0.01));
     const y0 = EH, y1 = PF; railing(K, [[X(884), y0, Z(834)], [X(980), y1, Z(834)]], 0.9);
   }
   // ================================================================ second stair and the cloakroom passage (RP14)
   {
     K.tag = 'passage'; const n = 10, r = (PF - EH) / n, t = 7.5, C = 5.1;
-    sill(K, flags, 813, 735, 850, 761, EH); for (let i = 0; i < n - 1; i++) step(813, 735 - (i + 1) * t - 0.5, 850, 735 - i * t, EH + r * (i + 1));
+    sill(K, flags, 813, 735, 850, 762, EH); for (let i = 0; i < n - 1; i++) step(813, 735 - (i + 1) * t - 0.5, 850, 735 - i * t, EH + r * (i + 1));
     flat(K, flags, rect(773, 590, 813, 705), PF + 0.004); flat(K, flags, rect(813, 576, 850, 667.5), PF + 0.004); flat(K, T.ceil(), rect(773, 590, 850, 761), C, false); K.box(stair, X(811.5), EH, Z(667), X(813), PF, Z(705)); K.box(stair, X(813), EH, Z(666.5), X(850), PF, Z(667.5));
     wall(K, 773, 706, 773, 590, PF, C, [611, 650, 688].map((at, i) => ({ at, y: Y(850), w: i === 1 ? 1 : 0.55, h: 1.5, kind: 'window', d: 0.25, cols: i === 1 ? 2 : 1, curtain: null })));
     wall(K, 773, 590, 814, 590, PF, C); wall(K, 813, 705, 773, 705, PF, C); wall(K, 813, 760, 813, 705, EH, C, [], { skirt: 0 }); wall(K, 850, 590, 850, 760, EH, C, [{ at: 611, y: PF, w: m(28), h: 2.5, kind: 'door', d: 0.4 }], { skirt: 0 }); wall(K, 850, 760, 813, 760, EH, C, [{ at: 831.5, w: m(37), h: 3.4, arch: 'round', kind: 'way', d: 0.02 }], { skirt: 0, cornice: false });
     railing(K, [[X(812), PF, Z(705)], [X(812), PF, Z(668)]]);
-    K.solid(810, 705, 813, 760, 0, 6); U.radiator(on(K.face(773, 706, 773, 590), 650, PF), 1.2); U.settle(on(K.face(773, 590, 814, 590), 793, PF), 1.3); U.stag(on(K.face(773, 590, 814, 590), 793, 4.0), 0.8); U.sconce(on(K.face(850, 574, 850, 760), 672, 4.0)); U.painting(on(K.face(850, 574, 850, 760), 640, 3.9, 0.01), 0.7, 0.6, 4);
+    K.solid(810, 705, 813, 760, 0, 6); U.radiator(on(K.face(773, 706, 773, 590), 650, PF), 1.2); U.settle(on(K.face(773, 590, 814, 590), 793, PF), 1.3); U.stag(on(K.face(773, 590, 814, 590), 793, 4.0), 0.8); U.sconce(on(K.face(850, 574, 850, 760), 672, 4.0)); U.painting(on(K.face(850, 574, 850, 760), 640, 3.9, 0.01), 0.7, 0.6, 4, 'cloakroom-passage-1-landscape');
   }
   // ================================================================ back stair (RP13)
   {
@@ -136,15 +136,15 @@ export function buildInterior(K) {
     const dr = (at, w, o = {}) => ({ at, w: m(w), h: 2.6, d: 0.44, ...D, ...o });
     const E = mk(x0, z0, x1, z0, [dr(937, 33, { leaf: -1 }), dr(1098, 33, { leaf: 1 })], [{ g: 1, at: 936 }, { g: 1, at: 1097 }]);
     const So = mk(x1, z0, x1, z1, [dr(598, 38, { two: true, leaf: 1, d: 0.42 }), { ...D, at: 713, w: 1.1, h: 2.5, kind: 'shut' }], [{ g: 1, at: 602 }, { g: 1, at: 718 }]);
-    const W = mk(x1, z1, x0, z1, [{ at: 1097.5, w: m(43), h: 2.95, arch: 'tudor', kind: 'way', d: 0.3 }, dr(1015, 33)], [{ g: 1, at: 1093, back: litGlass(6) }, { at: 950, y: Y(774), w: 2.05, h: 3.85, n: 3 }]);
-    const N = mk(x0, z1, x0, z0, [dr(611, 28, { h: 2.5 }), { ...D, at: 700, w: 1.1, h: 2.5, kind: 'shut' }], [{ at: 611, y: Y(783), w: 0.72, h: 3.6, n: 1 }, { at: 660, y: Y(783), w: 2.1, h: 3.6, n: 3 }, { at: 709, y: Y(783), w: 0.72, h: 3.6, n: 1 }]);
+    const W = mk(x1, z1, x0, z1, [{ at: 1097.5, w: m(43), h: 2.95, arch: 'tudor', kind: 'way', d: 0.3 }, dr(1015, 33, { leaf: 1 })], [{ g: 1, at: 1093, back: litGlass(6) }, { at: 950, y: Y(774), w: 2.05, h: 3.85, n: 3 }]);
+    const N = mk(x0, z1, x0, z0, [dr(611, 28, { h: 2.5, leaf: 1 }), { ...D, at: 700, w: 1.1, h: 2.5, kind: 'shut' }], [{ at: 611, y: Y(783), w: 0.72, h: 3.6, n: 1 }, { at: 660, y: Y(783), w: 2.1, h: 3.6, n: 3 }, { at: 709, y: Y(783), w: 0.72, h: 3.6, n: 1 }]);
     for (const [a, b, c, d] of [[869, 558, 905, 583], [869, 741, 901, 760.5]]) { K.box(cream, X(a), PF, Z(b), X(c), HC, Z(d)); K.box(dark, X(a), PF, Z(b), X(c) + 0.035, PF + 0.32, Z(d) + (b === 558 ? 0.035 : 0)); K.box(dark, X(a), rail - 0.03, Z(b) - (b === 741 ? 0.05 : 0), X(c) + 0.05, rail + 0.03, Z(d) + (b === 558 ? 0.05 : 0)); K.solid(a, b, c, d, PF, HC); }
     // chimney-breast, grey marble hearth and overmantel mirror
     U.hearth(E, 1017, PF, { w: 2.0, h: 1.5 }); U.mirror(on(E, 1017, 4.35, 0.02), 1.25, 1.35); U.candelabrum(on(E, 1002, PF + 1.5, 0.22), 0, 0, 0, false); U.candelabrum(on(E, 1032, PF + 1.5, 0.22), 0, 0, 0);
-    U.stag(on(E, 1017, 7.0), 1.35); for (const p of [986, 1048]) U.stag(on(E, p, 6.5)); U.painting(on(E, 977, 4.0, 0.01), 0.75, 1.0, 1); U.painting(on(E, 1058, 4.0, 0.01), 0.75, 1.0, 3);
-    U.painting(on(So, 660, 7.6, 0.01), 1.35, 1.7, 2); for (const p of [645, 660, 675]) U.stag(on(So, p, 5.75), 0.75); U.sideboard(on(So, 657, PF), 2.6); { const p = on(So, 657, PF); U.candelabrum(p, -0.95, 1.01, 0.28); U.candelabrum(p, 0.95, 1.01, 0.28, false); ship(p, 0, 1.01, 0.28); } U.painting(on(So, 657, 4.45, 0.01), 0.95, 0.68, 4); U.painting(on(So, 634, 4.4, 0.01), 0.45, 0.6, 5); U.painting(on(So, 680, 4.4, 0.01), 0.45, 0.6, 3);
-    U.clock(on(So, 740, PF)); U.painting(on(So, 742, 4.7, 0.01), 0.5, 0.4, 6);
-    U.tapestry(on(W, 950, 3.85, 0.0), 2.9, 2.2); U.settle(on(W, 950, PF), 1.8); for (const p of [985, 1021, 1050]) U.stag(on(W, p, 7.2), 0.95); U.painting(on(W, 1020, 8.55, 0.01), 1.2, 0.65, 8); U.painting(on(W, 1052, 4.0, 0.01), 0.7, 0.85, 7); U.radiator(on(W, 1052, PF), 1.3);
+    U.stag(on(E, 1017, 7.0), 1.35); for (const p of [986, 1048]) U.stag(on(E, p, 6.5)); U.painting(on(E, 977, 4.0, 0.01), 0.75, 1.0, 1, 'great-hall-1-portrait'); U.painting(on(E, 1058, 4.0, 0.01), 0.75, 1.0, 3, 'great-hall-2-portrait');
+    U.painting(on(So, 660, 7.6, 0.01), 1.35, 1.7, 2, 'great-hall-3-landscape'); for (const p of [645, 660, 675]) U.stag(on(So, p, 5.75), 0.75); U.sideboard(on(So, 657, PF), 2.6); { const p = on(So, 657, PF); U.candelabrum(p, -0.95, 1.01, 0.28); U.candelabrum(p, 0.95, 1.01, 0.28, false); ship(p, 0, 1.01, 0.28); } U.painting(on(So, 657, 4.45, 0.01), 0.95, 0.68, 4, 'great-hall-4-landscape'); U.painting(on(So, 634, 4.4, 0.01), 0.45, 0.6, 5, 'great-hall-5-portrait'); U.painting(on(So, 680, 4.4, 0.01), 0.45, 0.6, 3, 'great-hall-6-portrait');
+    U.clock(on(So, 740, PF)); U.painting(on(So, 742, 4.7, 0.01), 0.5, 0.4, 6, 'great-hall-7-landscape');
+    U.tapestry(on(W, 950, 3.85, 0.0), 2.9, 2.2); U.settle(on(W, 950, PF), 1.8); for (const p of [985, 1021, 1050]) U.stag(on(W, p, 7.2), 0.95); U.painting(on(W, 1020, 8.55, 0.01), 1.2, 0.65, 8, 'great-hall-8-landscape'); U.painting(on(W, 1052, 4.0, 0.01), 0.7, 0.85, 7, 'great-hall-9-portrait'); U.radiator(on(W, 1052, PF), 1.3);
     U.tapestry(on(N, 655, 3.8, 0.0), 2.4, 2.1); U.sideboard(on(N, 655, PF), 1.7); U.lamp(on(N, 645, PF), 0, 1.01, 0.28);
     U.rug(put(K, 1075, 660, PF, Math.PI / 2), 4.8, 3.3, 5, '#7d1f22', '#1d2848'); U.rug(put(K, 935, 655, PF, Math.PI / 2), 3.6, 2.4, 7, '#8a4a2c', '#2a2430');
     for (const [x, z] of [[1062, 690], [1092, 640]]) { U.clothTable(put(K, x, z, PF, Math.PI / 2), 1.5, 0.95); U.candelabrum(put(K, x, z, PF, Math.PI / 2), 0, 0.77, 0, x < 1070); for (const s of [-1, 1]) for (const d of [-9, 9]) U.chair(put(K, x + s * 20, z + d, PF, -s * Math.PI / 2)); }
@@ -156,15 +156,15 @@ export function buildInterior(K) {
   }
   // ================================================================ principal corridor (RP9)
   {
-    const C = room(K, 'corridor', [858, 512, 1053, 538], PF, CP, { rail: PF + 2.95, e: [{ at: 906, w: m(26), kind: 'door', d: 0.25 }, { at: 977, w: m(26), kind: 'door', d: 0.25 }], w: [{ at: 937, w: m(33), h: 2.6, kind: 'door', d: 0.44 }], s: [{ at: 525, w: 0.96, h: 2.55, kind: 'way', d: 0.02 }], n: [{ at: 525, w: m(24), h: 2.5, kind: 'door', d: 0.1 }] });
+    const C = room(K, 'corridor', [858, 512, 1053, 538], PF, CP, { rail: PF + 2.95, e: [{ at: 906, w: m(26), kind: 'door', d: 0.25 }, { at: 977, w: m(26), kind: 'door', d: 0.25 }], w: [{ at: 937, w: m(33), h: 2.6, kind: 'door', d: 0.44 }], s: [{ at: 525, w: 0.96, h: 2.55, kind: 'way', d: 0.02 }], n: [{ at: 525, w: m(24), h: 2.5, kind: 'door', d: 0.1, leaf: 1 }] });
     sill(K, flags, 849, 512, 859, 538, PF); sill(K, oak, 890, 500, 923, 513, PF); sill(K, oak, 960, 497, 995, 513, PF);
-    K.box(T.cloth('#7c1c22', 0.4), X(862), PF + 0.005, Z(517.5), X(1050), PF + 0.014, Z(532.5)); U.painting(on(C.w, 890, 4.0, 0.01), 0.8, 0.6, 2); U.painting(on(C.w, 985, 4.0, 0.01), 1.0, 0.7, 6); U.painting(on(C.w, 1020, 4.0, 0.01), 0.55, 0.75, 7); U.painting(on(C.e, 1022, 4.0, 0.01), 0.6, 0.8, 1); U.painting(on(C.e, 942, 4.0, 0.01), 0.6, 0.45, 8);
+    K.box(T.cloth('#7c1c22', 0.4), X(862), PF + 0.005, Z(517.5), X(1050), PF + 0.014, Z(532.5)); U.painting(on(C.w, 890, 4.0, 0.01), 0.8, 0.6, 2, 'corridor-1-landscape'); U.painting(on(C.w, 985, 4.0, 0.01), 1.0, 0.7, 6, 'corridor-2-landscape'); U.painting(on(C.w, 1020, 4.0, 0.01), 0.55, 0.75, 7, 'corridor-3-portrait'); U.painting(on(C.e, 1022, 4.0, 0.01), 0.6, 0.8, 1, 'corridor-4-portrait'); U.painting(on(C.e, 942, 4.0, 0.01), 0.6, 0.45, 8, 'corridor-5-landscape');
     U.sconce(on(C.w, 1002, 4.0)); U.sconce(on(C.w, 872, 4.0));
   }
   // ================================================================ library (RP10)
   {
     const R = room(K, 'library', [798, 384, 941, 501], PF, CP, { mat: T.green(), rail: PF + 2.95, e: [{ at: 873, y: Y(853), w: 1.3, h: 3.05, kind: 'window', curtain: '#3c4a2a', floor: PF + 0.03 }], w: [{ at: 906, w: m(26), kind: 'door', d: 0.25, leaf: 1 }], n: [{ at: 394, w: 0.72, h: 2.3, kind: 'shut' }] });
-    U.hearth(R.n, 443, PF, { w: 1.7, mat: T.marble() }); U.painting(on(R.n, 443, 4.4, 0.01), 1.1, 0.8, 4); U.stag(on(R.n, 443, 5.4), 0.8);
+    U.hearth(R.n, 443, PF, { w: 1.7, mat: T.marble() }); U.painting(on(R.n, 443, 4.4, 0.01), 1.1, 0.8, 4, 'library-1-landscape'); U.stag(on(R.n, 443, 5.4), 0.8);
     U.bookcase(on(R.s, 415, PF), 2.2); U.bookcase(on(R.s, 470, PF), 2.0); U.bookcase(on(R.w, 847, PF), 2.4); U.bookcase(on(R.e, 918, PF), 1.5);
     U.rug(put(K, 868, 443, PF), 3.6, 2.6, 9, '#234236', '#7a1f22'); U.desk(put(K, 890, 420, PF, -0.35)); U.chair(put(K, 896, 403, PF, -0.35), '#24452f', true); U.tub(put(K, 836, 462, PF, -Math.PI * 0.72), '#7a2a24'); U.tub(put(K, 838, 424, PF, -Math.PI * 0.32), '#7a2a24'); U.sideTable(put(K, 825, 480, PF)); U.lamp(put(K, 825, 480, PF), 0, 0.69, 0);
     U.ringLight(K, 870, 443, 5.0, CP, 0.4, 9);
@@ -172,7 +172,7 @@ export function buildInterior(K) {
   // ================================================================ serving room (RP8)
   {
     const R = room(K, 'pantry', [949, 383, 1034, 498], PF, CP, { rail: PF + 2.95, e: [{ at: 991, y: Y(853), w: 1.3, h: 3.05, kind: 'window', curtain: '#6b5a34', floor: PF + 0.03 }], w: [{ at: 977, w: m(26), kind: 'door', d: 0.25, leaf: 1 }], s: [{ at: 399, w: m(22), kind: 'door', d: 0.4 }] });
-    sill(K, oak, 1034, 385, 1053, 413, PF); U.hearth(R.s, 456, PF, { w: 1.5, h: 1.35, mat: stair, garland: false }); U.sideboard(on(R.n, 440, PF), 2.4); { const p = on(R.n, 440, PF); for (let i = 0; i < 7; i++) p.turn(T.silver(), [[0.14, 1.05], [0.09, 1.025], [0.0, 1.02]], -1 + i * 0.33, 0.28, 18); } U.painting(on(R.n, 440, 4.1, 0.01), 0.9, 0.7, 6);
+    sill(K, oak, 1034, 385, 1053, 413, PF); U.hearth(R.s, 456, PF, { w: 1.5, h: 1.35, mat: stair, garland: false }); U.sideboard(on(R.n, 440, PF), 2.4); { const p = on(R.n, 440, PF); for (let i = 0; i < 7; i++) p.turn(T.silver(), [[0.14, 1.05], [0.09, 1.025], [0.0, 1.02]], -1 + i * 0.33, 0.28, 18); } U.painting(on(R.n, 440, 4.1, 0.01), 0.9, 0.7, 6, 'serving-room-1-landscape');
     U.clothTable(put(K, 985, 442, PF), 1.3, 0.85, '#e6decb', false); { const p = put(K, 985, 442, PF); p.turn(surface('planks', { color: '#3a1d10', scale: 0.3 }), [[0, 0.8], [0.17, 0.8], [0.19, 0.88], [0.14, 0.98], [0, 1.02]], -0.3, 0, 20); p.turn(T.enamel(), [[0.24, 0.79], [0.25, 0.8], [0, 0.8]], -0.3, 0, 24); p.turn(T.candle(), [[0.0, 1.03], [0.1, 1.0], [0.12, 0.96]], -0.3, 0, 14); U.candelabrum(p, 0.35, 0.78, 0); }
   }
   // ================================================================ dining room (RP6) and its oriel
@@ -184,7 +184,7 @@ export function buildInterior(K) {
     U.hearth(R.w, 1180, PF, { w: 1.9, h: 1.5, mat: T.marble() }); U.mirror(on(R.w, 1180, 4.35, 0.02), 1.5, 1.1); U.candelabrum(on(R.w, 1195, PF + 1.5, 0.2), 0, 0, 0);
     U.rug(put(K, 1178, 458, PF), 6.2, 3.4, 11, '#7a1a1f', '#1c2745'); U.clothTable(put(K, 1178, 456, PF), 4.2, 1.35, '#e9e2d2'); { const p = put(K, 1178, 456, PF); U.swag(p, -1.9, 1.9, 0.8, 0, 0); for (const x of [-1.1, 0, 1.1]) U.candelabrum(p, x, 0.78, 0, x === 0); }
     for (let i = 0; i < 5; i++) for (const s of [-1, 1]) U.chair(put(K, 1178 + (i - 2) * 19, 456 + s * 23, PF, s > 0 ? Math.PI : 0)); for (const s of [-1, 1]) U.chair(put(K, 1178 + s * 60, 456, PF, -s * Math.PI / 2), '#7c1f22', true);
-    U.sideboard(on(R.n, 456, PF), 2.4); { const p = on(R.n, 456, PF); U.lamp(p, -0.9, 1.01, 0.28); p.turn(T.silver(), [[0, 1.02], [0.1, 1.02], [0.05, 1.1], [0.16, 1.2], [0.19, 1.34]], 0.3, 0.28, 20); } U.painting(on(R.n, 456, 4.3, 0.01), 1.7, 1.1, 8); U.painting(on(R.w, 1140, 4.2, 0.01), 0.8, 1.05, 3); U.painting(on(R.w, 1225, 4.2, 0.01), 0.8, 1.05, 1); U.painting(on(R.e, 1085, 4.2, 0.01), 1.0, 0.8, 2); U.painting(on(R.e, 1268, 4.2, 0.01), 0.8, 1.0, 5); U.painting(on(R.s, 515, 4.2, 0.01), 0.7, 0.9, 7);
+    U.sideboard(on(R.n, 456, PF), 2.4); { const p = on(R.n, 456, PF); U.lamp(p, -0.9, 1.01, 0.28); p.turn(T.silver(), [[0, 1.02], [0.1, 1.02], [0.05, 1.1], [0.16, 1.2], [0.19, 1.34]], 0.3, 0.28, 20); } U.painting(on(R.n, 456, 4.3, 0.01), 1.7, 1.1, 8, 'dining-room-1-landscape'); U.painting(on(R.w, 1140, 4.2, 0.01), 0.8, 1.05, 3, 'dining-room-2-portrait'); U.painting(on(R.w, 1225, 4.2, 0.01), 0.8, 1.05, 1, 'dining-room-3-portrait'); U.painting(on(R.e, 1085, 4.2, 0.01), 1.0, 0.8, 2, 'dining-room-4-landscape'); U.painting(on(R.e, 1268, 4.2, 0.01), 0.8, 1.0, 5, 'dining-room-5-portrait'); U.painting(on(R.s, 515, 4.2, 0.01), 0.7, 0.9, 7, 'dining-room-6-portrait');
     U.radiator(on(R.e, 1085, PF), 1.4); U.ringLight(K, 1178, 456, 4.75, CP, 0.6, 14); ribs(K, 1068, 400, 1290, 520, CP);
   }
   // ================================================================ drawing room (RP5) with the south bay
@@ -193,9 +193,9 @@ export function buildInterior(K) {
     const R = room(K, 'drawing', [1148, 556, 1308, 810], PF, CP, { mat: bl, wood: w, rail: PF + 3.3,
       e: [{ at: 1286, w: m(27), h: 2.5, kind: 'door', d: 0.4, leaf: 1 }], n: [{ at: 598, w: m(38), h: 2.6, kind: 'door', d: 0.4 }], s: [{ at: 601, w: m(71), h: 3.95, kind: 'way', d: 0.02 }, { at: 730, y: Y(857), w: 1.36, h: 2.75, kind: 'window', curtain: '#355a6b', floor: PF + 0.03 }], w: [{ at: 1229, y: Y(857), w: 1.3, h: 3.05, kind: 'window', curtain: '#355a6b', floor: PF + 0.03 }] });
     bay(K, PF, CP, bl, w, '#355a6b', Y(857), 2.82, 0.95);
-    ribs(K, 1160, 645, 1296, 800, CP); ribs(K, 1160, 566, 1296, 640, CP); U.hearth(R.n, 734, PF, { w: 1.9, h: 1.45, mat: T.wmarble() }); U.mirror(on(R.n, 734, 4.4, 0.02), 1.4, 1.5); U.hearth(R.e, 1216, PF, { w: 1.7, h: 1.4, mat: T.wmarble(), fire: false }); U.painting(on(R.e, 1216, 4.3, 0.01), 1.3, 0.95, 4);
+    ribs(K, 1160, 645, 1296, 800, CP); ribs(K, 1160, 566, 1296, 640, CP); U.hearth(R.n, 734, PF, { w: 1.9, h: 1.45, mat: T.wmarble() }); U.mirror(on(R.n, 734, 4.4, 0.02), 1.4, 1.5); U.hearth(R.e, 1216, PF, { w: 1.7, h: 1.4, mat: T.wmarble(), fire: false }); U.painting(on(R.e, 1216, 4.3, 0.01), 1.3, 0.95, 4, 'drawing-room-1-landscape');
     U.rug(put(K, 1222, 725, PF, Math.PI / 2), 4.4, 3.0, 13, '#2c4a66', '#6d1f28'); U.sofa(put(K, 1246, 742, PF, -Math.PI / 2), 2.0, '#355a6b'); U.tub(put(K, 1190, 768, PF, Math.PI * 0.8)); U.tub(put(K, 1192, 693, PF, 0.3)); U.sideTable(put(K, 1215, 733, PF), 0.42); U.candelabrum(put(K, 1215, 733, PF), 0, 0.69, 0); U.piano(on(R.s, 690, PF)); U.chair(put(K, 1284, 690, PF, Math.PI / 2), '#355a6b');
-    U.rug(put(K, 1232, 602, PF, 0), 4.2, 2.4, 15, '#7f2a2c', '#22304a'); U.radiator(on(R.s, 775, PF), 1.0); U.sideTable(put(K, 1296, 652, PF)); U.lamp(put(K, 1296, 652, PF), 0, 0.69, 0); U.lantern(K, 1228, 722, 5.0, CP); U.shield(on(R.s, 660, 5.0)); U.shield(on(R.s, 545 + 14, 5.0)); U.painting(on(R.n, 665, 4.2, 0.01), 0.9, 1.15, 5); U.painting(on(R.w, 1175, 4.2, 0.01), 0.8, 1.0, 1); U.painting(on(R.s, 780, 4.4, 0.01), 0.7, 0.9, 6);
+    U.rug(put(K, 1232, 602, PF, 0), 4.2, 2.4, 15, '#7f2a2c', '#22304a'); U.radiator(on(R.s, 775, PF), 1.0); U.sideTable(put(K, 1296, 652, PF)); U.lamp(put(K, 1296, 652, PF), 0, 0.69, 0); U.lantern(K, 1228, 722, 5.0, CP); U.shield(on(R.s, 660, 5.0)); U.shield(on(R.s, 545 + 14, 5.0)); U.painting(on(R.n, 665, 4.2, 0.01), 0.9, 1.15, 5, 'drawing-room-2-portrait'); U.painting(on(R.w, 1175, 4.2, 0.01), 0.8, 1.0, 1, 'drawing-room-3-portrait'); U.painting(on(R.s, 780, 4.4, 0.01), 0.7, 0.9, 6, 'drawing-room-4-landscape');
     sill(K, oak, 1272, 537, 1300, 557, PF);
   }
   // ================================================================ the round stair (RP4)
@@ -226,24 +226,24 @@ export function buildInterior(K) {
     const C = room(K, 'upper', [1147, 540, 1187, 811], F1, CF, { ...up, e: [{ at: 1167, w: m(39.5), h: CF - F1 - 0.45, kind: 'way', d: 0.01 }], n: [{ ...light, at: 602 }, { ...light, at: 718 }, { at: 802, w: m(19), h: 2.28, kind: 'way', d: 0.02 }], s: [{ ...dr, at: 624, kind: 'door', d: 0.12 }, { ...dr, at: 782, kind: 'door', d: 0.12 }] });
     for (const [F, p] of [[A.w, 936], [A.w, 1097], [C.n, 602], [C.n, 718]]) { const u = F.u(p); F.box(T.ochre(), u - 1.05, u + 1.05, F1, F1 + 0.08, -0.5, 0.05); const [a, b] = F.pt(u - 1.05, -0.02), [c, d] = F.pt(u + 1.05, -0.45); K.solidM(a, b, c, d, F1 - 0.3, F1 + 1.05, false, 'wood'); }
     const run = T.cloth('#7c1c22', 0.4); K.box(run, X(862), F1 + 0.005, Z(518), X(1188), F1 + 0.014, Z(534)); K.box(run, X(1159), F1 + 0.005, Z(534), X(1175), F1 + 0.014, Z(806));
-    U.painting(on(A.w, 1016, 8.4, 0.01), 1.5, 0.95, 2); U.settle(on(A.w, 1016, F1), 1.5); U.painting(on(A.e, 935, 8.4, 0.01), 0.6, 0.8, 3); U.painting(on(A.e, 1025, 8.4, 0.01), 1.2, 0.85, 8); U.painting(on(A.e, 1127, 8.4, 0.01), 0.7, 0.9, 1); U.sconce(on(A.w, 985, 8.5)); U.sconce(on(A.w, 1140, 8.5)); U.stag(on(C.n, 660, 8.7), 1); U.sideTable(put(K, 1154, 660, F1), 0.26); U.lamp(put(K, 1154, 660, F1), 0, 0.69, 0); U.painting(on(C.s, 700, 8.4, 0.01), 1.1, 0.8, 4); U.painting(on(C.s, 575, 8.4, 0.01), 0.7, 0.9, 7); U.sconce(on(C.s, 745, 8.5)); U.clock(on(C.w, 1167, F1));
+    U.painting(on(A.w, 1016, 8.4, 0.01), 1.5, 0.95, 2, 'gallery-1-landscape'); U.settle(on(A.w, 1016, F1), 1.5); U.painting(on(A.e, 935, 8.4, 0.01), 0.6, 0.8, 3, 'gallery-2-portrait'); U.painting(on(A.e, 1025, 8.4, 0.01), 1.2, 0.85, 8, 'gallery-3-landscape'); U.painting(on(A.e, 1127, 8.4, 0.01), 0.7, 0.9, 1, 'gallery-4-portrait'); U.sconce(on(A.w, 985, 8.5)); U.sconce(on(A.w, 1140, 8.5)); U.stag(on(C.n, 660, 8.7), 1); U.sideTable(put(K, 1154, 660, F1), 0.26); U.lamp(put(K, 1154, 660, F1), 0, 0.69, 0); U.painting(on(C.s, 700, 8.4, 0.01), 1.1, 0.8, 4, 'gallery-5-landscape'); U.painting(on(C.s, 575, 8.4, 0.01), 0.7, 0.9, 7, 'gallery-6-portrait'); U.sconce(on(C.s, 745, 8.5)); U.clock(on(C.w, 1167, F1));
   }
   // ================================================================ red bedroom (RF14)
   {
     const wn = { y: Y(735), w: 1.1, h: 1.86, kind: 'window', curtain: '#8a6a34', wood: T.white() }, W = T.white();
     const R = room(K, 'bedroom', [1192, 652, 1308, 811], F1, CF, { mat: T.red(), wood: W, ...up, w: [{ ...wn, at: 1229 }], s: [{ ...wn, at: 730 }], n: [{ at: 782, w: 0.9, h: 2.2, kind: 'door', d: 0.1, leaf: 1 }] });
-    U.bed(put(K, 1255, 726, F1, 0)); U.rug(put(K, 1246, 742, F1, Math.PI / 2), 4.0, 2.8, 17, '#7d2a28', '#2a2430'); U.hearth(R.e, 1255, F1, { w: 1.4, h: 1.25, mat: T.wmarble() }); U.painting(on(R.e, 1255, 8.75, 0.01), 0.9, 0.65, 6); U.wardrobe(on(R.n, 715, F1)); U.sideTable(put(K, 1230, 695, F1), 0.24); U.lamp(put(K, 1230, 695, F1), 0, 0.69, 0); U.tub(put(K, 1210, 672, F1, 0.6)); U.sideboard(on(R.w, 1280, F1), 1.0); U.mirror(on(R.w, 1280, 8.4, 0.02), 0.6, 0.8); U.radiator(on(R.s, 690, F1), 1.0); ribs(K, 1205, 665, 1296, 798, CF);
+    U.bed(put(K, 1255, 726, F1, 0)); U.rug(put(K, 1246, 742, F1, Math.PI / 2), 4.0, 2.8, 17, '#7d2a28', '#2a2430'); U.hearth(R.e, 1255, F1, { w: 1.4, h: 1.25, mat: T.wmarble() }); U.painting(on(R.e, 1255, 8.75, 0.01), 0.9, 0.65, 6, 'red-bedroom-1-landscape'); U.wardrobe(on(R.n, 715, F1)); U.sideTable(put(K, 1230, 695, F1), 0.24); U.lamp(put(K, 1230, 695, F1), 0, 0.69, 0); U.tub(put(K, 1210, 672, F1, 0.6)); U.sideboard(on(R.w, 1280, F1), 1.0); U.mirror(on(R.w, 1280, 8.4, 0.02), 0.6, 0.8); U.radiator(on(R.s, 690, F1), 1.0); ribs(K, 1205, 665, 1296, 798, CF);
   }
   // ================================================================ green dressing and bath room in the bay (RF12)
   {
     const W = T.white(), R = room(K, 'bathroom', [1192, 559, 1308, 641], F1, CF, { mat: T.green(), wood: W, ...up, n: [{ at: 624, w: 0.9, h: 2.2, kind: 'door', d: 0.1, leaf: -1 }], s: [{ at: 601, w: m(71), h: 2.8, kind: 'way', d: 0.02 }] });
-    bay(K, F1, CF, T.green(), W, '#d8ccb0', Y(735), 1.9, 0.85); U.bath(put(K, 1282, 600, F1, 0)); U.basin(on(R.w, 1252, F1)); U.mirror(on(R.w, 1252, 8.3, 0.02), 0.55, 0.75); U.hearth(R.e, 1244, F1, { w: 1.35, h: 1.2, mat: T.marble() }); U.rug(put(K, 1236, 603, F1), 2.0, 1.4, 19, '#2e4f40', '#7a1f22'); U.sconce(on(R.w, 1222, 8.4)); U.tub(put(K, 1208, 575, F1, 0.6), '#d6c9a6'); U.radiator(on(R.w, 1290, F1), 0.8); U.painting(on(R.e, 1244, 8.7, 0.01), 0.8, 0.6, 2);
+    bay(K, F1, CF, T.green(), W, '#d8ccb0', Y(735), 1.9, 0.85); U.bath(put(K, 1282, 600, F1, 0)); U.basin(on(R.w, 1252, F1)); U.mirror(on(R.w, 1252, 8.3, 0.02), 0.55, 0.75); U.hearth(R.e, 1244, F1, { w: 1.35, h: 1.2, mat: T.marble() }); U.rug(put(K, 1236, 603, F1), 2.0, 1.4, 19, '#2e4f40', '#7a1f22'); U.sconce(on(R.w, 1222, 8.4)); U.tub(put(K, 1208, 575, F1, 0.6), '#d6c9a6'); U.radiator(on(R.w, 1290, F1), 0.8); U.painting(on(R.e, 1244, 8.7, 0.01), 0.8, 0.6, 2, 'green-bathroom-1-landscape');
   }
   // ================================================================ blue bedroom (RF10)
   {
     const wn = { y: Y(735), w: 1.1, h: 1.86, kind: 'window', curtain: '#7a1f22', wood: T.white() }, W = T.white();
     const R = room(K, 'blueroom', [1192, 386, 1308, 540], F1, CF, { mat: T.blue(), wood: W, ...up, e: [{ ...wn, at: 1231 }], s: [{ ...wn, at: 466 }], n: [{ at: 527, w: 0.9, h: 2.2, kind: 'door', d: 0.02, leaf: 1 }] });
-    U.bed(put(K, 1219, 450, F1, Math.PI / 2), '#2f4a63'); U.rug(put(K, 1255, 455, F1, Math.PI / 2), 3.6, 2.6, 21, '#23385a', '#8b2b2a'); U.hearth(R.w, 1255, F1, { w: 1.4, h: 1.25, mat: T.marble() }); U.painting(on(R.w, 1255, 8.75, 0.01), 0.9, 0.65, 8); U.wardrobe(on(R.n, 500, F1)); U.desk(put(K, 1290, 425, F1, -Math.PI / 2)); U.chair(put(K, 1270, 425, F1, Math.PI / 2), '#2f4a63'); U.sideTable(put(K, 1202, 422, F1), 0.24); U.lamp(put(K, 1202, 422, F1), 0, 0.69, 0); U.painting(on(R.n, 450, 8.5, 0.01), 1.0, 0.7, 4); ribs(K, 1205, 398, 1296, 528, CF);
+    U.bed(put(K, 1219, 450, F1, Math.PI / 2), '#2f4a63'); U.rug(put(K, 1255, 455, F1, Math.PI / 2), 3.6, 2.6, 21, '#23385a', '#8b2b2a'); U.hearth(R.w, 1255, F1, { w: 1.4, h: 1.25, mat: T.marble() }); U.painting(on(R.w, 1255, 8.75, 0.01), 0.9, 0.65, 8, 'blue-bedroom-1-landscape'); U.wardrobe(on(R.n, 500, F1)); U.desk(put(K, 1290, 425, F1, -Math.PI / 2)); U.chair(put(K, 1270, 425, F1, Math.PI / 2), '#2f4a63'); U.sideTable(put(K, 1202, 422, F1), 0.24); U.lamp(put(K, 1202, 422, F1), 0, 0.69, 0); U.painting(on(R.n, 450, 8.5, 0.01), 1.0, 0.7, 4, 'blue-bedroom-2-landscape'); ribs(K, 1205, 398, 1296, 528, CF);
   }
   // Christmas touches
   for (const [x, y, z, a] of [[X(1017), 6.05, Z(558) + 0.08, 0], [X(1097.5), 8.0 - 2.6, Z(761) - 0.05, Math.PI], [X(1180), 5.35, Z(538) - 0.06, Math.PI], [X(1148) + 0.06, 5.55, Z(734), Math.PI / 2]]) wreath(B, K.ox + x, K.oy + y, K.oz + z, a);

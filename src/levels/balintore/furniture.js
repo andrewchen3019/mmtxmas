@@ -1,8 +1,10 @@
 // Victorian furniture and fittings for Pika's Castle, after the photographs of the restored Great Hall.
 // A Prop is a small local frame (x right, y up, z towards the viewer) that writes straight into the kit's batches.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { X, Z, V2, headPts, nightGlass, litGlass, rnd } from './kit.js';
-import { persian, verdure, oil } from './art.js';
+import { persian, verdure, picture } from './art.js';
+import { addDoor } from '../doors.js';
 import { surface, foliage, addDetail } from '../../materials.js';
 import { roundedBox } from '../common.js';
 import { glow, makePresent } from '../../models.js';
@@ -102,8 +104,11 @@ export function stag(p, s = 1) { // mounted stag's head on an oak shield
     for (const [a, b] of [[[0.06, 0.31, 0.26], [0.1, 0.38, 0.45]], [[0.14, 0.4, 0.21], [0.2, 0.48, 0.4]], [[0.29, 0.58, 0.18], [0.36, 0.7, 0.32]], [[0.28, 0.76, 0.22], [0.4, 0.92, 0.22]]]) tube([[k * a[0], a[1], a[2]], [k * (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 0.02, (a[2] + b[2]) / 2 + 0.03], [k * b[0], b[1], b[2]]], 0.014, B, 0.25);
   }
 }
-export function painting(p, w, h, s, wide = 0.09) {
-  const g = new THREE.PlaneGeometry(w, h); p.add(g, oil(s), 0, 0, 0.03); const G = T.gilt();
+export const PAINTINGS = []; // every framed picture in the castle, for tools/gen_paintings.mjs
+// `id` names its picture, public/paintings/<id>.jpg; `s` is the painted scene it had to begin with
+export function painting(p, w, h, s, id, wide = 0.09) {
+  PAINTINGS.push({ id, w, h, s });
+  const g = new THREE.PlaneGeometry(w, h); p.add(g, picture(id, w, h, s), 0, 0, 0.03); const G = T.gilt();
   const f = new THREE.Shape([V2(-w / 2 - wide, -h / 2 - wide), V2(w / 2 + wide, -h / 2 - wide), V2(w / 2 + wide, h / 2 + wide), V2(-w / 2 - wide, h / 2 + wide)]); f.holes.push(new THREE.Path([V2(-w / 2, -h / 2), V2(w / 2, -h / 2), V2(w / 2, h / 2), V2(-w / 2, h / 2)]));
   p.add(new THREE.ExtrudeGeometry(f, { depth: 0.035, bevelSize: 0.02, bevelThickness: 0.025, bevelSegments: 3, bevelOffset: -0.02 }), G);
 }
@@ -179,6 +184,21 @@ export function leaf(p, w, h, mat = T.mahog(), z = 0.025) { // panelled door lyi
   p.box(mat, w, h, 0.045, w / 2, h / 2, 0); const t = 0.012;
   for (const s of [-1, 1]) for (const [a, b] of [[0.1, 0.4], [0.47, 0.93]]) for (const c of [0.28, 0.72]) { p.box(mat, w * 0.33, h * (b - a), t, w * c, h * (a + b) / 2, s * (z + 0.004)); p.box(mat, w * 0.22, h * (b - a) - 0.13, t, w * c, h * (a + b) / 2, s * (z + 0.013)); }
   for (const s of [-1, 1]) p.ball(T.brass(), 0.03, w - 0.07, h * 0.43, s * 0.065);
+}
+// A door that opens, in an opening of wall face F centred at u: shut at depth `at` behind the face, opening to the
+// face's side (`dir` 1) or away from it (-1). `side` is the hinge's end of the opening; `two` makes a pair of leaves.
+const doorWood = (c) => surface('oakgrain', { color: c, scale: 1.2, roughness: 1, object: true, physical: { clearcoat: 0.35, clearcoatRoughness: 0.35 } });
+export function door(F, u, y, w, h, { side = 1, two = false, dir = 1, at = 0.03, color = '#5b3d2a', mat = doorWood(color), name = 'the door', always = false } = {}) {
+  const K = F.K, [ax, az] = F.pt(0, 0), [bx, bz] = F.pt(1, 0), ux = bx - ax, uz = bz - az, ang = (x, z) => Math.atan2(-z, x), lw = two ? w / 2 - 0.009 : w - 0.012;
+  const D = addDoor(K.B, { y: K.oy + y, h, name,
+    leaves: (two ? [-1, 1] : [side]).map((s) => { const [x, z] = F.pt(u + s * (w / 2 - 0.006), -at), a = ang(-s * ux, -s * uz), o = ang(dir * F.nx, dir * F.nz); return { at: [K.ox + x, K.oz + z], w: lw, shut: a, swing: Math.atan2(Math.sin(o - a), Math.cos(o - a)) * 0.98 }; }),
+    build(g) {
+      const by = new Map(), take = { add(geo, m, m4) { geo = geo.index ? geo.toNonIndexed() : geo; geo.applyMatrix4(m4); by.has(m) ? by.get(m).push(geo) : by.set(m, [geo]); } };
+      leaf(new Prop(take, 0, 0.008, 0), lw, h - 0.014, mat);
+      for (const [m, geos] of by) { const o = new THREE.Mesh(mergeGeometries(geos), m); o.castShadow = always; o.receiveShadow = true; g.add(o); }
+    } });
+  if (!always) K.inside.push(...D.groups);
+  return D;
 }
 export function architrave(F, u, y, w, h, mat = T.mahog(), t = 0.17) {
   for (const s of [-1, 1]) { F.box(mat, u + s * (w / 2 + t / 2) - t / 2, u + s * (w / 2 + t / 2) + t / 2, y, y + h, 0, 0.04); F.box(mat, u + s * (w / 2 + t * 0.78) - 0.03, u + s * (w / 2 + t * 0.78) + 0.03, y, y + h + t * 0.8, 0.03, 0.065); }

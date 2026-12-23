@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import surveyed from './craven.json';
 import { audio } from '../../audio.js';
+import { addDoor as hangDoor } from '../doors.js';
 import { surface } from '../../materials.js';
 import { mat, glow } from '../../models.js';
 import { G, Batch, frame, pickGlass, mullioned, crenels, buttress, octagon, chimney, gable, archWall, archBand, archFill, archPts, wallLantern } from './gothic.js';
@@ -420,32 +421,7 @@ function doorways(B, T, f, box) {
   }
 }
 // ---------------------------------------------------------------- doors that open
-// A leaf hung at `at`, reaching along its own +x: turned to `shut` when closed and by `swing` more when open.
-function addDoor(B, { at, y, shut, swing, w, h, name, glass = false, build }) {
-  const g = new THREE.Group(); build(g);
-  g.position.set(at[0], y, at[2]); g.rotation.y = shut;
-  const mid = (a) => [at[0] + Math.cos(a) * w / 2, at[2] - Math.sin(a) * w / 2], block = (a, occlude) => { const p = mid(a); B.oblock(p[0], p[1], w, 0.08, a, y - 0.05, y + h, occlude, 'wood'); return B.colliders.at(-1); };
-  const [cx, cz] = mid(shut), D = { cx, cz, y, name, open: false, k: 0, closed: block(shut, !glass), ajar: block(shut + swing, false) };
-  D.ajar.off = true;
-  D.toggle = () => { D.open = !D.open; D.closed.off = D.open; D.ajar.off = !D.open; audio.door(D.open, { x: cx, y: y + 1, z: cz }); };
-  g.userData.update = (t, dt) => { const to = D.open ? 1 : 0; if (D.k === to) return; D.k += Math.sign(to - D.k) * Math.min(Math.abs(to - D.k), dt * 2.6); g.rotation.y = shut + swing * D.k * D.k * (3 - 2 * D.k); };
-  B.scene.add(g); B.animated.push(g);
-  if (!B._doors) { // one prompt for all of them: the nearest door, preferring the one Fergs is facing
-    B._doors = [];
-    const pick = (l) => {
-      let best = null, bd = 1.5;
-      for (const d of B._doors) {
-        if (Math.abs(l.pos.y - d.y) > 0.8) continue;
-        const dx = d.cx - l.pos.x, dz = d.cz - l.pos.z, r = Math.hypot(dx, dz); if (r > 1.35) continue;
-        const s = r - 0.35 * (dx * Math.sin(l.yaw) + dz * Math.cos(l.yaw)) / (r || 1);
-        if (s < bd) { bd = s; best = d; }
-      }
-      return best;
-    };
-    B.interactables.push({ prompt(l) { const d = pick(l); return d && `🚪 Press <kbd>E</kbd> to ${d.open ? 'close' : 'open'} ${d.name}`; }, act(l) { pick(l)?.toggle(); } });
-  }
-  B._doors.push(D);
-}
+const addDoor = (B, { at, shut, swing, w, ...o }) => hangDoor(B, { leaves: [{ at: [at[0], at[2]], shut, swing, w }], ...o });
 const slabMesh = (g, mt, x0, x1, y0, y1, d) => { const o = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, d), mt); o.position.set((x0 + x1) / 2, (y0 + y1) / 2, 0); o.castShadow = !mt.transparent; o.receiveShadow = true; g.add(o); };
 function leaf(g, w, mt) { slabMesh(g, mt, 0, w, 0.01, 2.1, 0.045); slabMesh(g, inner().steel, w - 0.19, w - 0.06, 1.0, 1.04, 0.16); slabMesh(g, inner().steel, w - 0.1, w - 0.05, 0.92, 1.12, 0.06); }
 // A common room's front: panes from floor to ceiling in dark steel, with a glass door

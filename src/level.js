@@ -222,6 +222,7 @@ export class Level {
     this.pos.y = this.supportAt(this.pos.x, this.pos.z, this.ground(this.pos.x, this.pos.z) + 0.3);
     this.vel = new THREE.Vector3();
     this.velY = 0;
+    this.slope = 0; this.stepOff = 0; // of the stairs under Fergs, see updatePlayer
     this.onGround = true;
     this.respawn = this.pos.clone();
     this.yaw = sp[2] ?? Math.PI;
@@ -371,6 +372,24 @@ export class Level {
       this.supportC = c;
     }
     return h;
+  }
+
+  // How steeply the stairs under Fergs climb (+) or fall (-) along the unit direction (dx, dz), 0 away from
+  // stairs. Measured a pace ahead and a pace behind, so it changes gently from one step to the next.
+  stairSlope(dx, dz) {
+    let steps = false;
+    const probe = (s) => {
+      let h = this.pos.y;
+      for (const d of [0.3, 0.6]) {
+        const q = this.supportAt(this.pos.x + dx * d * s, this.pos.z + dz * d * s, h, 0.1), c = this.supportC;
+        if (c && (c.rock || c.dyn) || Math.abs(q - h) > P.stepUp) return 0; // a boulder, a lift or a ledge
+        if (c) steps = true;
+        h = q;
+      }
+      return (h - this.pos.y) * s;
+    };
+    const slope = (probe(1) + probe(-1)) / 1.2;
+    return steps && Math.abs(slope) > 0.12 ? slope : 0;
   }
 
   // push a circle out of blocking shapes (those taller than a step); a few passes for corners.
@@ -685,6 +704,11 @@ export class Level {
     const want = fwd.multiplyScalar(iz).add(right.multiplyScalar(ix));
     if (want.lengthSq() > 1) want.normalize();
     want.multiplyScalar(this.sneaking ? P.sneak : P.walk);
+    // stairs are climbed at an easier pace
+    const going = Math.hypot(this.vel.x, this.vel.z);
+    const slope = this.onGround && going > 0.2 ? this.stairSlope(this.vel.x / going, this.vel.z / going) : 0;
+    this.slope += (slope - this.slope) * (1 - Math.exp(-14 * dt));
+    want.multiplyScalar(1 / (1 + 1.3 * Math.abs(this.slope)));
 
     // ride along with a moving platform (lift cab) Fergs is standing on
     const st = this.standOn;
@@ -763,6 +787,12 @@ export class Level {
         if (c.min.y > this.pos.y + P.height - 0.05 && c.min.y < ny + P.height) { ny = c.min.y - P.height; this.velY = 0; }
       }
     }
+    // Fergs is drawn gliding along the line of the stairs, not jumping from step to step: `stepOff` is how far
+    // his picture is from his feet. It takes up each step as it comes and is worn away between them.
+    const built = (c) => c && !c.rock && !c.dyn;
+    if (wasGround && this.onGround && (built(st) || built(this.standOn)) && !st?.dyn) this.stepOff += this.pos.y - ny;
+    if (this.onGround) this.stepOff += this.slope * Math.hypot(this.vel.x, this.vel.z) * dt;
+    this.stepOff = THREE.MathUtils.clamp(this.stepOff * Math.exp(-(this.onGround ? 8 : 14) * dt), -0.4, 0.4);
     this.pos.y = ny;
 
     // checkpoints
@@ -794,13 +824,14 @@ export class Level {
       this.pos.copy(this.respawn);
       this.fallFrom = this.pos.y;
       this.vel.set(0, 0, 0);
-      this.velY = 0;
+      this.velY = 0; this.stepOff = 0;
       this.hurtTimer = 1.2;
       this.camCur = null;
     }
 
     // model
     this.fergs.position.copy(this.pos);
+    this.fergs.position.y += this.stepOff;
     this.fergs.rotation.y = this.yaw;
     const sp = Math.hypot(this.vel.x, this.vel.z);
     animateFergs(this.fergs, this.time, sp / P.walk * (this.onGround ? 1 : 0.2));
@@ -868,7 +899,7 @@ export class Level {
     const yy = y ?? this.ground(x, z) + 0.3;
     this.pos.set(x, this.supportAt(x, z, yy + 0.6), z);
     this.respawn.copy(this.pos);
-    this.vel.set(0, 0, 0); this.velY = 0; this.fallFrom = this.pos.y;
+    this.vel.set(0, 0, 0); this.velY = 0; this.stepOff = 0; this.fallFrom = this.pos.y;
     this.camCur = null;
     this.prints?.clear?.();
     ui.toast(`📍 ${name}`, 1200);
@@ -908,7 +939,7 @@ export class Level {
     this.pos.addScaledVector(mv, speed * dt);
     this.pos.y = Math.max(this.pos.y + iy * speed * dt, this.ground(this.pos.x, this.pos.z)); // never below the ground
     if (mv.lengthSq() > 0.01) this.yaw = Math.atan2(mv.x, mv.z);
-    this.vel.set(0, 0, 0); this.velY = 0; this.onGround = false; this.standOn = null;
+    this.vel.set(0, 0, 0); this.velY = 0; this.onGround = false; this.standOn = null; this.stepOff = 0;
     this.fallFrom = this.pos.y;
     this.fergs.position.copy(this.pos);
     this.fergs.rotation.y = this.yaw;
@@ -1701,9 +1732,10 @@ export class Level {
     const snap = !this.camCur, ease = (rate) => (snap ? 1 : 1 - Math.exp(-rate * dt));
     if (snap) { this.camCur = new THREE.Vector3(); this.camSee = { yaw: this.camYaw, pitch: this.camPitch, dist: 0, y: this.pos.y, tight: 0, cap: 9 }; }
     const C = this.camSee, target = this.pos.clone();
+    target.y += this.stepOff;
     // steps are taken one at a time; the camera glides up and down them
-    C.y = THREE.MathUtils.clamp(C.y + (this.pos.y - C.y) * ease(11), this.pos.y - 0.4, this.pos.y + 0.4);
-    target.y = Math.max(C.y, this.pos.y - 0.4) + 0.95;
+    C.y = THREE.MathUtils.clamp(C.y + (target.y - C.y) * ease(11), this.pos.y - 0.4, this.pos.y + 0.4);
+    target.y = C.y + 0.95;
     const room = this.measureRoom(target, snap);
     C.tight += (room.tight - C.tight) * ease(3); C.cap += (room.cap - C.cap) * ease(3);
     // indoors the view tilts less, so it stays clear of the floor and the ceiling

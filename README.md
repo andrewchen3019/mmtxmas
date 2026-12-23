@@ -132,6 +132,9 @@ temperature, weather, guards and the briefing). Press **Start sneaking** when yo
    and look down into the hall from the gallery. The kitchen offices can only be seen from outside.
    Plans of it are in `floorplans/`.
 
+To hang your own pictures in the castle's gilt frames, replace the files in `public/paintings/` (its README lists every
+frame; `floorplans/pikas-castle-paintings.jpg` shows which is which).
+
 Every scene has lifts with working doors and call buttons, footprints wherever Fergs walks through snow, and
 its own sound, made from real field recordings. Steps match the ground (snow, slush, stone, wood, carpet, tile,
 metal, gravel) for Fergs and for the bears; cars, owls, wolves, the Chapel bell, hearths, steam vents, lava and

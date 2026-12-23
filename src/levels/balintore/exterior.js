@@ -1,6 +1,7 @@
 // The outside of Pika's Castle, face by face after the four survey elevations of Balintore Castle.
 // Plan positions are survey px (see kit.js); heights use Y(px of the west elevation).
 import * as THREE from 'three';
+import * as U from './furniture.js';
 import { X, Z, Y, S, EH, PF, F1, EAVES, RIDGE, LOW, MAT, V2, headPts, litGlass } from './kit.js';
 import { surface } from '../../materials.js';
 
@@ -10,11 +11,12 @@ const B1 = Y(870), B2 = Y(762), B3 = Y(663);           // the three string cours
 const wpx = (p) => p * S;
 
 // plinth, wall face, string courses and wallhead cornice of one straight stretch of wall
-function range(K, F, { u0 = 0, u1 = F.L, base = LOW, top = EAVES, strings = [B1, B2, B3], q0, q1, cornice = true, pts, start = u0, end = u1, plinth = end } = {}) {
+function range(K, F, { u0 = 0, u1 = F.L, base = LOW, top = EAVES, strings = [B1, B2, B3], q0, q1, cornice = true, pts, start = u0, end = u1, plinth = end, gap } = {}) {
   const D = MAT.dress();
   F.wall(MAT.stone(), pts || [V2(u0, base - 1), V2(u1, base - 1), V2(u1, top), V2(u0, top)]);
   const p = base + 1.05;
-  if (base < 4) { F.box(D, start, plinth, base - 1, p - 0.1, -0.2, 0.13); F.slab(D, [V2(start, p - 0.1), V2(plinth, p - 0.1), V2(plinth, p), V2(start, p)], -0.2, 0.09, [], 0.02); }
+  // the plinth, broken where a doorway (`gap`) comes down through it
+  if (base < 4) for (const [a, b] of gap ? [[start, gap[0]], [gap[1], plinth]] : [[start, plinth]]) { F.box(D, a, b, base - 1, p - 0.1, -0.2, 0.13); F.slab(D, [V2(a, p - 0.1), V2(b, p - 0.1), V2(b, p), V2(a, p)], -0.2, 0.09, [], 0.02); }
   for (const y of strings) F.mould(D, y < EAVES ? start : u0, y < EAVES ? end : u1, y, 0.24, 0.11);
   if (cornice) { let a = u0; for (const [p0, p1] of [...(F.dormers || []).sort((i, j) => i[0] - j[0]), [u1, u1]]) { F.mould(D, a, p0, top - 0.06, 0.26, 0.15); a = p1; } }
   if (q0) F.quoins(u0, base + 1.05, q0 === true ? top - 0.2 : q0, 1);
@@ -94,14 +96,10 @@ function doorcase(K, F, u) {
     F.slab(D, q, 0, 0.14, [], 0.02);
     for (const [dx, dy, r] of [[1.24, 0.24, 0.17], [0.8, 0.86, 0.13]]) { const t = new THREE.TorusGeometry(r, 0.045, 8, 20, 5); t.translate(u + sd * dx, c + dy, 0.14); F.add(t, D); }
   }
-  // double doors standing open against the ingo, a lunette of panelling above
+  // double doors opening inwards, a lunette of panelling above
   const oak = surface('oakgrain', { color: '#6a452c', scale: 1.1, physical: { clearcoat: 0.25 } });
   F.slab(oak, headPts(u, EH, w, h, 'round').slice(2).concat([V2(u - w / 2, EH + 2.45), V2(u + w / 2, EH + 2.45)]), -0.6, -0.52);
-  for (const sd of [-1, 1]) {
-    const x = u + sd * (w / 2 - 0.05);
-    F.box(oak, x - 0.035, x + 0.035, EH + 0.02, EH + 2.45, -0.66, -0.02);
-    for (const [a, b] of [[0.18, 0.85], [0.98, 1.6], [1.74, 2.3]]) F.box(oak, x - sd * 0.06 - 0.012, x - sd * 0.06 + 0.012, EH + a, EH + b, -0.56, -0.13);
-  }
+  U.door(F, u, EH, w, 2.45, { two: true, dir: -1, at: 0.56, color: '#6a452c', name: 'the front door', always: true });
   // steps between two rough blocks (three risers on the survey)
   const hs = (EH + 0.04) / 3;
   const hit = (a, b, y, w) => K.solidM(...F.pt(a, 0), ...F.pt(b, w), -0.6, y, false, 'stone');
@@ -136,7 +134,7 @@ export function buildExterior(K) {
     F.window(c, Y(733), wpx(25), wpx(44), { lit: true }); F.window(c, Y(647), wpx(22), wpx(39), { lit: false });
     F.window(c, Y(573), wpx(9), wpx(9), { lit: false, cols: 1, rows: 1, meet: false, big: 0.7 });
     const crow = K.crow(F, c, y0, F.L / 2 - 0.25, Y(514), 11);
-    range(K, F, { base: 0, strings: [B2, B3], cornice: false, q0: B3 - 1, q1: B3 - 1, pts: [V2(0, -1), V2(F.L, -1), V2(F.L, y0), ...crow, V2(0, y0)] });
+    range(K, F, { base: 0, gap: [c - 1.0, c + 1.0], strings: [B2, B3], cornice: false, q0: B3 - 1, q1: B3 - 1, pts: [V2(0, -1), V2(F.L, -1), V2(F.L, y0), ...crow, V2(0, y0)] });
     // north of the stair corridor this wall only shows above its roof: no plinth across the stair inside, nothing below its ceiling
     const s = K.face(902, 879, 902, 750); range(K, s, { base: 0, strings: [B2, B3], top: y0, q0: B3 - 0.4, pts: [V2(0, -1), V2(s.u(853), -1), V2(s.u(853), 4.625), V2(s.u(781), 4.625), V2(s.u(781), 10.6), V2(s.L, 10.6), V2(s.L, y0), V2(0, y0)], end: s.u(781), plinth: s.u(853) });
     const n = K.face(764, 750, 764, 879);
@@ -174,7 +172,7 @@ export function buildExterior(K) {
     const s = K.face(T1, ZF, T1, ZB); range(K, s, { base: -0.4, top, strings: [B1, B2, B3, Y(572)], cornice: false, q0: Y(596), pts: [V2(0, -1.4), V2(s.u(829), -1.4), V2(s.u(829), EAVES - 1), V2(s.L, EAVES - 1), V2(s.L, top), V2(0, top)], end: s.u(829) });
     s.window(s.u(812), Y(552), wpx(20), wpx(36), { lit: true });
     const n = K.face(T0, ZB, T0, ZF); range(K, n, { base: 0, top, strings: [B1, B2, B3, Y(572)], cornice: false, q1: Y(596), pts: [V2(n.u(853), -1), V2(n.L, -1), V2(n.L, top), V2(0, top), V2(0, 6), V2(n.u(853), 6)], start: n.u(853) });
-    const b = K.face(T1, ZB, T0, ZB); b.rect(St, 0, F1, b.L, top);
+    const b = K.face(T1, ZB, T0, ZB); b.rect(St, 0, EAVES - 1, b.L, top); // (lower down it would stand in the bedroom gallery)
     // bracketed corbel table, cope and pierced balustrade
     for (const f of [F, s, n, b]) {
       const N = Math.round(f.L / 0.36);

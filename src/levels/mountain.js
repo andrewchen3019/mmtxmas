@@ -81,7 +81,7 @@ export default {
   objective: "Climb the mountain to Pika's Castle, find the Christmas tree inside and leave a present.",
   briefing: `<p>High on a jagged, wind-scoured peak above the <b>Frostpaw</b> range stands <b>Pika's Castle</b> — a
     Scottish-baronial tower house of weathered brown sandstone, all turrets, crow-stepped gables and candle-snuffer roofs.</p>
-    <p>🧗 Follow the <b>switchback trail</b> up the mountain; it's a long way down from the edges. The front door is open, the round
+    <p>🧗 Follow the <b>switchback trail</b> up the mountain; it's a long way down from the edges. Open the doors with <kbd>E</kbd>; the round
     stair in the great tower climbs to the bedrooms, and the little gate tower leads to the kitchen court. The tree is somewhere in the castle's rooms or grounds.</p>
     <p>❄️ Fresh snow everywhere — you'll leave footprints!</p>`,
   success: "The pikas will find a present under their tree in the castle tomorrow morning — and a trail of tiny frog footprints in the snow.",
@@ -270,7 +270,7 @@ export default {
         { every: [9, 26], run: () => { if (inside()) audio.play('creak', { at: audio.around(2, 7, 2), vol: 0.3, rate: 1.05, vary: 0.12, ref: 2, far: 20 }); } },
         { every: [70, 150], first: 25, run: () => audio.play('chime', { at: C.clocks[0], vol: 0.7, vary: 0, ref: 3, far: 34 }) },
       ],
-      sounds: ['wolf', 'creak', 'chime'],
+      sounds: ['wolf', 'creak', 'chime', 'door_open', 'door_close'],
     };
   },
   // the furnished rooms are only drawn once Fergs is up at the castle
