@@ -60,7 +60,7 @@ numbers are in `JOLLY` and `HEALTH` at the top of `src/jolly.js`.
 The sleigh flies like a plane, about 7,500 ft above Animal Land, and the HUD shows altitude,
 airspeed and heading. It can crash: fly into a mountain, the ground, the sea or a building and it explodes with
 Mini Fergs on board. The "You Died" screen makes you restart the flight, with the coins and jollyness he took off with
-(at least 100 jollyness); presents already delivered stay delivered. A ⚠️ warning shows when something is in the way,
+(at least 100 jollyness); presents already delivered stay delivered. A ⚠️ warning shows, and a cockpit voice calls "PULL UP", when something is in the way,
 and the autopilot steers over the mountains by itself. Below is a satellite-style view of a snowy winter landscape at night: city
 and town lights, roads, forests, farmland, frozen lakes and seas with pack ice, the Frostpaw
 mountains and the glowing lava of Big Lion's Volcano, all stretching to a flat, hazy horizon. The

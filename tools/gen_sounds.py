@@ -1,6 +1,6 @@
 """Builds public/sounds/*.mp3 and src/sounds.json from public-domain (CC0) recordings.
 
-    pip install numpy scipy;  python3 tools/gen_sounds.py [cache folder]        (also needs ffmpeg)
+    pip install numpy scipy;  python3 tools/gen_sounds.py [cache folder]        (also needs ffmpeg and flite)
 
 The recordings are clips of FSD50K (Fonseca et al., 2020), a published set of Freesound recordings with a licence for
 each clip. Only clips that are CC0 are used, and the script stops if one is not. public/sounds/CREDITS.md lists them all.
@@ -14,6 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import scipy.io.wavfile as wavfile
 import scipy.signal as sig
+import gen_pull_up
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT, MANIFEST = os.path.join(HERE, 'public/sounds'), os.path.join(HERE, 'src/sounds.json')
@@ -275,9 +276,10 @@ if __name__ == '__main__':
     jobs = [('loop', k, v) for k, v in LOOPS.items()] + [('shot', k, v) for k, v in SHOTS.items()] + [('step', k, v) for k, v in STEPS.items()]
     with ThreadPoolExecutor(4) as pool:
         made = dict(pool.map(build, jobs))
+    made['pull_up'] = gen_pull_up.make()
     json.dump(made, open(MANIFEST, 'w'), separators=(',', ':'))
     with open(os.path.join(OUT, 'CREDITS.md'), 'w') as f:
-        f.write('# Sound credits\n\nEvery sound here is cut from a recording that its author put in the public domain\n([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)) on Freesound. They were taken from the\n[FSD50K](https://doi.org/10.5281/zenodo.4060432) dataset (Fonseca, Favory, Pons, Font and Serra, 2020) and edited by\n`tools/gen_sounds.py`. Thank you to everyone who recorded them.\n\n| Recording | By | Freesound id |\n| --- | --- | --- |\n')
+        f.write('# Sound credits\n\nEvery sound here but one is cut from a recording that its author put in the public domain\n([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)) on Freesound. They were taken from the\n[FSD50K](https://doi.org/10.5281/zenodo.4060432) dataset (Fonseca, Favory, Pons, Font and Serra, 2020) and edited by\n`tools/gen_sounds.py`. Thank you to everyone who recorded them.\n\nThe exception is `pull_up.mp3`, made by `tools/gen_pull_up.py` with the speech synthesizer\n[Flite](http://cmuflite.org) (Carnegie Mellon University).\n\n| Recording | By | Freesound id |\n| --- | --- | --- |\n')
         for c in used:
             title = INFO[c]['title'].replace('|', '/').strip()
             f.write(f'| {title} | {INFO[c]["uploader"]} | {c} |\n')

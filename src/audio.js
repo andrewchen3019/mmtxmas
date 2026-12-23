@@ -384,6 +384,9 @@ export const audio = {
     play('croak', { vol: 0.6, rate: 1.25, bend: 0.5, delay: 0.05, ...o }); play('sear', { vol: 0.9, delay: 0.12, ...o }); play('splatter', { vol: 0.4, rate: 0.6, delay: 0.9, ...o });
   },
 
+  // the sleigh's ground proximity warning: "whoop, whoop, PULL UP". Returns its length in seconds, 0 if it can't be heard
+  pullUp() { return play('pull_up', { vol: 0.8, vary: 0, wet: 0.1 })?.secs || 0; },
+
   // the sleigh crashes: a blast that rolls away over the hills, wreckage coming down, the last jingle of the bells
   explode() {
     const o = this.dying();

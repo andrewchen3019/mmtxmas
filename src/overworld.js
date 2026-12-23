@@ -662,7 +662,7 @@ export class Overworld {
         { every: [3, 9], run: () => audio.play('creak', { vol: 0.05 + Math.abs(this.bankAngle) * 0.3, rate: 1.1, vary: 0.12, wet: 0.2 }) },
         { every: [2, 7], run: () => audio.play('jingle', { at: this.bells, vol: 0.2, ref: 4, wet: 0.3 }) },
       ],
-      sounds: ['creak', 'blast', 'rumble', 'splatter', 'bodyfall', 'croak', 'jingle'],
+      sounds: ['creak', 'blast', 'rumble', 'splatter', 'bodyfall', 'croak', 'jingle', 'pull_up'],
     });
   }
   updateSound(dt) {
@@ -951,6 +951,8 @@ export class Overworld {
     // --- something in the way within the next few seconds
     const warn = !this.autopilot && this.climbNeeded(0, this.speed * 5, 25) * this.speed > this.vs;
     if (warn !== this.warned) { this.warned = warn; ui.setPrompt(warn ? '⚠️ Pull up! Hold <kbd>Space</kbd> or turn away' : null); }
+    // the voice always finishes, and repeats for as long as the warning lasts
+    if (warn && this.time >= (this.nextCall || 0)) { const secs = audio.pullUp(); if (secs) this.nextCall = this.time + secs + 0.35; }
     this.updateHUD();
   }
 

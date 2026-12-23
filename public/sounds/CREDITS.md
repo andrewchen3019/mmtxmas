@@ -1,9 +1,12 @@
 # Sound credits
 
-Every sound here is cut from a recording that its author put in the public domain
+Every sound here but one is cut from a recording that its author put in the public domain
 ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)) on Freesound. They were taken from the
 [FSD50K](https://doi.org/10.5281/zenodo.4060432) dataset (Fonseca, Favory, Pons, Font and Serra, 2020) and edited by
 `tools/gen_sounds.py`. Thank you to everyone who recorded them.
+
+The exception is `pull_up.mp3`, made by `tools/gen_pull_up.py` with the speech synthesizer
+[Flite](http://cmuflite.org) (Carnegie Mellon University).
 
 | Recording | By | Freesound id |
 | --- | --- | --- |
