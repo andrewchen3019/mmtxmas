@@ -179,16 +179,22 @@ const game = {
     audio.coin();
   },
 
-  // Fergs touched lava or ran out of health: the only way on is to start the scene again
-  died(lvl, cause) {
+  // Fergs touched lava, ran out of health or crashed the sleigh: the only way on is to start the scene (or flight) again
+  died(m, cause) {
+    const flying = m === this.overworld;
     this.deaths++;
     this.paused = true;
     const why = cause === 'lava' ? 'Mini Fergs touched the lava and was vaporized.'
+      : cause === 'crash' ? `The Mew Mew sleigh crashed and exploded, with Mini Fergs on board.</p>
+        <p>Tip: watch out for mountains, and climb with <kbd>Space</kbd> when you see the ⚠️ warning.`
       : `The bears' Grinch guns drained all of Mini Fergs' health.</p>
         <p>Tip: collect 🧪 health potions, take cover behind walls, and shoot back before you are surrounded.`;
     audio.funeral();
     ui.overlay('YOU DIED', `<img id="portrait" src="${PORTRAIT}" alt="In loving memory of Mini Fergs"><p>${why}</p>`, [
-      { label: 'Restart the scene', onClick: () => { ui.hideOverlay(); ui.setAlert(0); lvl.restart(); audio.startMusic('sneak'); this.paused = false; lockPointer(); } },
+      { label: flying ? 'Restart the flight' : 'Restart the scene', onClick: () => {
+        ui.hideOverlay(); ui.setAlert(0); m.restart(); this.paused = false;
+        if (!flying) { audio.startMusic('sneak'); lockPointer(); }
+      } },
     ], 'died');
   },
 
@@ -240,7 +246,7 @@ async function boot() {
   game.overworld.update(0.016);
   ui.overlay("Mini Fergs' Christmas Adventure", `
     <p>It's Christmas Eve in <b>Animal Land</b>, and Mini Fergs the frog has a sleigh full of presents!</p>
-    <p>Fly the Mew Mew sleigh high above the snowy countryside and click the glowing red beacons on the ground to land.
+    <p>Fly the Mew Mew sleigh high above the snowy countryside, mind the mountains (a crash is deadly!), and click the glowing red beacons on the ground to land.
     At each place, sneak past the <b>bear security guards</b>, find the hidden <b>Christmas tree</b> and leave a present under it.</p>
     <p>🪙 Collect <b>Jolly coins</b> in the sky and on foot to raise your <b>jollyness</b>, which your Jolly Blaster
     uses as ammunition. The bears' Grinch guns drain your ❤️ <b>health</b>: pick up 🧪 potions, because at 0 you have to restart the scene!</p>
@@ -303,7 +309,7 @@ function frame() {
     if (!game.paused && !ui.overlayOpen) { m.update(dt); autoQ.tick(dt); }
     if (input.justPressed('KeyG')) quality.cycle();
     soundKeys();
-    if (m === game.overworld && !game.paused && !ui.overlayOpen && input.justPressed('KeyX')) game.exploreMenu();
+    if (m === game.overworld && !m.crash && !game.paused && !ui.overlayOpen && input.justPressed('KeyX')) game.exploreMenu();
     if (m.pipeline) m.pipeline.render(dt);
     else renderer.render(m.scene, m.camera);
   }

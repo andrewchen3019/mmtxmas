@@ -384,6 +384,13 @@ export const audio = {
     play('croak', { vol: 0.6, rate: 1.25, bend: 0.5, delay: 0.05, ...o }); play('sear', { vol: 0.9, delay: 0.12, ...o }); play('splatter', { vol: 0.4, rate: 0.6, delay: 0.9, ...o });
   },
 
+  // the sleigh crashes: a blast that rolls away over the hills, wreckage coming down, the last jingle of the bells
+  explode() {
+    const o = this.dying();
+    play('blast', { vol: 1.2, rate: 0.75, ...o }); play('splatter', { vol: 0.5, rate: 0.6, cut: 900, ...o }); play('croak', { vol: 0.5, rate: 1.3, bend: 0.6, ...o });
+    play('rumble', { vol: 0.9, rate: 0.8, delay: 0.15, ...o }); play('bodyfall', { vol: 0.5, rate: 0.8, delay: 0.9, ...o }); play('jingle', { vol: 0.3, rate: 0.8, delay: 1.1, ...o });
+  },
+
   // load the bears' recordings (once)
   loadVoices() {
     if (clipsAsked || !ensure()) return clipsAsked;

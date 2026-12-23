@@ -22,7 +22,7 @@ SRC = os.environ.get('SRC', 'src/worlddata.js')
 W = 24000.0           # metres per world tile
 N = 4096              # colour / lights resolution
 NH = 2048             # height working resolution
-HMIN, HMAX = -300.0, 2700.0
+HMIN, HMAX = -300.0, 2900.0
 
 CITY = (7200.0, 7400.0)
 UNI = (17200.0, 6400.0)
@@ -118,6 +118,10 @@ land = np.maximum(land, cone + 40 * n2)
 # flat ground for the city and the campus
 land = land + (22 - land) * sstep(CITY_R + 900, CITY_R - 300, dc)
 land = land + (70 - land) * sstep(1500, 800, du)
+# mountains come down to the shore as slopes: without this they end in cliffs hundreds of metres high that are a
+# single height sample wide, which no mesh or texture can draw well
+rough = land    # (the towns were laid out on this)
+land = 1.5 + (land - 1.5) * sstep(-150, 2400, -seaness)
 water = seaness > 0
 depth = -6 - 170 * sstep(0, 2600, seaness)
 H = np.where(water, depth, np.maximum(land, 2)).astype(np.float32)
@@ -133,6 +137,7 @@ def hs(p, Hs):
 
 Hs = gaussian_filter(H, 6, mode='wrap')
 gz, gx = np.gradient(Hs, W / NH)
+Htown = gaussian_filter(np.where(water, depth, np.maximum(rough, 2)).astype(np.float32), 6.05, mode='wrap')
 
 
 def downhill(start, steps=900, step=45, meander=0.6, seed=0, goal=None):
@@ -193,7 +198,7 @@ tries = 0
 while len(towns) < len(NAMES) and tries < 5000:
     tries += 1
     p = (rng.random() * W, rng.random() * W)
-    h = hs(p, Hs)
+    h = hs(p, Htown)
     if h < 6 or h > 380:
         continue
     if any(np.hypot(*(((np.array(p) - np.array(q)) + W / 2) % W - W / 2)) < 3200 for q in (CITY, UNI, VOLC, MTN)):
@@ -508,6 +513,7 @@ Image.fromarray((np.clip(nimg, 0, 1) * 255 + 0.5).astype(np.uint8)).save(f'{OUT}
 # heights (1024, 16 bit split)
 Hd = H.reshape(1024, 2, 1024, 2).mean((1, 3))
 wd_ = water.reshape(1024, 2, 1024, 2).mean((1, 3)) > 0.5
+assert Hd.max() < HMAX, 'the summits would be cut off flat: raise HMAX'
 u = np.clip((Hd - HMIN) / (HMAX - HMIN), 0, 1) * 65535
 u = u.astype(np.uint16)
 himg = np.stack([(u >> 8).astype(np.uint8), (u & 255).astype(np.uint8), (wd_ * 255).astype(np.uint8)], -1)

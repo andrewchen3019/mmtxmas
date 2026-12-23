@@ -2,7 +2,7 @@
 export const WORLD = {
  "size": 24000.0,
  "hmin": -300.0,
- "hmax": 2700.0,
+ "hmax": 2900.0,
  "city": {
   "x": 7200.0,
   "z": 7400.0,

@@ -10,16 +10,19 @@ import { input } from './input.js';
 import { ui } from './ui.js';
 import { audio } from './audio.js';
 import { surface, tex, smokeTexture, sparkTexture } from './materials.js';
-import { Coins } from './jolly.js';
+import { Coins, JOLLY } from './jolly.js';
 import { makeSky, skyEnvironment } from './sky.js';
 import { Pipeline } from './render.js';
 import { facadeTextures, wallsRoofBox } from './levels/common.js';
 import { WORLD } from './worlddata.js';
+import { Terrain, heightAt, setHeights } from './terrain.js';
+import { Explosion } from './explosion.js';
 
 const S = WORLD.size;              // world tile size in metres
-const HN = 1024;                   // height map resolution
+const HN = 1024;                   // water mask resolution
 const CRUISE = 2300;               // default altitude (m), about 7,500 ft
 const FT = 3.28084;
+const CLIMB = 140;                 // fastest climb and descent (m/s)
 
 export const DESTINATIONS = [
   { level: 'city', title: 'Mew Mew Tower', place: 'Mew Mew City', x: WORLD.city.x, z: WORLD.city.z },
@@ -29,29 +32,17 @@ export const DESTINATIONS = [
 ];
 
 // ------------------------------------------------------------------ world data
-let HDATA = null;     // Float32Array of heights (m)
 let WATER = null;     // Uint8Array water mask
-let HTEX = null;      // DataTexture with the 16-bit heights for the GPU
 
 const wrapD = (d) => d - S * Math.round(d / S);
 const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 
-function hTexel(i, j) {
-  i = ((i % HN) + HN) % HN; j = ((j % HN) + HN) % HN;
-  return HDATA[i * HN + j];
-}
-export function heightAt(x, z) {
-  const u = (x / S) * HN - 0.5, v = (z / S) * HN - 0.5;
-  const j = Math.floor(u), i = Math.floor(v), fx = u - j, fz = v - i;
-  const a = hTexel(i, j), b = hTexel(i, j + 1), c = hTexel(i + 1, j), d = hTexel(i + 1, j + 1);
-  return (a * (1 - fx) + b * fx) * (1 - fz) + (c * (1 - fx) + d * fx) * fz;
-}
 function isWater(x, z) {
   const j = ((Math.floor((x / S) * HN) % HN) + HN) % HN, i = ((Math.floor((z / S) * HN) % HN) + HN) % HN;
   return WATER[i * HN + j] > 127;
 }
 
-// Load the height map (decoded without any colour conversion) and the ground textures.
+// Load the height map and water mask (decoded without any colour conversion) and the ground textures.
 export async function loadWorld(onProgress) {
   const url = import.meta.env.BASE_URL + 'textures/world_h.png';
   const blob = await (await fetch(url)).blob();
@@ -61,16 +52,9 @@ export async function loadWorld(onProgress) {
   const g = c.getContext('2d', { willReadFrequently: true });
   g.drawImage(bmp, 0, 0);
   const px = g.getImageData(0, 0, HN, HN).data;
-  HDATA = new Float32Array(HN * HN);
+  setHeights(px);
   WATER = new Uint8Array(HN * HN);
-  for (let k = 0; k < HN * HN; k++) {
-    HDATA[k] = WORLD.hmin + ((px[k * 4] * 256 + px[k * 4 + 1]) / 65535) * (WORLD.hmax - WORLD.hmin);
-    WATER[k] = px[k * 4 + 2];
-  }
-  HTEX = new THREE.DataTexture(new Uint8Array(px), HN, HN, THREE.RGBAFormat);
-  HTEX.wrapS = HTEX.wrapT = THREE.RepeatWrapping;
-  HTEX.magFilter = HTEX.minFilter = THREE.NearestFilter;
-  HTEX.needsUpdate = true;
+  for (let k = 0; k < HN * HN; k++) WATER[k] = px[k * 4 + 2];
   const files = [['world_c.jpg', true], ['world_l.jpg', true], ['world_n.jpg', false], ['detail_c.jpg', true]];
   let done = 0;
   await Promise.all(files.map(([f, srgb]) => new Promise((res) => {
@@ -82,27 +66,11 @@ export async function loadWorld(onProgress) {
 }
 
 // ------------------------------------------------------------------ ground shader
-const GROUND_VERT = /* glsl */`
-uniform sampler2D hMap; uniform vec2 uCenter; uniform float uSize; uniform float hMin; uniform float hRange;
-varying vec3 vWorld;
-float hTex(vec2 t) { vec4 c = texture2D(hMap, t); return (c.r * 65280.0 + c.g * 255.0) / 65535.0 * hRange + hMin; }
-float heightAt(vec2 w) {
-  vec2 p = w / uSize * ${HN}.0 - 0.5; vec2 i = floor(p); vec2 f = p - i; float tx = 1.0 / ${HN}.0;
-  float a = hTex((i + vec2(0.5, 0.5)) * tx), b = hTex((i + vec2(1.5, 0.5)) * tx);
-  float c = hTex((i + vec2(0.5, 1.5)) * tx), d = hTex((i + vec2(1.5, 1.5)) * tx);
-  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-}
-void main() {
-  vec2 w = position.xz + uCenter;
-  vWorld = vec3(w.x, max(heightAt(w), 0.0), w.y);   // water is drawn flat at sea level
-  gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
-}`;
-
 const GROUND_FRAG = /* glsl */`
 uniform sampler2D cMap; uniform sampler2D lMap; uniform sampler2D nMap; uniform sampler2D dMap; uniform sampler2D wMap;
 uniform float uSize; uniform float time; uniform vec3 moonDir; uniform vec3 moonCol; uniform vec3 ambSky; uniform vec3 ambGround;
 uniform vec3 hazeCol; uniform float hazeDensity; uniform vec3 skyZenith; uniform float lightsK;
-uniform vec4 markers[4]; uniform vec3 markerCol[4];
+uniform vec4 markers[4]; uniform vec3 markerCol[4]; uniform vec4 blast; uniform float scorch;
 varying vec3 vWorld;
 void main() {
   vec2 uv = vWorld.xz / uSize;
@@ -120,6 +88,10 @@ void main() {
   alb *= mix(1.0, 0.7 + det * 0.65, near);
   float ndl = max(dot(N, moonDir), 0.0);
   vec3 col = alb * (moonCol * ndl + mix(ambGround, ambSky, N.y * 0.5 + 0.5));
+  // where the sleigh crashed: scorched ground, lit by the fire (w)
+  vec3 toBlast = vWorld - blast.xyz;
+  float b2 = dot(toBlast, toBlast);
+  col *= 1.0 - 0.85 * scorch * (1.0 - water) * exp(-b2 / 90.0);
   // water: dark, with a moonlit glitter path and the sky reflected at grazing angles
   if (water > 0.01) {
     vec2 wp = vWorld.xz;
@@ -144,33 +116,12 @@ void main() {
     float r2 = dot(d, d);
     lights += markerCol[i] * (exp(-r2 / (220.0 * 220.0)) * 1.2 + exp(-r2 / (60.0 * 60.0)) * 3.0);
   }
+  lights += vec3(1.0, 0.42, 0.12) * blast.w * (exp(-b2 / 260.0) * 1.1 + exp(-b2 / 1800.0) * 0.12);
   float fd = dist * hazeDensity;
   float fog = 1.0 - exp(-fd * fd);
   col = mix(col, hazeCol, fog) + lights * exp(-fd * fd * 0.45);
   gl_FragColor = vec4(col, 1.0);
 }`;
-
-function groundGeometry(n = 256, ext = 65000) {
-  const f = (t) => ext * t * (0.045 + 0.955 * t * t);
-  const pos = new Float32Array((n + 1) * (n + 1) * 3);
-  let k = 0;
-  for (let i = 0; i <= n; i++) {
-    for (let j = 0; j <= n; j++) {
-      pos[k++] = f(j / n * 2 - 1); pos[k++] = 0; pos[k++] = f(i / n * 2 - 1);
-    }
-  }
-  const idx = [];
-  for (let i = 0; i < n; i++) {
-    for (let j = 0; j < n; j++) {
-      const a = i * (n + 1) + j, b = a + 1, c = a + n + 1, d = c + 1;
-      idx.push(a, c, b, b, c, d);
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setIndex(idx);
-  return g;
-}
 
 // A vertical beam of light that fades out with height
 function beamMaterial(color) {
@@ -218,6 +169,8 @@ export class Overworld {
     this.raycaster = new THREE.Raycaster();
     this.coinWho = new THREE.Vector3();
     this.wrapped = [];          // [object, baseX, baseZ]
+    this.solids = [];           // buildings the sleigh can fly into: [x0, x1, z0, z1, top]
+    this.crash = null;          // the explosion's camera, from the crash until the restart
     this.build();
     this.pipeline = new Pipeline(renderer, this.scene, this.camera, { exposure: 1.15, bloom: 0.6, bloomThreshold: 0.9, ao: 0 });
   }
@@ -259,8 +212,8 @@ export class Overworld {
     const lMap = prep(tex('world_l.jpg', true));
     const nMap = prep(tex('world_n.jpg', false));
     this.groundUniforms = {
-      hMap: { value: HTEX }, cMap: { value: cMap }, lMap: { value: lMap }, nMap: { value: nMap }, dMap: { value: dt }, wMap: { value: wn },
-      uCenter: { value: new THREE.Vector2() }, uSize: { value: S }, hMin: { value: WORLD.hmin }, hRange: { value: WORLD.hmax - WORLD.hmin },
+      cMap: { value: cMap }, lMap: { value: lMap }, nMap: { value: nMap }, dMap: { value: dt }, wMap: { value: wn },
+      uSize: { value: S }, blast: { value: new THREE.Vector4() }, scorch: { value: 0 },
       time: { value: 0 }, moonDir: { value: this.moonDir }, moonCol: { value: new THREE.Color('#9fb0e0').multiplyScalar(0.55) },
       ambSky: { value: new THREE.Color('#33476f').multiplyScalar(0.32) }, ambGround: { value: new THREE.Color('#1a1f2c').multiplyScalar(0.3) },
       hazeCol: { value: this.haze }, hazeDensity: { value: this.hazeDensity }, skyZenith: { value: new THREE.Color('#050a18') },
@@ -268,12 +221,8 @@ export class Overworld {
       markers: { value: DESTINATIONS.map((d) => new THREE.Vector4(d.x, d.z, 0, 0)) },
       markerCol: { value: DESTINATIONS.map(() => new THREE.Color(0, 0, 0)) },
     };
-    const mat = new THREE.ShaderMaterial({ vertexShader: GROUND_VERT, fragmentShader: GROUND_FRAG, uniforms: this.groundUniforms, side: THREE.DoubleSide });
-    const ground = new THREE.Mesh(groundGeometry(), mat);
-    ground.frustumCulled = false;
-    ground.renderOrder = -5;
-    this.scene.add(ground);
-    this.ground = ground;
+    this.ground = new Terrain(this.groundUniforms, GROUND_FRAG);
+    this.scene.add(this.ground);
   }
 
   buildAurora() {
@@ -303,6 +252,8 @@ export class Overworld {
     }
     this.scene.add(this.aurora);
   }
+
+  addSolid(x, z, w, d, top) { this.solids.push([x - w / 2, x + w / 2, z - d / 2, z + d / 2, top]); }
 
   // Skyscrapers on the city's street grid (the same grid as in the map texture)
   buildCity() {
@@ -374,6 +325,7 @@ export class Overworld {
     list.forEach(([x, z, w, h, d], i) => {
       m4.makeScale(w, h, d).setPosition(x, base - 2, z);
       inst.setMatrixAt(i, m4);
+      this.addSolid(C.x + x, C.z + z, w, d, base - 2 + h);
       if (h > 220) tops.push(x, base + h + 2, z);
       const g = 0.7 + hash(x, z) * 0.6;
       inst.setColorAt(i, new THREE.Color(g, g, g * 1.03));
@@ -403,6 +355,7 @@ export class Overworld {
       const x = b.x - U.x, z = b.z - U.z;
       const walls = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.d), stone);
       walls.position.set(x, base + b.h / 2 - 1, z);
+      this.addSolid(b.x, b.z, b.w, b.d, base + b.h * (b.kind === 'tower' ? 1.2 : 1.1));
       g.add(walls);
       if (b.kind === 'tower') {
         const spire = new THREE.Mesh(new THREE.ConeGeometry(b.w * 0.55, b.h * 0.45, 4), slate);
@@ -476,6 +429,7 @@ export class Overworld {
     const lit = new THREE.MeshStandardMaterial({ color: '#2a1a0c', emissive: '#ffb050', emissiveIntensity: 3 });
     const add = (geo, m, x, y, z) => { const me = new THREE.Mesh(geo, m); me.position.set(x, base + y, z); g.add(me); return me; };
     add(new THREE.BoxGeometry(30, 14, 22), stone, 0, 5, 0);
+    this.addSolid(Lp.x, Lp.z, 34, 28, base + 20);
     const shape = new THREE.Shape([new THREE.Vector2(-12, 0), new THREE.Vector2(12, 0), new THREE.Vector2(0, 9)]);
     const rg = new THREE.ExtrudeGeometry(shape, { depth: 31, bevelEnabled: false }); rg.translate(0, 0, -15.5);
     add(rg, roofM, 0, 12, 0).rotation.y = Math.PI / 2;
@@ -572,28 +526,32 @@ export class Overworld {
     s.add(this.rig);
     this.bank = new THREE.Group();
     this.rig.add(this.bank);
+    this.body = new THREE.Group(); // all but the lamp: taking a light away would mean compiling every shader again
+    this.bank.add(this.body);
     const sleigh = makeSleigh(4);
-    this.bank.add(sleigh);
+    this.body.add(sleigh);
     const fergs = makeFergs(1.7);
     fergs.position.set(0, 1.12, -0.62);
-    this.bank.add(fergs);
+    this.body.add(fergs);
     this.fergs = fergs;
     const sack = new THREE.Mesh(new THREE.SphereGeometry(0.4, 24, 16), surface('fabric', { object: true, scale: 0.12, color: '#9e1b1b', physical: { sheen: 1, sheenColor: new THREE.Color('#ff7070'), sheenRoughness: 0.6 } }));
     sack.scale.set(1, 1.1, 1);
     sack.position.set(0.45, 1.25, -1.6);
-    this.bank.add(sack);
+    this.body.add(sack);
     for (let i = 0; i < 4; i++) {
       const p = makePresent(0.38, i);
       p.position.set(-0.55 + (i % 2) * 0.4, 1.0 + Math.floor(i / 2) * 0.32, -1.55 + (i % 2) * 0.1);
       p.rotation.y = i;
-      this.bank.add(p);
+      this.body.add(p);
     }
     const lamp = new THREE.PointLight('#ffd27a', 10, 12, 1.4);
     const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), new THREE.MeshStandardMaterial({ color: '#fff0d0', emissive: '#ffc060', emissiveIntensity: 6 }));
     lantern.position.set(0, 1.9, 1.75);
-    this.bank.add(lantern);
+    this.body.add(lantern);
     lamp.position.set(0, 2.2, 1.5);
     this.bank.add(lamp);
+    this.lamp = lamp;
+    this.explosion = new Explosion(s, (x, z) => this.surfaceAt(x, z));
     // magic sparkle trail (world space, drifting behind)
     const trailGeo = new THREE.BufferGeometry();
     this.trailN = 160;
@@ -649,7 +607,23 @@ export class Overworld {
     });
   }
 
+  // After a crash: the same flight again, with what Fergs had when he took off (but never too little jollyness)
+  restart() {
+    this.game.jolly = Math.max(this.entryJolly, JOLLY.start);
+    this.game.coins = this.entryCoins;
+    this.started = false; // for a flight that didn't take off from anywhere
+    this.enter(this.game.delivered, this.from);
+  }
+
   enter(delivered, fromLevel = null) {
+    this.crash = null;
+    this.explosion.stop();
+    this.groundUniforms.blast.value.w = this.groundUniforms.scorch.value = 0;
+    this.body.visible = this.trailPts.visible = true;
+    this.lamp.intensity = 10; this.lamp.distance = 12;
+    this.entryJolly = this.game.jolly; this.entryCoins = this.game.coins;
+    this.from = fromLevel;
+    this.bankAngle = this.vs = 0;
     this.refreshButtons(delivered);
     if (fromLevel) {
       // take off from the place we just visited, climbing away from it
@@ -688,7 +662,7 @@ export class Overworld {
         { every: [3, 9], run: () => audio.play('creak', { vol: 0.05 + Math.abs(this.bankAngle) * 0.3, rate: 1.1, vary: 0.12, wet: 0.2 }) },
         { every: [2, 7], run: () => audio.play('jingle', { at: this.bells, vol: 0.2, ref: 4, wet: 0.3 }) },
       ],
-      sounds: ['creak'],
+      sounds: ['creak', 'blast', 'rumble', 'splatter', 'bodyfall', 'croak', 'jingle'],
     });
   }
   updateSound(dt) {
@@ -757,8 +731,94 @@ export class Overworld {
     return { name: 'Animal Land countryside', weather: 'snow', haze: '#1b2640', density: 1 / 21000 };
   }
 
+  // Top of whatever is solid at a point: land, water or a building
+  surfaceAt(x, z) {
+    x = ((x % S) + S) % S; z = ((z % S) + S) % S;
+    let y = heightAt(x, z);
+    for (const b of this.solids) if (b[4] > y && x > b[0] && x < b[1] && z > b[2] && z < b[3]) y = b[4];
+    return y;
+  }
+
+  // Fly on for one frame, in steps short enough not to skip a ridge or a wall. True if the sleigh hit something.
+  advance(f, dt) {
+    const p = this.pos, n = Math.max(1, Math.ceil(Math.hypot(this.speed, this.vs) * dt / 4));
+    for (let i = 0; i < n; i++) {
+      p.addScaledVector(f, this.speed * dt / n);
+      p.y += this.vs * dt / n;
+      // the nose, the middle and both runners
+      for (const [a, b] of [[2, 0], [0, 0], [0, 1], [0, -1]]) {
+        if (this.surfaceAt(p.x + f.x * a - f.z * b, p.z + f.z * a + f.x * b) > p.y) return true;
+      }
+    }
+    return false;
+  }
+
+  // How steeply (rise / run) the sleigh must climb to clear everything on its way by `margin` metres, looking
+  // `dist` metres ahead while it turns through `turn` radians. Negative: it can go straight on.
+  climbNeeded(turn, dist, margin) {
+    const step = 60, rate = 0.2 * step / this.speed;
+    let h = this.heading, x = this.pos.x, z = this.pos.z, need = -Infinity;
+    for (let d = step; d <= dist; d += step) {
+      const a = THREE.MathUtils.clamp(turn, -rate, rate);
+      h += a; turn -= a;
+      x -= Math.sin(h) * step; z -= Math.cos(h) * step;
+      need = Math.max(need, (this.surfaceAt(x, z) + margin - this.pos.y) / d);
+    }
+    return need;
+  }
+
+  startCrash(f) {
+    this.autopilot = null;
+    this.pos.y = Math.max(this.pos.y, heightAt(this.pos.x, this.pos.z) + 0.3);
+    this.rig.position.copy(this.pos);
+    this.body.visible = this.trailPts.visible = false;
+    this.explosion.start(this.pos, f.clone().multiplyScalar(this.speed));
+    this.groundUniforms.scorch.value = 1;
+    this.crash = { yaw: this.camHeading + (this.firstPerson ? 0 : this.camYaw), pitch: THREE.MathUtils.clamp(this.camPitch, 0.15, 0.8), dist: this.firstPerson ? 13 : this.camDist };
+    ui.setPrompt(null);
+    ui.showHUD(false);
+    this.renderer.domElement.style.cursor = '';
+    this.hoverBtn = null;
+    audio.stopMusic();
+    audio.explode();
+    this.updateCrash(0);
+  }
+
+  updateCrash(dt) {
+    const c = this.crash, over = this.explosion.update(dt), t = this.explosion.t, glow = this.explosion.glow;
+    this.groundUniforms.blast.value.set(this.pos.x, this.pos.y, this.pos.z, glow * 0.9);
+    this.lamp.intensity = 250 * glow; this.lamp.distance = 40;
+    // the camera backs away from the fire, shaken by the blast
+    c.dist += (Math.max(c.dist, 34) - c.dist) * Math.min(1, dt * 2.2);
+    c.yaw += dt * 0.12;
+    const target = this.pos.clone(), shake = 0.7 * Math.exp(-t * 2.6);
+    target.y += 2;
+    this.chaseCamera(target, c.yaw, c.pitch, c.dist);
+    this.camera.position.x += Math.sin(t * 61) * shake;
+    this.camera.position.y += Math.sin(t * 73 + 1) * shake;
+    this.updateWorld(dt);
+    if (over) this.game.died(this, 'crash');
+  }
+
+  // Look at `target` from `dist` metres away, but never from under the ground
+  chaseCamera(target, yaw, pitch, dist) {
+    const p = this.camera.position.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(dist).add(target);
+    let floor = -Infinity;
+    for (const [a, b] of [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]]) floor = Math.max(floor, this.surfaceAt(p.x + a, p.z + b) + 2.5);
+    p.y = Math.max(p.y, floor);
+    this.camera.lookAt(target);
+    this.setNear(THREE.MathUtils.clamp(Math.min(dist * 0.25, (p.y - floor + 2.5) * 0.7), 0.3, 4));
+  }
+  // The further away the near plane, the finer the depth buffer: at 0.3 m, ridges 10 km away flicker through each other
+  setNear(near) {
+    if (this.camera.near === near) return;
+    this.camera.near = near;
+    this.camera.updateProjectionMatrix();
+  }
+
   update(dt) {
     this.time += dt;
+    if (this.crash) { this.updateCrash(dt); return; }
     const k = input;
     // --- controls
     let turn = 0;
@@ -781,10 +841,13 @@ export class Overworld {
         const t = this.autopilot;
         turn = THREE.MathUtils.clamp(this.targetAngle(t) * 2.5, -1, 1);
         const d = this.targetDistance(t);
-        const want = d > 6000 ? 600 : d > 2500 ? 320 : 150;
+        climb = THREE.MathUtils.clamp((Math.max(CRUISE, t.ground + 900) - this.pos.y) / 300, -1, 1);
+        // stay clear of the mountains on the way, slowing down where they are too steep to clear at this speed
+        const need = this.climbNeeded(this.targetAngle(t), 9000, 250);
+        if (need > 0) climb = Math.max(climb, Math.min(1, need * this.speed / (CLIMB * 0.7)));
+        else if (climb < 0) climb *= THREE.MathUtils.clamp((this.pos.y - this.surfaceAt(this.pos.x, this.pos.z) - 250) / 300, 0, 1);
+        const want = Math.min(d > 6000 ? 600 : d > 2500 ? 320 : 150, need > 0 ? Math.max(70, CLIMB * 0.7 / need) : Infinity);
         this.speed += THREE.MathUtils.clamp(want - this.speed, -dt * 200, dt * 160);
-        const wantAlt = Math.max(CRUISE, t.ground + 900);
-        climb = THREE.MathUtils.clamp((wantAlt - this.pos.y) / 300, -1, 1);
         if (d < 1500) {
           this.autopilot = null;
           ui.toast('🎁 Destination below! Click the glowing beacon to land.', 3000);
@@ -795,13 +858,10 @@ export class Overworld {
     // --- flight model (arcade): bank to turn, climb and descend
     this.bankAngle = THREE.MathUtils.lerp(this.bankAngle, turn * 0.5, Math.min(1, dt * 2.5));
     this.heading += this.bankAngle * 0.42 * dt;
-    this.vs = THREE.MathUtils.lerp(this.vs, climb * 140, Math.min(1, dt * 2));
+    this.vs = THREE.MathUtils.lerp(this.vs, climb * CLIMB, Math.min(1, dt * 2));
     const f = this.forward();
-    this.pos.addScaledVector(f, this.speed * dt);
-    this.pos.y += this.vs * dt;
-    const floor = Math.max(heightAt(this.pos.x, this.pos.z), 0) + 280;
-    if (this.pos.y < floor) { this.pos.y = THREE.MathUtils.lerp(this.pos.y, floor, Math.min(1, dt * 3)); this.vs = Math.max(this.vs, 0); }
-    this.pos.y = Math.min(this.pos.y, 6500);
+    if (this.advance(f, dt)) { this.startCrash(f); return; }
+    if (this.pos.y > 6500) { this.pos.y = 6500; this.vs = Math.min(this.vs, 0); }
     // keep coordinates inside the tile; everything else follows
     let shiftX = 0, shiftZ = 0;
     if (this.pos.x < 0) shiftX = S; else if (this.pos.x >= S) shiftX = -S;
@@ -815,7 +875,7 @@ export class Overworld {
     this.rig.position.copy(this.pos);
     this.rig.rotation.y = this.heading + Math.PI; // models face +Z
     this.bank.rotation.z = -this.bankAngle;
-    this.bank.rotation.x = -this.vs / 140 * 0.12 + Math.sin(this.time * 1.3) * 0.02;
+    this.bank.rotation.x = -this.vs / CLIMB * 0.12 + Math.sin(this.time * 1.3) * 0.02;
     this.bank.position.y = Math.sin(this.time * 2) * 0.2;
     this.fergs.rotation.y = Math.sin(this.time * 0.7) * 0.25;
     const L = this.fergs.userData.limbs;
@@ -855,17 +915,49 @@ export class Overworld {
       const dir = new THREE.Vector3(-Math.sin(yaw) * Math.cos(this.camPitch - 0.25), -Math.sin(this.camPitch - 0.25), -Math.cos(yaw) * Math.cos(this.camPitch - 0.25));
       this.camera.up.set(0, 1, 0);
       this.camera.lookAt(head.clone().add(dir));
+      this.setNear(0.3);
     } else {
-      const target = this.pos.clone().add(new THREE.Vector3(0, 1.6, 0));
-      const off = new THREE.Vector3(Math.sin(yaw) * Math.cos(this.camPitch), Math.sin(this.camPitch), Math.cos(yaw) * Math.cos(this.camPitch)).multiplyScalar(this.camDist);
-      this.camera.position.copy(target).add(off);
-      this.camera.lookAt(target);
+      this.chaseCamera(this.pos.clone().add(new THREE.Vector3(0, 1.6, 0)), yaw, this.camPitch, this.camDist);
     }
-    const cam = this.camera.position;
+    this.updateWorld(dt);
 
-    // --- world that follows the camera
-    const snap = 64;
-    this.groundUniforms.uCenter.value.set(Math.round(cam.x / snap) * snap, Math.round(cam.z / snap) * snap);
+    // --- beacons: pulse, labels with distance, hover + click
+    for (const b of this.buttons) {
+      b.beam.material.uniforms.time.value = this.time;
+      b.gift.rotation.y += dt * 0.6;
+      const s = b === this.hoverBtn ? 1.25 : 1;
+      b.dome.scale.set(s, 0.5 * s, s);
+      const km = this.targetDistance(b) / 1000;
+      const txt = `${b.done ? '✓ ' : '🎁 '}${b.dest.title} · ${km < 10 ? km.toFixed(1) : Math.round(km)} km`;
+      if (txt !== b.lastText && this.time - (b.lastT || 0) > 0.25) { b.label.userData.setText(txt, '#ffffff'); b.lastText = txt; b.lastT = this.time; }
+    }
+    this.hoverBtn = null;
+    if (this.mouseNDC) {
+      const hit = this.pick(this.mouseNDC);
+      this.hoverBtn = hit;
+      this.renderer.domElement.style.cursor = hit && !hit.done ? 'pointer' : 'grab';
+    }
+    for (const c of k.clicks) {
+      const hit = this.pick(c);
+      if (hit) {
+        if (hit.done) ui.toast(`✅ Already delivered to ${hit.dest.title}!`, 1600);
+        else {
+          audio.click();
+          this.game.enterLevel(hit.dest.level);
+          return;
+        }
+      }
+    }
+    // --- something in the way within the next few seconds
+    const warn = !this.autopilot && this.climbNeeded(0, this.speed * 5, 25) * this.speed > this.vs;
+    if (warn !== this.warned) { this.warned = warn; ui.setPrompt(warn ? '⚠️ Pull up! Hold <kbd>Space</kbd> or turn away' : null); }
+    this.updateHUD();
+  }
+
+  // everything around the sleigh: it follows the camera
+  updateWorld(dt) {
+    const cam = this.camera.position;
+    this.ground.follow(cam.x, cam.z);
     this.groundUniforms.time.value = this.time;
     for (const [o, bx, bz] of this.wrapped) placeNear(o, bx, bz, cam.x, cam.z);
     for (const [sp, bx, bz] of this.clouds) placeNear(sp, bx, bz, cam.x, cam.z);
@@ -901,35 +993,6 @@ export class Overworld {
     this.sky.material.uniforms.groundColor.value.copy(this.haze);
     this.weather.update(dt, cam);
     this.updateSound(dt);
-
-    // --- beacons: pulse, labels with distance, hover + click
-    for (const b of this.buttons) {
-      b.beam.material.uniforms.time.value = this.time;
-      b.gift.rotation.y += dt * 0.6;
-      const s = b === this.hoverBtn ? 1.25 : 1;
-      b.dome.scale.set(s, 0.5 * s, s);
-      const km = this.targetDistance(b) / 1000;
-      const txt = `${b.done ? '✓ ' : '🎁 '}${b.dest.title} · ${km < 10 ? km.toFixed(1) : Math.round(km)} km`;
-      if (txt !== b.lastText && this.time - (b.lastT || 0) > 0.25) { b.label.userData.setText(txt, '#ffffff'); b.lastText = txt; b.lastT = this.time; }
-    }
-    this.hoverBtn = null;
-    if (this.mouseNDC) {
-      const hit = this.pick(this.mouseNDC);
-      this.hoverBtn = hit;
-      this.renderer.domElement.style.cursor = hit && !hit.done ? 'pointer' : 'grab';
-    }
-    for (const c of k.clicks) {
-      const hit = this.pick(c);
-      if (hit) {
-        if (hit.done) ui.toast(`✅ Already delivered to ${hit.dest.title}!`, 1600);
-        else {
-          audio.click();
-          this.game.enterLevel(hit.dest.level);
-          return;
-        }
-      }
-    }
-    this.updateHUD();
   }
 
   pick(ndc) {
@@ -973,6 +1036,8 @@ export class Overworld {
   setMouse(ndc) { this.mouseNDC = ndc; }
 
   exit() {
+    this.warned = false;
+    ui.setPrompt(null);
     audio.stopMusic();
     audio.stopScene();
     this.renderer.domElement.style.cursor = '';

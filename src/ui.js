@@ -14,7 +14,7 @@ export const ui = {
     if (p.innerHTML !== html) p.innerHTML = html;
     p.classList.remove('hidden');
   },
-  // health, jollyness and what Fergs carries; null hides it. On the sleigh nothing can hurt him: no health
+  // health, jollyness and what Fergs carries; null hides it. On the sleigh there are no guns to hurt him: no health
   setStats(g, sleigh = false) {
     const key = g ? [g.health, g.jolly, g.coins, g.potions, sleigh].join() : '';
     if (key === this._stats) return;
