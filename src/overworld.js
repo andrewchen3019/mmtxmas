@@ -24,7 +24,7 @@ const FT = 3.28084;
 export const DESTINATIONS = [
   { level: 'city', title: 'Mew Mew Tower', place: 'Mew Mew City', x: WORLD.city.x, z: WORLD.city.z },
   { level: 'uni', title: 'Lion University', place: 'Lion University', x: WORLD.uni.x, z: WORLD.uni.z + 40 },
-  { level: 'volcano', title: 'Volcano Observatory', place: 'Mount Roarfire', x: WORLD.observatory.x, z: WORLD.observatory.z },
+  { level: 'volcano', title: "Big Lion's Volcano", place: 'Volcano Observatory', x: WORLD.observatory.x, z: WORLD.observatory.z },
   { level: 'mountain', title: "Pika's Castle", place: 'Frostpaw Peaks', x: WORLD.lodge.x, z: WORLD.lodge.z },
 ];
 
@@ -440,7 +440,7 @@ export class Overworld {
     this.wrapped.push([g, U.x, U.z]);
   }
 
-  // Mount Roarfire: a smoke plume lit orange from the crater below
+  // Big Lion's Volcano: a smoke plume lit orange from the crater below
   buildVolcano() {
     const V = WORLD.volcano;
     const g = new THREE.Group();
@@ -703,7 +703,7 @@ export class Overworld {
 
   regionAt(x, z) {
     const R = [
-      [WORLD.volcano, 6500, { name: 'Mount Roarfire', weather: 'embers', haze: '#2a1a16', density: 1 / 22000 }],
+      [WORLD.volcano, 6500, { name: "Big Lion's Volcano", weather: 'embers', haze: '#2a1a16', density: 1 / 22000 }],
       [WORLD.lodge, 7000, { name: 'Frostpaw Peaks', weather: 'blizzard', haze: '#46526e', density: 1 / 9000 }],
       [WORLD.uni, 5000, { name: 'Lion University', weather: 'snow', haze: '#1d2535', density: 1 / 17000 }],
       [WORLD.city, 5000, { name: 'Mew Mew City', weather: 'snow', haze: '#262a3c', density: 1 / 20000 }],

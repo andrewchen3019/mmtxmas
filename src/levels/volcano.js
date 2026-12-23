@@ -1,4 +1,4 @@
-// Scene 3: Mount Roarfire — deliver to a scientific observatory high on an active volcano.
+// Scene 3: Big Lion's Volcano — deliver to a scientific observatory high on an active volcano.
 // Rivers of lava wrap around the mountain; cross on bridges or stepping stones.
 import * as THREE from 'three';
 import { Builder } from '../builder.js';
@@ -110,10 +110,10 @@ function onBridge(x, z) {
 
 export default {
   id: 'volcano',
-  title: 'Mount Roarfire Observatory',
+  title: "Big Lion's Volcano Observatory",
   objective: 'Climb the volcano, find the hidden Christmas tree near the observatory, and leave a present.',
-  briefing: `<p>Glowing embers drift through the air around <b>Mount Roarfire</b>. High on its northern flank sits the
-    <b>Roarfire Volcano Observatory</b>, where scientists study the mountain.</p>
+  briefing: `<p>Glowing embers drift through the air around <b>Big Lion's Volcano</b>. High on its northern flank sits the
+    <b>volcano observatory</b>, where scientists study the mountain.</p>
     <p>🔥 <b>Hot lava is dangerous!</b> Rivers of lava wrap around the volcano — find the bridges or hop across the stepping stones
     with <kbd>Space</kbd>. Touch the lava and Fergs is vaporized: you have to start the whole climb again!</p>
     <p>The bear guards here won't set foot in lava either…</p>`,
@@ -126,7 +126,7 @@ export default {
     { name: 'Crater rim', at: [0, 13] },
   ],
   bounds: [-84, -84, 84, 84],
-  info: { kicker: 'Delivery 3 · Mount Roarfire', facts: ['🕛 1:02 AM', '🌡️ 34 °C near the vents', '🌋 Lava flows active', '🔭 Observatory at 2,140 m'] },
+  info: { kicker: "Delivery 3 · Big Lion's Volcano", facts: ['🕛 1:02 AM', '🌡️ 34 °C near the vents', '🌋 Lava flows active', '🔭 Observatory at 2,140 m'] },
   establish: { from: [72, 80, 68], via: [36, 46, 86], to: [-7, 6, 84], look: [0, 12, -10], lookTo: [0, 4, 50], dur: 9 },
   build() {
     const B = new Builder();

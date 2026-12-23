@@ -23,7 +23,7 @@ export const HEALTH = {
 
 // ---------------------------------------------------------------- coins
 let coinParts = null;
-function coinLook() {
+export function coinLook() {
   if (coinParts) return coinParts;
   const c = document.createElement('canvas');
   c.width = c.height = 256;

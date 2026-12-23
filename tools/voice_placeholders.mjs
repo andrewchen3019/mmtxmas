@@ -2,6 +2,7 @@
 // rewrites the list of lines in src/voices/README.md. Never touches an existing recording.
 import { existsSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 import { LINES } from '../src/bearLines.js';
+import { SCRIPT, SPEAKERS } from '../src/introLines.js';
 
 const dir = new URL('../src/voices/', import.meta.url);
 mkdirSync(dir, { recursive: true });
@@ -22,6 +23,11 @@ for (const [kind, list] of Object.entries(LINES)) {
     if (!have.has(id)) writeFileSync(new URL(`${id}.wav`, dir), wav);
   }));
 }
+const intro = SCRIPT.map(({ id, who, text }) => {
+  ids.add(id);
+  if (!have.has(id)) writeFileSync(new URL(`${id}.wav`, dir), wav);
+  return `| \`${id}\` | ${SPEAKERS[who].name} | ${text} |`;
+});
 for (const f of have) if (!ids.has(f) && f !== 'README') console.log(`no line uses ${f}`);
 writeFileSync(new URL('README.md', dir), `# Bear voices
 
@@ -41,5 +47,14 @@ folder.
 | File name | Line |
 | --- | --- |
 ${rows.join('\n')}
+
+## The intro
+
+The lines of Brown Bear and Gogo work the same way, and are in \`src/introLines.js\`. Until one is recorded, the
+browser's own speech reads it out. The scene waits for each recording to end.
+
+| File name | Speaker | Line |
+| --- | --- | --- |
+${intro.join('\n')}
 `);
 console.log(`${ids.size} lines`);

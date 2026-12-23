@@ -18,7 +18,8 @@ for (const [path, url] of Object.entries(import.meta.glob('./voices/*.{wav,mp3,o
   if (ext !== 'wav' || !voiceFiles[id]) voiceFiles[id] = url;
 }
 const clips = {}; // decoded recordings; silent placeholders are left out
-let clipsAsked = false;
+let clipsAsked = null; // a promise, once they are loading
+const SPEECH = true; // false: lines of the intro without a recording are only shown as subtitles
 let unlocked = false;
 const buffers = {};
 function ensure() {
@@ -284,7 +285,7 @@ let liftNodes = null;
 
 export const audio = {
   unlock() { unlocked = true; ensure(); },
-  toggleMute() { muted = !muted; if (master) master.gain.value = muted ? 0 : MASTER; return muted; },
+  toggleMute() { muted = !muted; if (muted) window.speechSynthesis?.cancel(); if (master) master.gain.value = muted ? 0 : MASTER; return muted; },
   get muted() { return muted; },
   jingle() {
     for (let i = 0; i < 6; i++) bell(1800 + Math.random() * 600, i * 0.05 + Math.random() * 0.03, 0.03);
@@ -292,6 +293,12 @@ export const audio = {
   startMusic(kind = 'sleigh') {
     this.stopMusic();
     if (!ensure()) return;
+    if (kind === 'lair') { // Gogo's lair: a slow, growling bass
+      const growl = () => [98, 92.5, 87.3, 92.5].forEach((f, i) => { tone(f, 0.05 + i * 1.1, 1.3, { type: 'sawtooth', vol: 0.05, attack: 0.08 }); tone(f * 1.5, 0.05 + i * 1.1, 1.2, { type: 'triangle', vol: 0.05, attack: 0.1 }); });
+      growl();
+      musicTimer = setInterval(growl, 4400);
+      return;
+    }
     const beat = kind === 'sneak' ? 0.42 : 0.28;
     const total = melody.reduce((s, [, d]) => s + d, 0) * beat;
     const play = () => {
@@ -421,14 +428,34 @@ export const audio = {
   },
   // load the bears' recordings (once)
   loadVoices() {
-    if (clipsAsked || !ensure()) return;
-    clipsAsked = true;
-    for (const [id, url] of Object.entries(voiceFiles)) {
+    if (clipsAsked || !ensure()) return clipsAsked;
+    return (clipsAsked = Promise.all(Object.entries(voiceFiles).map(([id, url]) =>
       fetch(url).then((r) => r.arrayBuffer()).then((d) => ctx.decodeAudioData(d)).then((b) => {
         if (b.getChannelData(0).some((v) => Math.abs(v) > 0.01)) clips[id] = b;
-      }).catch((e) => console.warn(`Bear voice ${id} could not be loaded:`, e));
-    }
+      }).catch((e) => console.warn(`Bear voice ${id} could not be loaded:`, e)))));
   },
+  // Say a line of the intro: its recording, or else the browser's own speech. done() is true once it is over.
+  speak(id, text, { pitch, rate }) {
+    this.hush();
+    const line = { over: false, done() { return this.over; }, stop() {} };
+    if (ensure() && clips[id]) {
+      const src = ctx.createBufferSource();
+      src.buffer = clips[id]; src.connect(sfxBus);
+      src.onended = () => { line.over = true; };
+      src.start();
+      line.stop = () => src.stop();
+    } else if (SPEECH && unlocked && !muted && window.speechSynthesis) {
+      const u = new SpeechSynthesisUtterance(text), all = speechSynthesis.getVoices().filter((v) => v.lang.startsWith('en'));
+      u.voice = all.find((v) => v.localService && v.default) || all.find((v) => v.localService) || null; // spoken on this computer, if it can
+      u.lang = 'en-US'; u.pitch = pitch; u.rate = rate;
+      u.onend = u.onerror = () => { line.over = true; };
+      speechSynthesis.speak(u);
+      line.stop = () => speechSynthesis.cancel();
+    } else line.over = true;
+    this.line = line;
+    return line;
+  },
+  hush() { if (this.line && !this.line.over) this.line.stop(); this.line = null; },
   voiceLength(id) { return clips[id]?.duration || 0; }, // 0: not recorded yet
   // Play a recording: `gain` and `cutoff` for distance and walls, `pan` for direction. Over the radio
   // it is squeezed and hissy.

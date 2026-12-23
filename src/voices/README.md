@@ -55,3 +55,26 @@ folder.
 | `coming-2` | Copy that! Bah, humbug, and out! |
 | `missing-1` | Come in! Please tell me you did not turn jolly! |
 | `standdown-1` | We lost the frog. Back to hating Christmas, over. |
+
+## The intro
+
+The lines of Brown Bear and Gogo work the same way, and are in `src/introLines.js`. Until one is recorded, the
+browser's own speech reads it out. The scene waits for each recording to end.
+
+| File name | Speaker | Line |
+| --- | --- | --- |
+| `brownbear-1` | Brown Bear | Hello, Mini Fergs! Today we have a special mission! |
+| `brownbear-2` | Brown Bear | Your mission is to ride a sleigh to deliver presents to these four locations. |
+| `brownbear-3` | Brown Bear | To Mew Mew Tower in Mew Mew City, |
+| `brownbear-4` | Brown Bear | to Duke University, |
+| `brownbear-5` | Brown Bear | to Big Lion’s Volcano, |
+| `brownbear-6` | Brown Bear | and to Pika’s Castle. |
+| `brownbear-7` | Brown Bear | In each location there will be a Christmas tree that you will place a present under. |
+| `gogo-1` | Gogo | Mwahahahaha! I hate Christmas. |
+| `gogo-2` | Gogo | You’ll never be able to deliver the presents |
+| `gogo-3` | Gogo | when my Bear Soldiers will be waiting in every location, ready to attack! |
+| `brownbear-8` | Brown Bear | Remember to collect Jolly Coins while riding in your sleigh and in the locations. |
+| `brownbear-9` | Brown Bear | You can use Jolly Coins as ammo for your Jolly Blasters. |
+| `brownbear-10` | Brown Bear | The Bear Soldiers can’t stand jollyness! |
+| `brownbear-11` | Brown Bear | Also, remember to collect health potions to heal! |
+| `brownbear-12` | Brown Bear | Good luck, and let the mission begin! |

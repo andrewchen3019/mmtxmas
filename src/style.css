@@ -148,3 +148,23 @@ kbd {
 }
 #infobox button.secondary { background: rgba(255, 255, 255, 0.08); box-shadow: none; border-color: rgba(255, 255, 255, 0.5); font-size: 14px; }
 #infobox button:hover { filter: brightness(1.12); }
+
+/* ---------------------------------------------------------------- the intro */
+#intro { position: fixed; inset: 0; z-index: 7; pointer-events: none; }
+#intro-skip {
+  position: absolute; top: calc(9vh + 16px); right: 20px; pointer-events: auto; cursor: pointer;
+  font: inherit; font-size: 16px; font-weight: bold; color: #fff; padding: 10px 18px; border-radius: 30px;
+  border: 2px solid rgba(255, 255, 255, 0.85); background: rgba(10, 16, 36, 0.72);
+}
+#intro-skip:hover, #intro-skip:focus-visible { background: #c62828; outline: none; }
+#intro-skip kbd { margin-left: 6px; }
+#intro-muted { position: absolute; top: calc(9vh + 24px); left: 20px; font-size: 14px; text-shadow: 0 1px 4px #000; }
+#speech {
+  position: absolute; bottom: calc(9vh + 18px); left: 50%; transform: translateX(-50%); width: max-content; max-width: min(820px, 90vw);
+  padding: 10px 24px 13px; border-radius: 14px; background: rgba(8, 12, 28, 0.84); border-bottom: 4px solid #d81f2a;
+  font-size: clamp(17px, 2vw, 23px); line-height: 1.35; text-align: center; opacity: 0; transition: opacity 0.2s;
+}
+#speech.on { opacity: 1; }
+#speech[data-who="gogo"] { border-color: #37b34a; }
+#speech-name { display: block; font-size: 13px; letter-spacing: 2px; text-transform: uppercase; color: #ffd76a; }
+#speech[data-who="gogo"] #speech-name { color: #8dff7a; }

@@ -109,7 +109,7 @@ land = 1.5 + land * sstep(0, 1800, -seaness)   # shores slope gently down to sea
 ridge = 1 - np.abs(noise(NH, 1.75, 5, lo=3, hi=45) * 2 - 1)
 mm = np.exp(-(dm / 6200) ** 2)
 land += mm * (250 + 1450 * ridge ** 2.4) + 1150 * np.exp(-(dm / 1700) ** 2)
-# Mount Roarfire: a volcanic cone with a crater and gullies
+# Big Lion's Volcano: a volcanic cone with a crater and gullies
 ang = np.arctan2((Z - VOLC[1] + W / 2) % W - W / 2, (X - VOLC[0] + W / 2) % W - W / 2)
 gully = 1 + 0.07 * np.sin(ang * 23 + n2 * 6) * sstep(300, 1500, dv)
 cone = 1450 * np.exp(-(dv / 2500) ** 1.55) * gully
@@ -351,7 +351,7 @@ rockc = np.array([0.30, 0.29, 0.28], np.float32) * (0.6 + 0.7 * detail[..., None
 rock = sstep(0.95, 1.5, slope + (fine - 0.5) * 0.5) * 0.9
 col = col * (1 - rock[..., None]) + rockc * rock[..., None]
 
-# Mount Roarfire: black basalt, ash, no snow near the top
+# Big Lion's Volcano: black basalt, ash, no snow near the top
 basalt = np.array([0.07, 0.062, 0.06], np.float32) * (0.75 + 0.5 * detail[..., None])
 vb = sstep(5200, 2200, dvN + (mid - 0.5) * 1800)
 col = col * (1 - vb[..., None]) + basalt * vb[..., None]

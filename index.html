@@ -36,6 +36,12 @@
   <!-- Establishing shot: letterbox bars + info card -->
   <div id="cine"><div class="lb top"></div><div class="lb bottom"></div></div>
   <div id="infobox" class="hidden"></div>
+  <!-- The intro: subtitles and the skip button -->
+  <div id="intro" class="hidden">
+    <button id="intro-skip" type="button">Skip intro <kbd>Esc</kbd></button>
+    <div id="intro-muted" class="hidden">🔇 Muted (M)</div>
+    <div id="speech" aria-live="polite"><b id="speech-name"></b><span id="speech-text"></span></div>
+  </div>
   <div id="fade"></div>
 
   <!-- Full screen overlays (title, briefing, you died, delivered, ending) -->

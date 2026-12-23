@@ -29,45 +29,38 @@ function mesh(geo, material, x = 0, y = 0, z = 0) {
 }
 
 // ---------------------------------------------------------------- Santa hat
-let velvet = null, fur = null;
-function hatVelvet() {
-  velvet ??= surface('fabric', {
-    object: true, scale: 0.06, color: '#b3121b', normal: 1.2,
-    physical: { sheen: 1, sheenColor: new THREE.Color('#ff5a5a'), sheenRoughness: 0.45, roughness: 0.75 },
+// (surface() keeps one material for each colour)
+function hatVelvet(color = '#b3121b') {
+  return surface('fabric', {
+    object: true, scale: 0.06, color, normal: 1.2,
+    physical: { sheen: 1, sheenColor: new THREE.Color(color).offsetHSL(0, 0, 0.3), sheenRoughness: 0.45, roughness: 0.75 },
   });
-  return velvet;
 }
-function hatFur() {
-  fur ??= surface('snow', {
-    object: true, scale: 0.12, color: '#f2f0ea', normal: 2.5,
+function hatFur(color = '#f2f0ea') {
+  return surface('snow', {
+    object: true, scale: 0.12, color, normal: 2.5,
     physical: { sheen: 1, sheenColor: new THREE.Color('#ffffff'), sheenRoughness: 0.8, roughness: 1 },
   });
-  return fur;
 }
-export function makeSantaHat(size = 1) {
+export function makeSantaHat(size = 1, { velvet, trim } = {}) {
   const g = new THREE.Group();
-  const red = hatVelvet();
-  const white = hatFur();
-  // Cone made of 3 segments so it flops over to one side
-  const seg = [
-    { r0: 0.5, r1: 0.36, h: 0.42, tilt: 0.12 },
-    { r0: 0.36, r1: 0.2, h: 0.38, tilt: 0.45 },
-    { r0: 0.2, r1: 0.04, h: 0.36, tilt: 0.85 },
-  ];
-  let parent = g;
-  let y = 0.06;
-  for (const s of seg) {
-    const piece = new THREE.Group();
-    piece.position.y = y;
-    piece.rotation.z = -s.tilt * 0.6;
-    const cone = mesh(new THREE.CylinderGeometry(s.r1, s.r0, s.h, 18), red, 0, s.h / 2, 0);
-    piece.add(cone);
-    parent.add(piece);
-    parent = piece;
-    y = s.h;
+  const red = hatVelvet(velvet);
+  const white = hatFur(trim);
+  // a cone that curls over to one side: rings along a line that bends more and more
+  const cone = new THREE.CylinderGeometry(1, 1, 1, 20, 18, true), p = cone.attributes.position, line = [];
+  for (let i = 0, x = 0, y = 0.06; i <= 18; i++) {
+    const u = i / 18, a = 1.05 * u ** 1.6;
+    line.push({ x, y, a, r: 0.5 - 0.46 * u ** 0.9 });
+    x += Math.sin(a) * 1.16 / 18; y += Math.cos(a) * 1.16 / 18;
   }
-  const pom = mesh(new THREE.SphereGeometry(0.13, 14, 10), white, 0, y + 0.02, 0);
-  parent.add(pom);
+  for (let i = 0; i < p.count; i++) {
+    const { x, y, a, r } = line[Math.round((p.getY(i) + 0.5) * 18)], s = p.getX(i) * r;
+    p.setXYZ(i, x + Math.cos(a) * s, y - Math.sin(a) * s, p.getZ(i) * r);
+  }
+  cone.computeVertexNormals();
+  g.add(mesh(cone, red));
+  const tip = line[18];
+  g.add(mesh(new THREE.SphereGeometry(0.13, 14, 10), white, tip.x, tip.y, 0));
   const brim = mesh(new THREE.TorusGeometry(0.5, 0.12, 10, 28), white, 0, 0.06, 0);
   brim.rotation.x = Math.PI / 2;
   g.add(brim);

@@ -6,6 +6,7 @@ import { audio } from './audio.js';
 import { Overworld, DESTINATIONS, loadWorld } from './overworld.js';
 import { Level } from './level.js';
 import { JOLLY, HEALTH } from './jolly.js';
+import { Intro, loadIntro } from './intro.js';
 import { LEVELS } from './levels/index.js';
 import { preloadTextures } from './materials.js';
 import { quality, AutoQuality } from './render.js';
@@ -37,6 +38,40 @@ const game = {
   deaths: 0,
   startTime: 0,
   paused: true,
+
+  // Brown Bear's briefing, then up into the sky. Without the intro's files the game simply starts.
+  async startAdventure() {
+    if (this.entering) return;
+    this.entering = true;
+    audio.unlock();
+    audio.stopMusic();
+    await ui.fade(true, 400);
+    ui.hideOverlay();
+    ui.showHUD(false);
+    try {
+      await Promise.all([loadIntro(), Promise.race([audio.loadVoices(), new Promise((r) => setTimeout(r, 3000))])]);
+      this.mode = new Intro(renderer, () => this.endIntro());
+      this.paused = false;
+      ui.fade(false, 700);
+    } catch (e) {
+      console.error('The intro could not be shown:', e);
+      this.toSleigh();
+      ui.fade(false, 700);
+    }
+    this.entering = false;
+  },
+  async endIntro() {
+    await ui.fade(true, 400);
+    this.toSleigh();
+    ui.fade(false, 900);
+  },
+  toSleigh() {
+    if (this.mode !== this.overworld) this.mode.exit();
+    this.mode = this.overworld;
+    this.overworld.enter(this.delivered);
+    this.paused = false;
+    this.startTime = performance.now();
+  },
 
   // Fade out, build the scene, then play a short establishing shot with an info card
   async enterLevel(id, explore = false) {
@@ -171,7 +206,7 @@ const game = {
     const mins = Math.round((performance.now() - this.startTime) / 60000);
     audio.success();
     ui.overlay('🎅 Merry Christmas, Animal Land! 🎄', `
-      <p>Every present has been delivered! Mew Mew Tower, Lion University, the volcano observatory and
+      <p>Every present has been delivered! Mew Mew Tower, Lion University, Big Lion's Volcano and
       Pika's Castle will all wake up to a surprise under their Christmas trees.</p>
       <p>The bear security guards never figured out who did it… 🐻🎅</p>
       <p>Mini Fergs flies the Mew Mew sleigh home across the starry sky.</p>
@@ -192,6 +227,7 @@ async function boot() {
     preloadTextures((p) => { prog[1] = p; bar(); }),
     loadWorld((p) => { prog[2] = p; bar(); }),
   ]);
+  loadIntro().catch(() => {}); // in the background; startAdventure deals with a failure
   game.overworld = new Overworld(renderer, game);
   game.mode = game.overworld;
   game.overworld.enter(game.delivered);
@@ -203,7 +239,7 @@ async function boot() {
     At each place, sneak past the <b>bear security guards</b>, find the hidden <b>Christmas tree</b> and leave a present under it.</p>
     <p>🪙 Collect <b>Jolly coins</b> in the sky and on foot to raise your <b>jollyness</b>, which your Jolly gun
     uses as ammunition. The bears' Grinch guns drain your ❤️ <b>health</b>: pick up 🧪 potions, because at 0 you have to restart the scene!</p>
-    <p>🏙️ Mew Mew Tower &nbsp; 🎓 Lion University &nbsp; 🌋 Volcano Observatory &nbsp; 🏰 Pika's Castle</p>
+    <p>🏙️ Mew Mew Tower &nbsp; 🎓 Lion University &nbsp; 🌋 Big Lion's Volcano &nbsp; 🏰 Pika's Castle</p>
     <div class="controls">
       <kbd>W / S</kbd><span>Throttle up / down</span>
       <kbd>A / D</kbd><span>Bank left / right to turn</span>
@@ -215,7 +251,7 @@ async function boot() {
       <kbd>G</kbd><span>Change graphics quality (high / medium / low)</span>
       <kbd>X</kbd><span>Explore the buildings on your own (test mode)</span>
     </div>`, [
-    { label: '🛷 Start the adventure!', onClick: () => { audio.unlock(); audio.startMusic('sleigh'); ui.hideOverlay(); game.paused = false; game.startTime = performance.now(); } },
+    { label: '🛷 Start the adventure!', onClick: () => game.startAdventure() },
     { label: '🔍 Explore the buildings (test mode)', secondary: true, onClick: () => { audio.unlock(); game.startTime = performance.now(); ui.hideOverlay(); game.exploreMenu(); } },
   ]);
 }
@@ -228,7 +264,7 @@ function lockPointer() {
   } catch { /* drag to look still works */ }
 }
 renderer.domElement.addEventListener('click', () => {
-  if (game.mode && game.mode !== game.overworld && !game.paused && !document.pointerLockElement) lockPointer();
+  if (game.mode && game.mode !== game.overworld && !game.mode.cutscene && !game.paused && !document.pointerLockElement) lockPointer();
 });
 
 // mouse position for hover effects in the overworld

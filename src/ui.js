@@ -75,6 +75,18 @@ export const ui = {
   },
   // Cinematic letterbox bars for establishing shots
   cinema(on) { $('cine').classList.toggle('on', on); },
+  // The intro's skip button; null takes it away
+  intro(onSkip) { $('intro').classList.toggle('hidden', !onSkip); $('intro-skip').onclick = onSkip; if (onSkip) this.introMuted(false); },
+  introMuted(on) { $('intro-muted').classList.toggle('hidden', !on); },
+  // The intro's subtitles; null clears them
+  speech(name, text = '', who = '') {
+    const s = $('speech');
+    s.classList.toggle('on', !!name);
+    if (!name) return;
+    s.dataset.who = who;
+    $('speech-name').textContent = name;
+    $('speech-text').textContent = text;
+  },
   // Fade the whole screen to black (on) or back (off); resolves when done
   fade(on, ms = 500) {
     const f = $('fade');
