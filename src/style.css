@@ -40,6 +40,13 @@ kbd {
   animation: pulse 1.2s ease-in-out infinite;
 }
 @keyframes pulse { 50% { transform: translateX(-50%) scale(1.05); } }
+#land {
+  position: absolute; bottom: 150px; left: 50%; transform: translateX(-50%); pointer-events: auto; cursor: pointer;
+  padding: 18px 44px; border: 4px solid #fff; border-radius: 18px; background: linear-gradient(180deg, #43c04a, #1b7a22);
+  color: #fff; font-family: inherit; font-size: 30px; font-weight: 900; letter-spacing: 1.5px; white-space: nowrap; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 0 40px rgba(90, 255, 110, 0.75), 0 8px 24px rgba(0, 0, 0, 0.5); animation: pulse 1.2s ease-in-out infinite;
+}
+#land:hover { filter: brightness(1.15); }
 #toast {
   position: absolute; top: 22%; left: 50%; transform: translateX(-50%);
   font-size: 28px; font-weight: bold; text-shadow: 0 3px 10px #000; text-align: center;

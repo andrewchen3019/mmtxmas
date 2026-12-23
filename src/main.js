@@ -246,7 +246,7 @@ async function boot() {
   game.overworld.update(0.016);
   ui.overlay("Mini Fergs' Christmas Adventure", `
     <p>It's Christmas Eve in <b>Animal Land</b>, and Mini Fergs the frog has a sleigh full of presents!</p>
-    <p>Fly the Mew Mew sleigh high above the snowy countryside, mind the mountains (a crash is deadly!), and swoop down close to a glowing red beacon, then click it to land.
+    <p>Fly the Mew Mew sleigh high above the snowy countryside, mind the mountains (a crash is deadly!), and swoop down close to a glowing red beacon until the <b>LAND</b> button appears.
     At each place, sneak past the <b>bear security guards</b>, find the hidden <b>Christmas tree</b> and leave a present under it.</p>
     <p>🪙 Collect <b>Jolly coins</b> in the sky and on foot to raise your <b>jollyness</b>, which your Jolly Blaster
     uses as ammunition. The bears' Grinch guns drain your ❤️ <b>health</b>: pick up 🧪 potions, because at 0 you have to restart the scene!</p>
@@ -279,10 +279,6 @@ renderer.domElement.addEventListener('click', () => {
   if (game.mode && game.mode !== game.overworld && !game.mode.cutscene && !game.paused && !document.pointerLockElement) lockPointer();
 });
 
-// mouse position for hover effects in the overworld
-window.addEventListener('mousemove', (e) => {
-  game.overworld?.setMouse({ x: (e.clientX / innerWidth) * 2 - 1, y: -(e.clientY / innerHeight) * 2 + 1 });
-});
 window.addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
   for (const m of [game.overworld, game.mode]) if (m) { m.camera.aspect = innerWidth / innerHeight; m.camera.updateProjectionMatrix(); m.pipeline?.resize(); }

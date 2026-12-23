@@ -14,6 +14,15 @@ export const ui = {
     if (p.innerHTML !== html) p.innerHTML = html;
     p.classList.remove('hidden');
   },
+  // The big button to land with; null takes it away
+  setLand(place, onClick) {
+    const b = $('land');
+    b.classList.toggle('hidden', !place);
+    if (!place) return;
+    const text = `LAND AT ${place.toUpperCase()}`;
+    if (b.textContent !== text) b.textContent = text;
+    b.onclick = onClick;
+  },
   // health, jollyness and what Fergs carries; null hides it. On the sleigh there are no guns to hurt him: no health
   setStats(g, sleigh = false) {
     const key = g ? [g.health, g.jolly, g.coins, g.potions, sleigh].join() : '';

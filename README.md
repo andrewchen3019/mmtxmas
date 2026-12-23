@@ -55,7 +55,7 @@ numbers are in `JOLLY` and `HEALTH` at the top of `src/jolly.js`.
 | Mouse drag | Look around 360°. Scroll to zoom |
 | `V` | Switch to Fergs' own eyes |
 | `F` | Autopilot to the nearest delivery, down to where Fergs can land |
-| Click a red beacon | Land and start that delivery. Only works within 1 km of it and less than 1,600 ft above it |
+| **LAND AT…** button | Land and start that delivery. It appears within 1 km of a red beacon and less than 1,600 ft above it |
 
 The sleigh flies like a plane, about 7,500 ft above Animal Land, and the HUD shows altitude,
 airspeed and heading. It can crash: fly into a mountain, the ground, the sea or a building and it explodes with
@@ -67,7 +67,7 @@ mountains and the glowing lava of Big Lion's Volcano, all stretching to a flat, 
 weather changes with the region: snow over the city and Duke University, embers
 around the volcano and a blizzard over the peaks. The world wraps around, so you can keep flying.
 
-Clicking a beacon plays a short **establishing shot** of the place, with an info card (time,
+Landing plays a short **establishing shot** of the place, with an info card (time,
 temperature, weather, guards and the briefing). Press **Start sneaking** when you're ready.
 
 **Delivering presents (stealth scenes)**
