@@ -95,9 +95,8 @@ SHOTS = {
     'rustle': [[(106130, 0.12, 0.95, dict(hp=250))], [(168423, 0.5, 1.35, dict(hp=300, nr=0.4))], [(168423, 0.98, 1.6, dict(hp=300, nr=0.4, rate=0.9))]],
     'cloth': [[(396429, 0.36, 0.72, dict(hp=200, lp=5000))], [(396429, 0.9, 1.32, dict(hp=200, lp=5000))]],
     'drip': [[(418009, 0.28, 0.7, dict(hp=250, nr=0.6))], [(418009, 1.35, 1.7, dict(hp=250, nr=0.6))], [(418009, 5.2, 5.6, dict(hp=250, nr=0.6))]],
-    # instruments for the tunes
+    # instruments for the chimes and the alarm
     'glock': [[(373367, 0, 3.4, dict(hp=200, nr=0.3))]],
-    'cello': [[(372819, 0, 5, dict(hp=40))]],
     'timpani': [[(373914, 0, 2.4, {})]],
 }
 # name: how many steps to keep, seconds of each, and the walks to take them from

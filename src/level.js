@@ -683,7 +683,6 @@ export class Level {
 
   updatePlayer(dt) {
     const k = input;
-    if (k.justPressed('KeyM')) ui.toast(audio.toggleMute() ? '🔇 Muted' : '🔊 Sound on', 1000);
     if (k.justPressed('KeyQ')) { this.game.confirmLeave(); return; }
     // camera look
     const sens = 0.0035;

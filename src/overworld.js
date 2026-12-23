@@ -774,7 +774,6 @@ export class Overworld {
       ui.toast(this.firstPerson ? "👀 Fergs' eye view" : '🎥 Chase camera', 1200);
     }
     if (k.justPressed('KeyF') && this.focusTarget()) ui.toast('🧭 Autopilot engaged!', 1200);
-    if (k.justPressed('KeyM')) ui.toast(audio.toggleMute() ? '🔇 Muted' : '🔊 Sound on', 1000);
 
     if (this.autopilot) {
       if (turn !== 0 || k.down('KeyS') || climb !== 0) this.autopilot = null;

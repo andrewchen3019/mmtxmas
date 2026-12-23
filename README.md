@@ -132,6 +132,21 @@ temperature, weather, guards and the briefing). Press **Start sneaking** when yo
    and look down into the hall from the gallery. The kitchen offices can only be seen from outside.
    Plans of it are in `floorplans/`.
 
+**Music**
+
+The songs in `public/music/` play one after the other, round and round, for as long as the game runs. To add one, put
+the file there (`.mp3`, `.m4a`, `.ogg`, `.wav`…). They play in order of file name, and the name is the title shown:
+`02 - let_it_snow.mp3` is "Let It Snow". A built copy of the game has to be built again to pick up a new song.
+
+| Key | Action |
+| --- | --- |
+| `P` | Music on / off |
+| `N` / `B` | Next / previous song |
+| `M` | Mute / unmute all sound |
+
+The buttons at the bottom right do the same as `P`, `N` and `B`. The death screen shows
+`public/death/funeral_portrait.png` and plays `public/death/chopin_funeral_march.mp3`.
+
 To hang your own pictures in the castle's gilt frames, replace the files in `public/paintings/` (its README lists every
 frame; `floorplans/pikas-castle-paintings.jpg` shows which is which).
 
@@ -179,8 +194,9 @@ src/levels/duke/    West Campus: gothic building kit, buildings and Chapel, West
 src/levels/balintore/  Pika's Castle: geometry kit, exterior, interior, furniture and painted textures
 src/models.js       Procedural models (bear guards, Santa hats, Christmas trees, presents) and the GLB loading
 src/weather.js      Snow, blizzard, rain, embers, sand and frost particles
-src/audio.js        The sound engine: loads the recordings, places them in 3D (distance, walls, reverb), music and effects.
+src/audio.js        The sound engine: loads the recordings, places them in 3D (distance, walls, reverb), and effects.
                     What is heard in a scene is in the `soundscape()` of its level, the sleigh and the intro
+src/music.js        The playlist (public/music) and the funeral march of the death screen (public/death)
 src/acoustics.js    The rooms' reverbs, how much of the outdoors they let in, and their hum
 src/sounds.json     Where the takes and loops are in public/sounds (written by tools/gen_sounds.py)
 public/sounds/      Public-domain (CC0) recordings, cut and mastered; their authors are in its CREDITS.md

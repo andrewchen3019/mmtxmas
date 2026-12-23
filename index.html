@@ -42,6 +42,13 @@
     <div id="intro-muted" class="hidden">🔇 Muted (M)</div>
     <div id="speech" aria-live="polite"><b id="speech-name"></b><span id="speech-text"></span></div>
   </div>
+  <!-- The music player -->
+  <div id="player" class="hidden">
+    <span id="player-title"></span>
+    <button id="player-prev" type="button" title="Previous song (B)" aria-label="Previous song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h3v14H5zM20 5v14L9 12z"/></svg></button>
+    <button id="player-toggle" type="button" aria-label="Music on or off"><svg class="pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg><svg class="play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg></button>
+    <button id="player-next" type="button" title="Next song (N)" aria-label="Next song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h3v14h-3zM4 5v14l11-7z"/></svg></button>
+  </div>
   <div id="fade"></div>
 
   <!-- Full screen overlays (title, briefing, you died, delivered, ending) -->

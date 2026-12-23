@@ -452,7 +452,7 @@ export class Intro {
         ],
       }),
     });
-    audio.startMusic(name === 'lair' ? 'lair' : 'radio');
+    audio.startMusic('talk');
   }
   // start line i, going through black when it is in the other place
   async go(i) {
@@ -493,7 +493,6 @@ export class Intro {
     if (this.over) return;
     this.t += dt;
     if (input.justPressed('Escape')) { this.finish(); return; }
-    if (input.justPressed('KeyM')) { audio.toggleMute(); ui.introMuted(audio.muted); }
     if (!this.waiting) {
       this.beatT += dt;
       const spoken = this.voice.done() || this.beatT > this.secs * 2 + 3; // some browsers never say that they finished

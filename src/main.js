@@ -26,6 +26,8 @@ quality.listeners.add((l) => {
 document.getElementById('app').appendChild(renderer.domElement);
 initInput(renderer.domElement);
 
+const PORTRAIT = `${import.meta.env.BASE_URL}death/funeral_portrait.png`; // of the death screen
+
 const game = {
   mode: null,       // active Overworld or Level
   overworld: null,
@@ -51,6 +53,7 @@ const game = {
     try {
       await Promise.all([loadIntro(), Promise.race([audio.loadVoices(), new Promise((r) => setTimeout(r, 3000))])]);
       this.mode = new Intro(renderer, () => this.endIntro());
+      ui.introMuted(audio.muted);
       this.paused = false;
       ui.fade(false, 700);
     } catch (e) {
@@ -78,6 +81,7 @@ const game = {
     if (this.entering) return;
     this.entering = true;
     const def = LEVELS[id];
+    new Image().src = PORTRAIT; // at hand, just in case
     this.paused = true;
     this.exploring = explore;
     audio.stopMusic();
@@ -182,7 +186,8 @@ const game = {
     const why = cause === 'lava' ? 'Mini Fergs touched the lava and was vaporized.'
       : `The bears' Grinch guns drained all of Mini Fergs' health.</p>
         <p>Tip: collect 🧪 health potions, take cover behind walls, and shoot back before you are surrounded.`;
-    ui.overlay('YOU DIED', `<p>${why}</p>`, [
+    audio.funeral();
+    ui.overlay('YOU DIED', `<img id="portrait" src="${PORTRAIT}" alt="In loving memory of Mini Fergs"><p>${why}</p>`, [
       { label: 'Restart the scene', onClick: () => { ui.hideOverlay(); ui.setAlert(0); lvl.restart(); audio.startMusic('sneak'); this.paused = false; lockPointer(); } },
     ], 'died');
   },
@@ -247,7 +252,8 @@ async function boot() {
       <kbd>Drag</kbd><span>Look around 360° (scroll to zoom)</span>
       <kbd>V</kbd><span>Look through Fergs' own eyes</span>
       <kbd>F</kbd><span>Autopilot to the nearest delivery</span>
-      <kbd>M</kbd><span>Mute / unmute</span>
+      <kbd>P</kbd><span>Music on / off (<kbd>N</kbd> next song, <kbd>B</kbd> previous song)</span>
+      <kbd>M</kbd><span>Mute / unmute all sound</span>
       <kbd>G</kbd><span>Change graphics quality (high / medium / low)</span>
       <kbd>X</kbd><span>Explore the buildings on your own (test mode)</span>
     </div>`, [
@@ -276,6 +282,17 @@ window.addEventListener('resize', () => {
   for (const m of [game.overworld, game.mode]) if (m) { m.camera.aspect = innerWidth / innerHeight; m.camera.updateProjectionMatrix(); m.pipeline?.resize(); }
 });
 
+// These work everywhere, in the intro and on the overlays too
+function soundKeys() {
+  if (input.justPressed('KeyM')) { ui.toast(audio.toggleMute() ? '🔇 Muted' : '🔊 Sound on', 1000); ui.introMuted(audio.muted); }
+  const box = audio.jukebox;
+  if (!box.songs.length || !box.started || box.mourning) return;
+  if (input.justPressed('KeyP')) { box.toggle(); ui.toast(box.on ? `🎵 ${box.song.title}` : '🎵 Music off', 1200); }
+  const n = input.justPressed('KeyN') - input.justPressed('KeyB');
+  if (n) { box.skip(n); ui.toast(`🎵 ${box.song.title}`, 1200); }
+}
+ui.player(audio.jukebox);
+
 const clock = new THREE.Clock();
 function frame() {
   requestAnimationFrame(frame);
@@ -285,6 +302,7 @@ function frame() {
     if (m.camera.aspect !== innerWidth / innerHeight) { m.camera.aspect = innerWidth / innerHeight; m.camera.updateProjectionMatrix(); }
     if (!game.paused && !ui.overlayOpen) { m.update(dt); autoQ.tick(dt); }
     if (input.justPressed('KeyG')) quality.cycle();
+    soundKeys();
     if (m === game.overworld && !game.paused && !ui.overlayOpen && input.justPressed('KeyX')) game.exploreMenu();
     if (m.pipeline) m.pipeline.render(dt);
     else renderer.render(m.scene, m.camera);

@@ -5,6 +5,7 @@
 // the rooms.
 import SOUNDS from './sounds.json';
 import { ROOMS, impulse, roomSounds } from './acoustics.js';
+import { jukebox } from './music.js';
 
 let ctx = null;
 // the busses: `out` is the open air, muffled indoors; `room` the tone of the room; `sfx` everything close by
@@ -42,7 +43,7 @@ function ensure() {
     comp.threshold.value = -20; comp.knee.value = 14; comp.ratio.value = 2.2; comp.attack.value = 0.012; comp.release.value = 0.25;
     lim.threshold.value = -5; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.12;
     master.connect(comp).connect(lim).connect(ctx.destination);
-    music = gain(0.5); music.connect(master);
+    music = gain(); music.connect(master);
     sfx = gain(); sfx.connect(master);
     roomBus = gain(); roomBus.connect(master);
     out = gain(); outTone = filt('lowpass', 20000, 0.5); out.connect(outTone).connect(master);
@@ -58,7 +59,7 @@ function ensure() {
 // ------------------------------------------------------------------ the recordings
 const STEPS = ['snow', 'gravel', 'stone', 'tile', 'wood', 'carpet', 'metal', 'grass', 'leaves', 'ice'].map((s) => `step_${s}`);
 const CORE = [...STEPS, 'click', 'coin', 'jingle', 'cork', 'gulp', 'clink', 'cloth', 'croak', 'thump', 'glock']; // always at hand
-const FIGHT = ['grinchgun', 'jollygun', 'whiz', 'bodyfall', 'punch', 'roar', 'growl', 'grunt', 'rustle', 'timpani', 'cello']; // in every stealth scene
+const FIGHT = ['grinchgun', 'jollygun', 'whiz', 'bodyfall', 'punch', 'roar', 'growl', 'grunt', 'rustle', 'timpani']; // in every stealth scene
 const bank = {}, asked = {}; // decoded sounds, and the promises of those on their way
 function load(names) {
   return Promise.all([...new Set(names)].map((n) => (asked[n] ||= fetch(`${import.meta.env.BASE_URL}sounds/${n}.mp3`)
@@ -236,20 +237,11 @@ function setRoom(name) {
 const irs = {};
 const indoors = () => !!S?.at && ROOMS[S.at].leak[0] < 1;
 
-// ------------------------------------------------------------------ music
-const N = { C4: 261.6, D4: 293.7, E4: 329.6, F4: 349.2, G4: 392.0, A4: 440, B4: 493.9, C5: 523.3, D5: 587.3, E5: 659.3, G5: 784 };
-// An original little sleigh-ride tune, on a glockenspiel
-const melody = [
-  ['E4', 1], ['G4', 1], ['C5', 1], ['G4', 1], ['A4', 1], ['G4', 1], ['E4', 2],
-  ['F4', 1], ['A4', 1], ['D5', 1], ['C5', 1], ['B4', 1], ['G4', 1], ['G4', 2],
-  ['E4', 1], ['G4', 1], ['C5', 1], ['E5', 1], ['D5', 1], ['C5', 1], ['A4', 2],
-  ['G4', 1], ['A4', 1], ['B4', 1], ['D5', 1], ['C5', 3], [null, 1],
-];
-const GLOCK = 787.7, CELLO = 147.3, TIMPANI = 89.6; // what the recorded notes sound at, in Hz
-const glock = (freq, delay = 0, vol = 0.3, o = {}) => play('glock', { rate: freq / GLOCK, vol: vol * rand(0.85, 1.1), delay, vary: 0, bus: music, wet: 0.7, ...o });
-const cello = (freq, delay, vol = 0.4, o = {}) => play('cello', { rate: freq / CELLO, vol, delay, vary: 0.002, bus: music, wet: 1, ...o });
-const drum = (freq, delay, vol = 0.5, o = {}) => play('timpani', { rate: freq / TIMPANI, vol, delay, vary: 0, bus: music, wet: 1, ...o });
-let tune = null; // {timer, notes}
+// ------------------------------------------------------------------ chimes and music
+const GLOCK = 787.7, TIMPANI = 89.6; // what the recorded notes sound at, in Hz
+const glock = (freq, delay = 0, vol = 0.3, o = {}) => play('glock', { rate: freq / GLOCK, vol: vol * rand(0.85, 1.1), delay, vary: 0, wet: 0.7, ...o });
+const drum = (freq, delay, vol = 0.5) => play('timpani', { rate: freq / TIMPANI, vol, delay, vary: 0 });
+const box = jukebox(() => (ensure() ? [ctx, music] : null));
 
 // how a surface sounds underfoot: [recording, loudness, speed] layers
 const SURF = {
@@ -260,7 +252,7 @@ const layers = (surf) => SURF[surf] || [[SOUNDS[`step_${surf}`] ? surf : 'stone'
 let liftL = null, ouchT = 0, croakT = 0;
 
 export const audio = {
-  unlock() { unlocked = true; ensure(); },
+  unlock() { unlocked = true; ensure(); box.wake(); },
   toggleMute() { muted = !muted; if (muted) window.speechSynthesis?.cancel(); if (master) master.gain.value = muted ? 0 : MASTER; return muted; },
   get muted() { return muted; },
   play, // for the scenes' own sounds
@@ -309,42 +301,11 @@ export const audio = {
   bed(name, o) { S?.out.find((b) => b.name === name)?.tune(o); },
 
   // -------------------------------------------------------------- music
-  // 'sleigh' plays the tune with a rest in between; 'sneak' plays it softly once and then only now and
-  // then, so the place itself can be heard; 'radio' is that on the booth's little loudspeaker; 'lair' is
-  // Gogo's low strings and drums
-  startMusic(kind = 'sleigh') {
-    this.stopMusic();
-    if (!ensure()) return;
-    const M = (tune = { notes: [] }), keep = (n) => { if (n) M.notes.push(n); };
-    if (kind === 'lair') {
-      let i = 0;
-      const bar = () => {
-        const f = [73.4, 69.3, 65.4, 69.3][i++ % 4];
-        M.notes.length = 0;
-        keep(cello(f, 0.05, 0.42)); keep(cello(f * 1.5, 0.1, 0.16)); keep(drum(f, 0.05, 0.4)); if (i % 2 === 0) keep(drum(f, 3.1, 0.22));
-        M.timer = setTimeout(bar, 4300);
-      };
-      load(['cello', 'timpani']).then(() => { if (tune === M) bar(); });
-      return;
-    }
-    const beat = kind === 'sleigh' ? 0.29 : 0.44;
-    const o = kind === 'radio' ? { cut: 2600, low: 420 } : kind === 'sneak' ? { cut: 3000 } : {}, vol = { sleigh: 0.34, sneak: 0.09, radio: 0.12 }[kind], up = kind === 'sleigh' ? 2 : 1;
-    let i = 0;
-    const next = () => { // one note at a time, so it can stop at any of them
-      const [n, d] = melody[i];
-      if (n) keep(glock(N[n] * up, 0.05, vol, o));
-      if (M.notes.length > 12) M.notes.shift();
-      if (++i < melody.length) M.timer = setTimeout(next, d * beat * 1000);
-      else { i = 0; M.timer = setTimeout(next, kind === 'sleigh' ? rand(9, 16) * 1000 : rand(40, 70) * 1000); }
-    };
-    load(['glock']).then(() => { if (tune === M) M.timer = setTimeout(next, kind === 'sleigh' ? 600 : 2500); });
-  },
-  stopMusic() {
-    if (!tune) return;
-    clearTimeout(tune.timer);
-    for (const n of tune.notes) { n.env.gain.cancelScheduledValues(ctx.currentTime); ease(n.env.gain, 0, 0.12); }
-    tune = null;
-  },
+  // The playlist (see music.js) plays on from scene to scene: 'sleigh' in full, 'sneak' softly, 'talk' under speech
+  jukebox: box,
+  startMusic(kind = 'sleigh') { box.start(kind); },
+  stopMusic() { box.stop(); },
+  funeral() { box.march(); },
 
   // -------------------------------------------------------------- on foot
   // A step of Fergs (no `at`), or of somebody heavier over there
@@ -377,16 +338,16 @@ export const audio = {
       if (S) { S.emitters = S.emitters.filter((e) => !old.includes(e)); play('thump', { at: at || old[0].at, vol: 0.25, rate: 0.55, cut: 300 }); }
     }
   },
-  ding(at) { const o = { at, ref: 2.5, bus: sfx, cut: 5200 }; glock(1318, 0, 0.3, o); glock(1046, 0.38, 0.3, o); },
+  ding(at) { const o = { at, ref: 2.5, cut: 5200 }; glock(1318, 0, 0.3, o); glock(1046, 0.38, 0.3, o); },
   click() { play('click', { vol: 0.4 }); },
 
   // -------------------------------------------------------------- things to find
-  coin() { play('coin', { vol: 0.42, vary: 0.04 }); glock(N.G5 * 2, 0.03, 0.12, { bus: sfx, len: 0.7 }); },
+  coin() { play('coin', { vol: 0.42, vary: 0.04 }); glock(1568, 0.03, 0.12, { len: 0.7 }); },
   jingle(vol = 1) { play('jingle', { vol: 0.16 * vol, rate: 1.1, vary: 0.08, wet: 0.5 }); },
   potion() { play('clink', { vol: 0.5 }); play('cloth', { vol: 0.16, delay: 0.12 }); },
   // the cork, a glug or three, and the empty bottle
   drink() { play('cork', { vol: 0.55 }); [0.34, 0.7, 1.04].forEach((t) => play('gulp', { vol: 0.5, delay: t })); play('clink', { vol: 0.25, delay: 1.6 }); },
-  success() { play('jingle', { vol: 0.5 }); [523.3, 659.3, 784, 1046.5, 1568].forEach((f, i) => glock(f * (i < 4 ? 2 : 1), 0.05 + i * 0.14, 0.34, { bus: sfx })); play('jingle', { vol: 0.4, delay: 0.75, rate: 0.95 }); },
+  success() { play('jingle', { vol: 0.5 }); [523.3, 659.3, 784, 1046.5, 1568].forEach((f, i) => glock(f * (i < 4 ? 2 : 1), 0.05 + i * 0.14, 0.34)); play('jingle', { vol: 0.4, delay: 0.75, rate: 0.95 }); },
 
   // -------------------------------------------------------------- the fight
   // a bear has seen Fergs: it roars, and the drums go
@@ -412,12 +373,12 @@ export const audio = {
     play('punch', { vol: 0.75 });
     if (now - croakT > 600) { croakT = now; play('croak', { vol: 0.42, rate: 0.95, delay: 0.04 }); }
   },
-  defeated() { play('bodyfall', { vol: 0.6, rate: 1.15, delay: 0.25 }); play('croak', { vol: 0.4, rate: 0.7, bend: 0.7 }); drum(73.4, 0.5, 0.5); [146.8, 138.6, 130.8].forEach((f, i) => cello(f, 0.5 + i * 0.9, 0.4, { len: i < 2 ? 1.3 : 3.4 })); },
+  defeated() { play('bodyfall', { vol: 0.6, rate: 1.15, delay: 0.25 }); play('croak', { vol: 0.4, rate: 0.7, bend: 0.7 }); box.prepareMarch(); },
   // falling in lava: a heavy splash, a yelp, and a long searing hiss
   vaporize() {
     play('splatter', { vol: 0.9, rate: 0.8 }); play('blast', { vol: 0.4, rate: 1.3, cut: 500 });
     play('croak', { vol: 0.6, rate: 1.25, bend: 0.5, delay: 0.05 }); play('sear', { vol: 0.9, delay: 0.12 }); play('splatter', { vol: 0.4, rate: 0.6, delay: 0.9 });
-    [98, 92.5, 73.4].forEach((f, i) => cello(f, 3 + i * 0.9, 0.42, { len: i < 2 ? 1.3 : 3.6 }));
+    box.prepareMarch();
   },
 
   // load the bears' recordings (once)

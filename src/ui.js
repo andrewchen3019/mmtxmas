@@ -76,7 +76,7 @@ export const ui = {
   // Cinematic letterbox bars for establishing shots
   cinema(on) { $('cine').classList.toggle('on', on); },
   // The intro's skip button; null takes it away
-  intro(onSkip) { $('intro').classList.toggle('hidden', !onSkip); $('intro-skip').onclick = onSkip; if (onSkip) this.introMuted(false); },
+  intro(onSkip) { $('intro').classList.toggle('hidden', !onSkip); $('intro-skip').onclick = onSkip; },
   introMuted(on) { $('intro-muted').classList.toggle('hidden', !on); },
   // The intro's subtitles; null clears them
   speech(name, text = '', who = '') {
@@ -86,6 +86,20 @@ export const ui = {
     s.dataset.who = who;
     $('speech-name').textContent = name;
     $('speech-text').textContent = text;
+  },
+  // The music player in the corner; `box` is audio.jukebox. It steps aside for the funeral march
+  player(box) {
+    const p = $('player'), press = { 'player-prev': () => box.skip(-1), 'player-toggle': () => box.toggle(), 'player-next': () => box.skip(1) };
+    for (const [id, fn] of Object.entries(press)) {
+      $(id).onclick = fn;
+      $(id).onmousedown = (e) => e.preventDefault(); // keep the focus, or Space would press it again
+    }
+    box.onChange = () => {
+      p.classList.toggle('hidden', !box.songs.length || !box.started || box.mourning);
+      p.classList.toggle('off', !box.on);
+      $('player-title').textContent = box.song?.title || '';
+      $('player-toggle').title = box.on ? 'Music off (P)' : 'Music on (P)';
+    };
   },
   // Fade the whole screen to black (on) or back (off); resolves when done
   fade(on, ms = 500) {

@@ -68,7 +68,6 @@ Every sound here is cut from a recording that its author put in the public domai
 | Sleigh bells hit | Selector | 369506 |
 | Footsteps on tile.wav | theshuggie | 371015 |
 | Dog Shih Tzu Growling 02.wav | Glitchedtones | 372534 |
-| Cello Section - vibrato sustain - D3 (susvib_D2_v1_1.wav) | Samulis | 372819 |
 | Glockenspiel - F#4 (glock_medium_G4.wav) | Samulis | 373367 |
 | Timpani - F2 (Timpani1_Hit_v3_rr1_Sum.wav) | Samulis | 373914 |
 | Howl_Echo.wav | taure | 380156 |
