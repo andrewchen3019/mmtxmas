@@ -2,6 +2,7 @@
 // the reflector inside, with the volcanologists' control desk, seismographs and instrument racks round the
 // wall; and outside the prefabricated huts, lattice mast, dish and monitoring stations that go with it.
 // Angles are in degrees round the drum: 0 = east (+x), 90 = south (+z, the door), 180 = west, 270 = north.
+import { addDoor } from './doors.js';
 import * as THREE from 'three';
 import { surface } from '../materials.js';
 import { mat, glow } from '../models.js';
@@ -303,17 +304,15 @@ export function observatory(B, ox, oy, oz) {
   const lit = put(glass.geo(), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 0.82, 0.36), transparent: true, opacity: 0.42, depthWrite: false }));
   lit.castShadow = lit.receiveShadow = false; lit.renderOrder = 1;
 
-  // ---- the doorway: a steel double door hooked back against the wall, canopy, lamps and name board
+  // ---- the doorway: a steel double door, canopy, lamps and name board
   const hz = Math.sin(door.a0) * 6.72, blue = X.blue();
-  for (const s of [-1, 1]) {
-    box(0.09, DOOR.h, 0.42, dark, s * (DOOR.half - 0.02), DOOR.h / 2, hz - 0.1);
-    const leaf = new THREE.Group(); leaf.position.set(s * (DOOR.half + 0.02), 0, hz + 0.16); leaf.rotation.y = s * 158 * D; K.g.add(leaf); // leaf.x runs from the hinge towards the middle
-    const part = (w, h, d, m, x, y, z) => put(new THREE.BoxGeometry(w, h, d), m, -s * x, y, z, 0, 0, 0, leaf);
-    part(1.18, 0.95, 0.055, blue, 0.6, 0.5, 0); part(1.18, 0.6, 0.055, blue, 0.6, 2.18, 0); part(0.4, 0.92, 0.055, blue, 0.2, 1.43, 0); part(0.4, 0.92, 0.055, blue, 0.99, 1.43, 0);
-    part(0.4, 0.92, 0.015, mat('#0c1216', { roughness: 0.1 }), 0.6, 1.43, 0); part(1.1, 0.2, 0.065, galv, 0.6, 0.16, 0); part(0.8, 0.045, 0.14, galv, 0.6, 1.02, 0);
-    const c = Math.cos(leaf.rotation.y), q = Math.sin(leaf.rotation.y);
-    B.oblock(ox + leaf.position.x - s * 0.6 * c, oz + leaf.position.z + s * 0.6 * q, 1.18, 0.1, leaf.rotation.y, oy, oy + 2.5, false, 'metal');
-  }
+  for (const s of [-1, 1]) box(0.09, DOOR.h, 0.42, dark, s * (DOOR.half - 0.02), DOOR.h / 2, hz - 0.1);
+  const lw = DOOR.half - 0.065;
+  addDoor(B, { y: oy + 0.04, h: 2.44, name: 'the observatory', route: true, leaves: [-1, 1].map((s) => ({ at: [ox + s * lw, oz + hz - 0.3], w: lw, shut: s > 0 ? Math.PI : 0, swing: s * -1.54 })), build(leaf) {
+    const part = (w, h, d, m, x, y, z) => put(new THREE.BoxGeometry(w, h, d), m, x, y, z, 0, 0, 0, leaf);
+    part(1.18, 0.95, 0.055, blue, 0.592, 0.475, 0); part(1.18, 0.57, 0.055, blue, 0.592, 2.145, 0); part(0.4, 0.92, 0.055, blue, 0.202, 1.41, 0); part(0.4, 0.92, 0.055, blue, 0.982, 1.41, 0);
+    part(0.4, 0.92, 0.015, mat('#0c1216', { roughness: 0.1 }), 0.592, 1.41, 0); part(1.1, 0.2, 0.065, galv, 0.592, 0.14, 0); part(0.8, 0.045, 0.14, galv, 0.592, 1.0, 0);
+  } });
   box(DOOR.half * 2 + 0.1, 0.1, 0.42, dark, 0, DOOR.h - 0.02, 6.55);
   box(2.4, 0.03, 0.9, dark, 0, 0.025, 6.6);
   box(3.5, 0.12, 1.55, conc, 0, 2.86, 7.35); box(3.56, 0.2, 0.05, dark, 0, 2.84, 8.14); for (const s of [-1, 1]) { box(0.05, 0.2, 1.5, dark, s * 1.77, 2.84, 7.4); bar(V(s * 1.7, 2.92, 7.8), V(s * 1.7, 3.75, 6.6), 0.02, galv); }

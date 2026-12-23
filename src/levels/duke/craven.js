@@ -168,11 +168,12 @@ function entrance(B, T, F, u) {
   const t = G.trim(), w = 1.5, h = 2.45;
   archBand(T, F, t, u, 0, w, h, 0.12, -WALL, 0.05); archBand(T, F, t, u, 0, w + 0.24, h + 0.14, 0.14, 0, 0.12); archBand(T, F, t, u, 0, w + 0.52, h + 0.3, 0.1, 0, 0.2);
   F.box(T, t, u - 1.05, u + 1.05, 0, 0.08, 0, 1.0);
-  // the leaf: oak boards with six leaded panes above, hung on the left and opening outwards
-  addDoor(B, { at: F.at(u - w / 2 + 0.02, 0, -0.2), y: F.y + 0.08, shut: Math.atan2(-F.rz, F.rx), swing: -1.75, w: w - 0.04, h: h - 0.1, name: 'the front door', build(g) {
+  archBand(T, F, t, u, 0, w - 0.12, h - 0.06, 0.06, -0.46, -0.38); // the stop it shuts against
+  // the leaf: oak boards with six leaded panes above, hung at the inner face of the wall and opening into the lobby
+  addDoor(B, { at: F.at(u + w / 2 - 0.02, 0, -0.5), y: F.y + 0.08, shut: Math.atan2(F.rz, -F.rx), swing: -1.54, w: w - 0.04, h: h - 0.14, name: 'the front door', build(g) {
     const L = new Batch(), W = w - 0.04, c = W / 2;
     for (const [K, k] of [[frame([0, 0.03], [W, 0.03]), 1], [frame([W, -0.03], [0, -0.03]), -1]]) {
-      archFill(L, K, G.oak(), c, 0, W, h - 0.1, 0);
+      archFill(L, K, G.oak(), c, 0, W, h - 0.14, 0);
       for (const x of [-0.36, 0, 0.36]) { for (const y of [1.18, 1.56]) K.quad(L, pickGlass('rect', () => 0, 1), c + x - 0.14, c + x + 0.14, y, y + 0.33, 0.012); K.box(L, G.door(), c + x - 0.14, c + x + 0.14, 0.22, 0.95, 0, 0.02); }
       K.box(L, G.iron(), c + k * 0.6 - 0.05, c + k * 0.6 + 0.05, 0.95, 1.2, 0, 0.05); K.box(L, G.iron(), c - 0.6, c + 0.6, 1.02, 1.08, 0.03, 0.08);
     }

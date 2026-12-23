@@ -154,6 +154,9 @@ export class Level {
     // squads: what they know, and the places they roam between
     this.roam = survey ? survey.near.filter((p) => p.distanceTo(survey.start) > 34).slice(0, 4000) : [];
     const homes = this.bears.filter((b) => b.rank === 0).map((b) => b.path[0].p);
+    // a squad's beat stays on its own side of the doors
+    const open = new Uint8Array(this.nav.nx * this.nav.nz), sideOf = (p) => open[this.navCell(p.x, p.z)];
+    if (survey && this.B._gates?.some((c) => c.gate.route)) { const f = []; this.findPath(survey.start, null, Infinity, f); for (const k of f) open[k] = 1; }
     this.squads = [...new Set(this.bears.map((b) => b.squad))].map((k) => {
       const bears = this.bears.filter((b) => b.squad === k), { path, floor } = bears[0];
       let home = path[0].p, beat = path.map((w) => w.p);
@@ -165,7 +168,7 @@ export class Level {
           homes.push(home);
         }
       }
-      const g = { bears, floor, home, callsign: CALLSIGNS[k % CALLSIGNS.length], roam: [home, ...beat, ...(floor === null ? this.roam.filter((p) => Math.hypot(p.x - home.x, p.z - home.z) < 20).slice(0, 40) : [])] };
+      const g = { bears, floor, home, callsign: CALLSIGNS[k % CALLSIGNS.length], roam: [home, ...beat, ...(floor === null ? this.roam.filter((p) => Math.hypot(p.x - home.x, p.z - home.z) < 20 && sideOf(p) === sideOf(home)).slice(0, 40) : [])] };
       for (const b of bears) b.g = g;
       return g;
     });
@@ -395,18 +398,33 @@ export class Level {
 
   // push a circle out of blocking shapes (those taller than a step); a few passes for corners.
   // Returns false if there wasn't room (wedged between two shapes).
-  collide(pos, r, height) {
+  collide(pos, r, height, bear = false) {
     const list = this.near(pos.x - r - 0.5, pos.z - r - 0.5, pos.x + r + 0.5, pos.z + r + 0.5);
     let moved = false;
     for (let pass = 0; pass < 4; pass++) {
       moved = false;
       for (const c of list) {
-        if (c.off || c.max.y <= pos.y + P.stepUp || c.min.y >= pos.y + height) continue;
+        if (c.off && !(bear && c.gate) || c.max.y <= pos.y + P.stepUp || c.min.y >= pos.y + height) continue;
         if (pushOut(c, pos, r, pos.y + P.stepUp)) moved = true;
       }
       if (!moved) return true;
     }
     return !list.some((c) => c.rock && touches(c, pos.x, pos.z, r));
+  }
+
+  // the doorway a straight step from a to b would go through, if any
+  gateBetween(a, b) {
+    return this.B._gates?.find(({ gate: g }) => {
+      if (a.y < g.y0 || a.y > g.y1) return false;
+      const side = (p, x0, z0, x1, z1) => (x1 - x0) * (p.z - z0) - (z1 - z0) * (p.x - x0), A = { x: g.x0, z: g.z0 }, C = { x: g.x1, z: g.z1 };
+      return side(a, g.x0, g.z0, g.x1, g.z1) * side(b, g.x0, g.z0, g.x1, g.z1) < 0 && side(A, a.x, a.z, b.x, b.z) * side(C, a.x, a.z, b.x, b.z) < 0;
+    });
+  }
+
+  // is there a wall, a pane or a shut door between two bodies standing at a and b?
+  walled(a, b) {
+    const o = a.clone().setY(a.y + 0.9), d = b.clone().setY(b.y + 0.5).sub(o), len = d.length();
+    return len > 0.01 && this.reachOf(o, d.divideScalar(len), len) < len && this.reachC?.max.y > a.y + 1.6;
   }
 
   // true if nothing blocks the segment a->b
@@ -457,6 +475,7 @@ export class Level {
     }
     const r = BEAR.radius;
     for (const c of this.colliders) {
+      if (c.ajar) continue;
       const i0 = Math.max(0, Math.floor((c.min.x - r - b[0]) / cs)), i1 = Math.min(nx - 1, Math.floor((c.max.x + r - b[0]) / cs));
       const j0 = Math.max(0, Math.floor((c.min.z - r - b[1]) / cs)), j1 = Math.min(nz - 1, Math.floor((c.max.z + r - b[1]) / cs));
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
@@ -465,7 +484,7 @@ export class Level {
         const k = j * nx + i;
         const g = H[k];
         if (c.step) H[k] = Math.max(g, c.max.y); // part of a flight of stairs: findPath checks the rise between cells
-        else if (c.max.y > g + P.stepUp && c.min.y < g + 1.8) ok[k] = 0;
+        else if (c.max.y > g + P.stepUp && c.min.y < g + 1.8) ok[k] = c.gate?.route && ok[k] ? 2 : 0; // 2: a doorway, for Fergs only
         else if (c.max.y <= g + P.stepUp && c.max.y > g) H[k] = c.max.y; // low steps
       }
     }
@@ -485,19 +504,20 @@ export class Level {
   bearY(b, x, z, y = b.pos.y) { return b.floor === null ? this.navHeight(x, z) : this.supportAt(x, z, y, 0.2); }
   // BFS path from a to b over walkable cells; returns array of Vector3 or null
   // (with `flood`, there is no goal: it is filled with every cell that can be reached)
-  findPath(a, b, maxNodes = 30000, flood = null) {
-    const n = this.nav;
+  // `doors`: as Fergs could go, who can open them
+  findPath(a, b, maxNodes = 30000, flood = null, doors = false) {
+    const n = this.nav, ok = (k) => n.ok[k] === 1 || doors && n.ok[k] === 2;
     let s = this.navCell(a.x, a.z), g = flood ? -1 : this.navCell(b.x, b.z);
     if (s < 0 || (g < 0 && !flood)) return null;
     // if the goal is unwalkable (e.g. Fergs on a ledge), aim for the nearest walkable cell
-    if (!flood && !n.ok[g]) {
+    if (!flood && !ok(g)) {
       let best = -1, bd = 1e9;
       const gi = g % n.nx, gj = Math.floor(g / n.nx);
       for (let dj = -4; dj <= 4; dj++) for (let di = -4; di <= 4; di++) {
         const i = gi + di, j = gj + dj;
         if (i < 0 || j < 0 || i >= n.nx || j >= n.nz) continue;
         const k = j * n.nx + i;
-        if (n.ok[k] && di * di + dj * dj < bd) { bd = di * di + dj * dj; best = k; }
+        if (ok(k) && di * di + dj * dj < bd) { bd = di * di + dj * dj; best = k; }
       }
       if (best < 0) return null;
       g = best;
@@ -517,8 +537,8 @@ export class Level {
         const i = ci + di, j = cj + dj;
         if (i < 0 || j < 0 || i >= n.nx || j >= n.nz) continue;
         const k = j * n.nx + i;
-        if (prev[k] !== -1 || !n.ok[k]) continue;
-        if (di && dj && (!n.ok[cj * n.nx + i] || !n.ok[j * n.nx + ci])) continue;
+        if (prev[k] !== -1 || !ok(k)) continue;
+        if (di && dj && (!ok(cj * n.nx + i) || !ok(j * n.nx + ci))) continue;
         if (Math.abs(n.H[k] - n.H[c]) > 0.4) continue;
         prev[k] = c;
         q[qt++] = k;
@@ -1072,11 +1092,12 @@ export class Level {
         }
         if (b.seen) { this.turnToward(b, this.pos, dt, 14); this.shootAt(b, chest, dt); }
       }
-      if (dist < 1.3) { // too close: they maul him
+      if (dist < 1.3 && !this.walled(b.pos, this.pos)) { // too close: they maul him
         this.maul += dt * HEALTH.grinch;
         if (this.maul >= 1) { this.maul--; this.grinched(1); }
       }
       this.spread(b);
+      if (b.pos.distanceToSquared(b.lastPos) < 4 && this.gateBetween(b.lastPos, b.pos)) { b.pos.x = b.lastPos.x; b.pos.z = b.lastPos.z; }
       if (b.leads) {
         const q = b.trail[b.trail.length - 1];
         if (!q || Math.hypot(q.x - b.pos.x, q.z - b.pos.z) > 0.45) { b.trail.push(b.pos.clone()); if (b.trail.length > 150) b.trail.shift(); }
@@ -1233,7 +1254,7 @@ export class Level {
       const x = b.pos.x + Math.sin(a) * push, z = b.pos.z + Math.cos(a) * push, y = this.bearY(b, x, z);
       if (Math.abs(y - b.pos.y) > 0.6 || this.def.hazard?.(x, z, y, this, true)) continue;
       b.pos.x = x; b.pos.z = z;
-      this.collide(b.pos, BEAR.radius, 1.7);
+      this.collide(b.pos, BEAR.radius, 1.7, true);
     }
   }
 
@@ -1331,7 +1352,7 @@ export class Level {
     if (k >= 0 && !this.nav.ok[k] && this.def.hazard && this.def.hazard(nx, nz, ny, this, true)) return false; // never walks into lava
     if (Math.abs(ny - b.pos.y) > 0.6) return false;
     b.pos.x = nx; b.pos.z = nz;
-    this.collide(b.pos, BEAR.radius, 1.7);
+    this.collide(b.pos, BEAR.radius, 1.7, true);
     b.pos.y += (this.bearY(b, b.pos.x, b.pos.z) - b.pos.y) * Math.min(1, dt * 12);
     return true;
   }
@@ -1614,9 +1635,9 @@ export class Level {
   // to a few tree spots (`route`)
   survey() {
     const n = this.nav, sp = this.def.spawn, start = new THREE.Vector3(sp[0], 0, sp[1]), cells = [], route = [];
-    this.findPath(start, null, Infinity, cells);
+    this.findPath(start, null, Infinity, cells, true);
     const ends = shuffle([...this.B.treeSpots]).slice(0, 4);
-    for (const e of [...ends, ...(this.def.coinRoute || []).map(([x, z]) => ({ x, z }))]) { const p = this.findPath(start, e, Infinity); if (p) route.push(...p); }
+    for (const e of [...ends, ...(this.def.coinRoute || []).map(([x, z]) => ({ x, z }))]) { const p = this.findPath(start, e, Infinity, null, true); if (p) route.push(...p); }
     const at = (c) => { const i = c % n.nx; return new THREE.Vector3(n.b[0] + (i + 0.5) * n.cs, n.H[c], n.b[1] + ((c - i) / n.nx + 0.5) * n.cs); };
     const marks = route.length ? route.filter((_, i) => i % 12 === 0) : [start];
     const some = Math.min(1, 60000 / cells.length); // plenty, even on the huge campus
@@ -1660,7 +1681,7 @@ export class Level {
       let y = null;
       for (let t = 0; t <= L; t += 0.4) {
         const k = this.navCell(a.x + (b.x - a.x) * t / L, a.z + (b.z - a.z) * t / L);
-        if (k < 0 || !n.ok[k] || (y !== null && Math.abs(n.H[k] - y) > 0.4)) return false;
+        if (k < 0 || n.ok[k] !== 1 || (y !== null && Math.abs(n.H[k] - y) > 0.4)) return false;
         y = n.H[k];
       }
       return true;
