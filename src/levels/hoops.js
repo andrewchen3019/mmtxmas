@@ -1,7 +1,7 @@
 // One-on-one against Duke Bear on Coach K Court: the way it looks, sounds and is controlled. The rules, the ball and
 // Duke Bear's play are in hoopsMatch.js, the stadium in duke/cameron.js. The first win of a visit pays PRIZE health potions.
 import * as THREE from 'three';
-import { makePlush, plushReady, animateResident, thinPlush } from '../plush.js';
+import { makePlush, plushReady, animateResident, thinPlush, rigStanding, stand, aimArm } from '../plush.js';
 import { RESIDENTS } from '../residents.js';
 import { animateFergs } from '../models.js';
 import { input } from '../input.js';
@@ -20,7 +20,7 @@ export class Hoops {
     const [x, z] = [this.rim.x + 12.75 + HOME[0], this.rim.z + HOME[1]];
     this.home = new THREE.Vector3(x, this.floor, z);
     if (plushReady('dukebear')) {
-      this.bear = makePlush('dukebear', RESIDENTS.dukebear.height); this.bear.position.copy(this.home); this.bear.rotation.y = Math.PI / 2; this.group.add(this.bear);
+      this.bear = makePlush('dukebear', RESIDENTS.dukebear.height); rigStanding(this.bear); this.bear.position.copy(this.home); this.bear.rotation.y = Math.PI / 2; this.group.add(this.bear);
       const { w, d } = this.bear.userData.body; this.solid = { min: new THREE.Vector3(x - d / 2, floor, z - w * 0.43), max: new THREE.Vector3(x + d / 2, floor + 1.05, z + w * 0.43), occlude: false, surf: 'carpet', dyn: true }; B.colliders.push(this.solid);
       B.interactables.push({ prompt: (l) => (Math.abs(l.pos.y - floor) < 1 && l.pos.distanceTo(this.home) < 3 && !l.anyChasing && !l.anySearching ? 'Press <kbd>E</kbd> to play basketball with Duke Bear' : null), act: (l) => this.start(l) });
     }
@@ -56,7 +56,7 @@ export class Hoops {
     this.el.classList.remove('on'); lvl.gun.visible = this.was.gun; lvl.carry.visible = this.was.carry; lvl.camera.fov = this.was.fov; lvl.camera.updateProjectionMatrix();
     const [x, z] = [this.home.x + 1.8, this.home.z]; lvl.pos.set(x, this.floor, z); lvl.fallFrom = lvl.pos.y; lvl.yaw = -Math.PI / 2; lvl.camYaw = Math.PI / 2; lvl.camCur = null; lvl.fergs.scale.set(1, 1, 1); lvl.fergs.rotation.x = 0;
     for (const a of ['armL', 'armR', 'legL', 'legR']) lvl.fergs.userData.limbs[a]?.rotation.set(0, 0, 0);
-    if (this.bear) { this.bear.position.copy(this.home); this.bear.rotation.set(0, Math.PI / 2, 0); for (const a of this.bear.userData.arms) a.rotation.set(0, 0, 0); }
+    if (this.bear) { this.bear.position.copy(this.home); this.bear.rotation.set(0, Math.PI / 2, 0); const u = this.bear.userData; this.up = 0; u.model.position.y = 0; u.model.rotation.set(0, 0, 0); stand(this.bear, 0); u.rig.arms.forEach((a, i) => aimArm(this.bear, i, a.rest, 1, 1)); }
     this.ball.position.set(this.home.x - 0.5, this.floor + BALL_R, this.home.z - 0.75); this.solid.off = false; this.lvl = null; this.match = null; lvl.state = 'play'; this.draw();
   }
   far(cam, close) { this.farWas ??= cam.far; const f = close ? 105 : this.farWas; if (cam.far !== f) { cam.far = f; cam.updateProjectionMatrix(); } }
@@ -85,7 +85,7 @@ export class Hoops {
     else if (what === 'release') { if (a !== 'good') this.tell(a === 'early' ? 'Too early' : 'Too late', 0.8, false); else this.tell('Perfect!', 0.8, true); } else if (what === 'jump' || what === 'leap') { if (a === 'F') audio.jump(); } else if (what === 'land') audio.land('wood', a === 'D' ? 0.7 : 0.4);
     else if (what === 'block') { audio.knock(1); this.joy = 0.6; this.tell(a === 'F' ? 'You blocked it!' : 'Blocked!', 1, a === 'F'); } else if (what === 'steal') { audio.knock(0.8); this.tell(a === 'F' ? 'Steal! Your ball' : 'Duke Bear stole it', 1.2, a === 'F'); if (a === 'F') this.joy = 0.7; }
     else if (what === 'catch') { if (this.match.phase === 'check') this.tell(a === 'F' ? 'Your ball' : 'Duke Bear\u2019s ball', 1, a === 'F'); } else if (what === 'out') this.tell('Out of bounds', 1); else if (what === 'clock') { audio.buzzer(); this.tell('Shot clock', 1.1, a === 'D'); }
-    else if (what === 'score') { audio.swish(at); if (dunk) audio.rim(at, 1); audio.crowd(this.home, a === 'F' ? 1 : 0.75); this.swish = 1; this.joy = 1; this.scores(); this.tell(dunk ? (a === 'F' ? 'Frog dunk!' : 'Duke Bear dunks!') : b === 3 ? (a === 'F' ? 'Three!' : 'Duke Bear hits a three') : a === 'F' ? 'Two points!' : 'Duke Bear scores', 1.5, a === 'F'); }
+    else if (what === 'score') { this.dunked = dunk ? a : null; audio.swish(at); if (dunk) audio.rim(at, 1); audio.crowd(this.home, a === 'F' ? 1 : 0.75); this.swish = 1; this.joy = 1; this.scores(); this.tell(dunk ? (a === 'F' ? 'Frog dunk!' : 'Duke Bear dunks!') : b === 3 ? (a === 'F' ? 'Three!' : 'Duke Bear hits a three') : a === 'F' ? 'Two points!' : 'Duke Bear scores', 1.5, a === 'F'); }
   }
   finish() {
     const win = this.match.winner === 'F', s = this.match.score, L = this.lvl; audio.buzzer(); this.free = false; this.overT = this.t + 0.8; this.joy = 1.6; let prize = '';
@@ -107,8 +107,21 @@ export class Hoops {
     if (l !== null && L.armL) L.armL.rotation.x = l; if (r !== null && L.armR) L.armR.rotation.x = r; if (cheer) F.position.y += Math.abs(Math.sin(this.t * 7)) * 0.3;
     const D = this.bear; if (D) {
       const q = m.D, u = D.userData, v = Math.hypot(q.vu, q.vv); D.position.copy(this.at(q.u, q.y, q.v)); D.rotation.set(0, yaw(q), 0);
-      animateResident(D, this.t, dt, { look: 0, joy: over && m.winner === 'D' ? 1 : 0 }); const step = q.y ? 0 : Math.min(1, v / 3); u.model.rotation.z = Math.sin(this.t * 9) * 0.09 * step; u.model.position.y += Math.abs(Math.sin(this.t * 9)) * 0.07 * step;
-      const up = q.wind || q.slam || q.y > 0.05 ? 1 : m.has === 'F' ? 0.45 : 0; this.reach = lerp(this.reach || 0, up, Math.min(1, dt * 12)); u.arms.forEach((a, i) => { a.rotation.x = -(m.has === 'D' && !up && i ? 0.35 + 0.35 * Math.abs(Math.sin(m.time * 7.5)) : 0); a.rotation.z += (i ? 1 : -1) * this.reach * 1.5; });
+      const air = q.y > 0.05, step = air ? 0 : Math.min(1, v / 2.6), glad = over && m.winner === 'D'; this.stride = (this.stride || 0) + v * dt * 4.2; this.up = Math.min(1, (this.up || 0) + dt * 2.2);
+      animateResident(D, this.t, dt, { joy: glad ? 1 : 0 }); stand(D, this.up * this.up * (3 - 2 * this.up), air ? 0.55 : step, air ? 1.2 : this.stride);
+      u.model.position.y += Math.abs(Math.cos(this.stride)) * 0.03 * step; u.model.rotation.set(0.1 * step, 0, Math.sin(this.stride) * 0.05 * step); D.updateMatrixWorld(true);
+      // the arms: after the ball while he has it, up to block, out while he guards
+      const shoots = m.has === 'D' && m.phase === 'check', hangs = m.phase === 'scored' && this.dunked === 'D' && q.y > 0.7;
+      u.rig.arms.forEach((a, i) => {
+        const s = i ? 1 : -1, e = 1 - Math.exp(-dt * 16);
+        if (q.wind && !i) { aimArm(D, 0, new THREE.Vector3(-0.35, 0.35, 1), 1, e); return; }
+        if ((m.has === 'D' && (i || shoots)) || (hangs && i)) { // hand on the ball, or on the rim
+          const to = hangs ? this.at(0.2286 * Math.cos(q.face + Math.PI), 3.07, 0.2286 * Math.sin(q.face + Math.PI)) : this.at(m.ball.u, q.wind || q.slam || shoots ? m.ball.y : Math.max(m.ball.y, 0.5), m.ball.v);
+          a.outer.parent.worldToLocal(to).sub(a.outer.position); const reach = to.length() - (hangs ? 0 : BALL_R / u.scale) * 0.8; aimArm(D, i, to, clamp(reach / 1.75, 0.8, 1.6), q.slam || hangs ? 1 : Math.min(1, e * 1.6)); return;
+        }
+        if (glad) aimArm(D, i, new THREE.Vector3(s * (0.5 + Math.sin(this.t * 9) * 0.2), 1, 0.2), 1.3, e); else if (air && !q.slam && m.has !== 'D' && m.phase === 'play') aimArm(D, i, new THREE.Vector3(s * 0.3, 1, 0.35), 1.5, e);
+        else if (m.has === 'F') aimArm(D, i, new THREE.Vector3(s * 0.9, 0.35 + Math.sin(this.t * 5 + i * 2) * 0.12, 0.5), 1.1, e); else aimArm(D, i, new THREE.Vector3(s * 0.75, -0.6, 0.35 + Math.sin(this.stride + i * Math.PI) * 0.6 * step), 1, e);
+      });
     }
     const b = m.ball; this.ball.position.copy(this.at(b.u, b.y, b.v)); this.ball.rotation.z -= (b.vu * dt) / BALL_R * 0.6; this.ball.rotation.x += (b.vv * dt) / BALL_R * 0.6;
   }

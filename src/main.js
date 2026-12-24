@@ -49,7 +49,17 @@ const game = {
     this.paused = false;
     ui.showHUD(false);
     ui.hideOverlay();
-    ui.home(() => this.startAdventure());
+    ui.home(() => this.startAdventure(), () => this.playBasketball());
+  },
+
+  // For testing: straight onto the court with Duke Bear (the button on the home screen, or ?play=basketball)
+  async playBasketball() {
+    if (this.entering) return;
+    audio.unlock();
+    await this.enterLevel('uni');
+    ui.home(null);
+    this.startLevel(this.mode);
+    this.mode.hoops.start(this.mode);
   },
 
   // Brown Bear's briefing, then up into the sky. Without the intro's files the game simply starts.
@@ -213,7 +223,7 @@ async function boot() {
   loadIntro().catch(() => {}).then(() => loadPlush(Object.keys(RESIDENTS))).catch(() => {});
   game.overworld = new Overworld(renderer, game);
   game.mode = game.overworld;
-  game.home();
+  if (new URLSearchParams(location.search).get('play') === 'basketball') { ui.hideOverlay(); game.playBasketball(); } else game.home();
 }
 
 // Lock the mouse for looking around in the stealth scenes (only from a real click; may be refused)

@@ -135,6 +135,7 @@ Christmas tree is. Press **Start sneaking** when you're ready.
    footprint, with heights and the inside estimated from photographs. Press `E` next to Duke Bear on the court for a
    game to 11: hold `Space` to shoot and let go in the green, jump with `Space` to block, steal with `E`, stop with `Q`.
    The first win of a visit earns three health potions.
+   For testing, **Test basketball** on the home screen (or `?play=basketball` in the address) goes straight to the court.
 3. **Big Lion's Volcano Observatory.** Climb the volcano, whose summit stands above a moonlit sea of cloud. The
    observatory is a concrete drum under a steel dome with its shutter open: inside are a one-metre reflector on a
    fork mount, the volcanologists' control desk, drum seismographs that are still drawing, and instrument racks. Around it stand

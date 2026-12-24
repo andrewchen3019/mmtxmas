@@ -3,7 +3,7 @@
 // 'F' is Fergs, 'D' is Duke Bear. First to WIN, a basket from behind the arc counts 3, and whoever is scored on has the ball next.
 export const RIM_Y = 3.05, RIM_R = 0.2286, BALL_R = 0.12, ARC = 6.75, WIN = 11, CLOCK = 14, IDEAL = 0.62;
 export const COURT = { back: -1.575, front: 12.4, side: 7.62 };
-const G = 9.8, STEP = 1 / 240, HAND = { F: 1.12, D: 1.2 }, JUMP = 5.4, FALL = 14;
+const G = 9.8, STEP = 1 / 240, HAND = { F: 1.12, D: 1.42 }, HANG = 0.56, JUMP = 5.4, FALL = 14;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), other = (w) => (w === 'F' ? 'D' : 'F');
 const player = () => ({ u: 0, v: 0, y: 0, vu: 0, vv: 0, vy: 0, face: 0, stun: 0, slam: null, wind: 0 });
 
@@ -29,7 +29,7 @@ export class Match {
   // the ball leaves the hand of `who` for the rim, `off` metres too long and `side` metres too far left
   launch(who, off, side) {
     const p = this[who], b = this.ball, d = this.dist(p) || 1, du = -p.u / d, dv = -p.v / d;
-    Object.assign(b, { u: p.u + du * 0.2, v: p.v + dv * 0.2, y: p.y + HAND[who] });
+    if (who === 'F') Object.assign(b, { u: p.u + du * 0.2, v: p.v + dv * 0.2, y: p.y + HAND.F }); // Duke Bear's leaves from his hand
     const tu = du * off - dv * side, tv = dv * off + du * side, top = Math.max(RIM_Y, b.y) + 0.85 + 0.13 * d;
     b.vy = Math.sqrt(2 * G * (top - b.y)); const t = b.vy / G + Math.sqrt(2 * (top - RIM_Y) / G);
     b.vu = (tu - b.u) / t; b.vv = (tv - b.v) / t;
@@ -74,7 +74,7 @@ export class Match {
   turn(p, to, dt) { p.face += Math.atan2(Math.sin(to - p.face), Math.cos(to - p.face)) * Math.min(1, dt * 11); }
   // a leap to the rim, with the ball in hand
   soar(who, dt) {
-    const p = this[who], s = p.slam, o = this[other(who)], L = Math.hypot(s.u, s.v) || 1, gu = s.u / L * 0.42, gv = s.v / L * 0.42;
+    const p = this[who], s = p.slam, o = this[other(who)], L = Math.hypot(s.u, s.v) || 1, off = who === 'D' ? HANG : 0.42, gu = s.u / L * off, gv = s.v / L * off;
     s.t += dt / 0.55; const k = Math.min(1, s.t);
     p.u = s.u + (gu - s.u) * k; p.v = s.v + (gv - s.v) * k; p.y = 2.05 * Math.sin(k * Math.PI * 0.55); p.face = Math.atan2(-p.v, -p.u);
     if (!s.met && s.t > 0.45) { s.met = true; const up = who === 'F' ? this.rnd() < 0.42 : o.y > 0.2; if (this.apart() < 1.35 && up) { this.shot = { who, points: 2, touched: true, t: 0 }; Object.assign(this.ball, { u: p.u, v: p.v, y: p.y + 1.1 }); p.slam = null; if (who === 'F') { o.vy = JUMP; o.y = 0.01; } this.swat(who); return; } }
@@ -152,8 +152,13 @@ export class Match {
 
   // in somebody's hands: dribbled, or held high for a shot
   carry() {
-    const p = this[this.has], b = this.ball, up = this.has === 'F' ? this.charge > 0 || F_(p) : p.wind > 0 || F_(p), c = Math.cos(p.face), s = Math.sin(p.face);
-    const still = this.phase === 'check', h = up ? HAND[this.has] : 0.62, bounce = up || still ? 0 : Math.abs(Math.sin(this.time * 7.5)), side = up || still ? 0 : -0.34, out = up ? 0.1 : this.has === 'D' ? 0.62 : 0.4;
+    const p = this[this.has], b = this.ball;
+    if (this.has === 'D' && p.slam) { // one arm: swung up beside his head, then over the rim and down
+      const k = Math.min(1, p.slam.t), a = Math.min(1, k / 0.55), q = clamp((k - 0.5) / 0.38, 0, 1), w = q * q * (3 - 2 * q), c = Math.cos(p.face), s = Math.sin(p.face), out = 0.42 * (1 - a) + 0.02 * a + (HANG - 0.02) * w, side = -0.36 * (1 - w);
+      b.u = p.u + c * out - s * side; b.v = p.v + s * out + c * side; b.y = p.y + 0.6 + 0.85 * a - 0.12 * w - Math.max(0, k - 0.88) * 1.9; b.vu = b.vv = b.vy = 0; return;
+    }
+    const up = this.has === 'F' ? this.charge > 0 || F_(p) : p.wind > 0 || F_(p), c = Math.cos(p.face), s = Math.sin(p.face);
+    const still = this.phase === 'check', h = up ? HAND[this.has] : 0.62, bounce = up || still ? 0 : Math.abs(Math.sin(this.time * 7.5)), side = still ? 0 : up ? (this.has === 'D' ? -0.33 : 0) : -0.34, out = this.has === 'D' ? (up ? 0.3 : 0.52) : up ? 0.1 : 0.4;
     if (!up && !still) { const n = Math.floor(this.time * 7.5 / Math.PI); if (n !== this.beat) { this.beat = n; this.say('dribble', this.has); } }
     b.u = p.u + c * out - s * side; b.v = p.v + s * out + c * side; b.y = up || still ? p.y + (still ? 0.6 : h) : BALL_R + (h - BALL_R) * bounce; b.vu = b.vv = b.vy = 0;
   }

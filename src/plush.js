@@ -194,3 +194,38 @@ export function thinPlush(p, d) {
   p.userData.thin = k;
   for (const { mesh, count, width } of p.userData.coats) { mesh.geometry.instanceCount = Math.ceil(count * k); mesh.material.userData.fur.furWidth.value = width / Math.sqrt(k); }
 }
+
+// Duke Bear is sewn sitting down. For basketball he gets hips and shoulders: `stand(p, k)` raises him from the floor
+// (k 0) onto his feet (1) with his legs swung by `step`; `aimArm` points an arm and stretches it, as plush will.
+const UP_Y = new THREE.Vector3(0, 1, 0), RAISE = 1.12;
+export function rigStanding(p) {
+  const u = p.userData, { model } = u, find = (n) => { let f = null; model.traverse((o) => { if (!f && o.userData.name === n) f = o; }); return f; };
+  for (const a of u.arms) { a.rotation.set(0, 0, 0); for (const c of [...a.children]) model.attach(c); model.remove(a); }
+  u.arms = []; // animateResident leaves them alone from here on
+  // outer: placed at the joint and turned; inner: lays the limb along +Y, so that the outer one can stretch it
+  const joint = (at, dir, names) => {
+    const outer = new THREE.Group(), inner = new THREE.Group(), hold = new THREE.Group(), rest = new THREE.Vector3(...dir).normalize();
+    outer.position.set(...at); hold.position.set(-at[0], -at[1], -at[2]); inner.quaternion.setFromUnitVectors(rest, UP_Y); outer.quaternion.setFromUnitVectors(UP_Y, rest);
+    model.add(outer); outer.add(inner); inner.add(hold); for (const n of names) { const o = find(n); if (o) hold.add(o); }
+    return { outer, rest, dir: rest.clone(), long: 1 };
+  };
+  const side = (n, s) => ({
+    arm: joint([s * 0.72, 2.02, 0.05], [s * 1.1, -0.12, 0.6], [`Arm • paw ${n}`, `Gathered sleeve ${n}`, `Cuff roll ${n}`, `Cuff seam ${n}`]),
+    leg: joint([s * 0.5, 0.72, 0.1], [s * 1.2, 0.08, 1.5], [`Boot • leg ${n}`, `Boot • plush rim ${n}`, `Sole • biscuit ${n}`]),
+  });
+  const L = side('L', -1), R = side('R', 1);
+  u.rig = { arms: [L.arm, R.arm], legs: [L.leg, R.leg] };
+}
+const dirV = new THREE.Vector3();
+export function stand(p, k, step = 0, phase = 0) {
+  const u = p.userData; u.model.position.y += k * RAISE * u.scale;
+  u.rig.legs.forEach((l, i) => {
+    const a = Math.sin(phase + i * Math.PI) * 0.6 * step; dirV.set((i ? 1 : -1) * 0.13, -Math.cos(a), Math.sin(a)).normalize();
+    l.dir.copy(l.rest).lerp(dirV, k).normalize(); l.outer.quaternion.setFromUnitVectors(UP_Y, l.dir);
+  });
+}
+// arm 1 is on his left. `dir` in his own space (+Z ahead); `ease` 0 to 1: how much of the way it goes in this frame
+export function aimArm(p, i, dir, long, ease) {
+  const a = p.userData.rig.arms[i]; a.dir.lerp(dirV.copy(dir).normalize(), ease); if (a.dir.lengthSq() < 0.01) a.dir.copy(a.rest); a.dir.normalize(); a.long += (long - a.long) * ease;
+  a.outer.quaternion.setFromUnitVectors(UP_Y, a.dir); a.outer.scale.set(1, a.long, 1);
+}
