@@ -6,6 +6,7 @@
 import SOUNDS from './sounds.json';
 import { ROOMS, impulse, roomSounds } from './acoustics.js';
 import { jukebox } from './music.js';
+import { voiceFx } from './voiceFx.js';
 
 let ctx = null;
 // the busses: `out` is the open air, muffled indoors; `room` the tone of the room; `sfx` everything close by
@@ -398,8 +399,9 @@ export const audio = {
   loadVoices() {
     if (clipsAsked || !ensure()) return clipsAsked;
     return (clipsAsked = Promise.all(Object.entries(voiceFiles).map(([id, url]) =>
-      fetch(url).then((r) => r.arrayBuffer()).then((d) => ctx.decodeAudioData(d)).then((b) => {
-        if (b.getChannelData(0).some((v) => Math.abs(v) > 0.01)) clips[id] = b;
+      fetch(url).then((r) => r.arrayBuffer()).then((d) => ctx.decodeAudioData(d)).then(async (b) => {
+        if (!b.getChannelData(0).some((v) => Math.abs(v) > 0.01)) return;
+        clips[id] = await voiceFx(id, b).catch((e) => { console.warn(`No effect on the voice ${id}:`, e); return b; });
       }).catch((e) => console.warn(`Bear voice ${id} could not be loaded:`, e)))));
   },
   // Say a line of the intro or of a resident: its recording, or else the browser's own speech. done() is true once it is over.

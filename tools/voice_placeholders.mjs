@@ -56,6 +56,9 @@ ${rows.join('\n')}
 The lines of Brown Bear and Gogo work the same way, and are in \`src/introLines.js\`. Until one is recorded, the
 browser's own speech reads it out. The scene waits for each recording to end.
 
+Record these plain too. When it loads them, the game makes Gogo's voice deeper, makes Brown Bear sound as if he
+speaks into a microphone, and brings every line to the same loudness. The settings are in \`src/voiceFx.js\`.
+
 | File name | Speaker | Line |
 | --- | --- | --- |
 ${intro.join('\n')}

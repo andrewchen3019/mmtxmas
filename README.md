@@ -207,6 +207,7 @@ src/drifts.js       The ploughed snowbanks
 src/jolly.js        Health and jollyness rules, coins, potions, the Jolly Blaster, and the bolts both guns fire
 src/bearTalk.js     When the bears talk to each other and over the radio
 src/bearLines.js    What they say
+src/voiceFx.js      Makes Gogo's voice deeper and puts Brown Bear on a microphone
 src/voices/         Recordings of the bears' lines (silent placeholders for now; see its README)
 src/builder.js      Helpers that levels use to lay out walls, bushes, lamps, terrain, patrols, the tree and who waits by it
 src/levels/         The four scenes (city, university, volcano, mountain) and shared props
