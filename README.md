@@ -134,6 +134,9 @@ Christmas tree is. Press **Start sneaking** when you're ready.
    Across Towerview Road, past the tents of Krzyzewskiville, stands **Cameron Indoor Stadium** (`cameron.js`): surveyed
    footprint, with heights and the inside estimated from photographs. Press `E` next to Duke Bear on the court for a
    game to 11: hold `Space` to shoot and let go in the green, jump with `Space` to block, steal with `E`, stop with `Q`.
+   With the ball, `E` is a dribble move: a crossover, a spin with `W`, a step-back with `S`, behind the back when standing
+   still. A tap of `Space` is a pump fake; near the rim he dunks or lays it up. A green ring shows where a rebound comes
+   down, and after taking Duke Bear's miss the ball has to go back out past the arc.
    The first win of a visit earns three health potions.
    For testing, **Test basketball** on the home screen (or `?play=basketball` in the address) goes straight to the court.
 3. **Big Lion's Volcano Observatory.** Climb the volcano, whose summit stands above a moonlit sea of cloud. The
