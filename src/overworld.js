@@ -524,22 +524,36 @@ export class Overworld {
     const sleigh = makeSleigh(4);
     this.body.add(sleigh);
     const fergs = makeFergs(1.7);
-    fergs.position.set(0, 1.12, -0.62);
+    // sitting: his bottom on the cushion (y 1.2), leaning on the padded back, legs out in front
+    fergs.position.set(0, 0.72, 0.1);
+    fergs.rotation.x = -0.2;
+    for (const leg of ['legL', 'legR']) { const l = fergs.userData.limbs[leg]; if (l) l.rotation.x = -1.3; }
+    // and his hands on his lap, clear of the sides: the arms turn at the shoulder here, not at their middle
+    for (const [arm, side] of [['armL', 1], ['armR', -1]]) {
+      const a = fergs.userData.limbs[arm], d = side * 0.23 / fergs.userData.scale;
+      if (!a) continue;
+      a.position.x -= d;
+      for (const c of a.children) c.position.x += d;
+      a.rotation.y = -side * 1.05;
+    }
     this.body.add(fergs);
     this.fergs = fergs;
-    const sack = new THREE.Mesh(new THREE.SphereGeometry(0.4, 24, 16), surface('fabric', { object: true, scale: 0.12, color: '#9e1b1b', physical: { sheen: 1, sheenColor: new THREE.Color('#ff7070'), sheenRoughness: 0.6 } }));
-    sack.scale.set(1, 1.1, 1);
-    sack.position.set(0.45, 1.25, -1.6);
+    const bag = new THREE.SplineCurve([[0, -0.53], [0.2, -0.51], [0.27, -0.3], [0.27, 0.05], [0.2, 0.28], [0.07, 0.38], [0.06, 0.42], [0.13, 0.5]].map(([x, y]) => new THREE.Vector2(x, y))).getPoints(40);
+    const sack = new THREE.Mesh(new THREE.LatheGeometry(bag, 28), surface('fabric', { object: true, scale: 0.12, color: '#9e1b1b', physical: { sheen: 1, sheenColor: new THREE.Color('#ff7070'), sheenRoughness: 0.6 } }));
+    // the cargo stays in the hold: |x| < 0.6, behind the seat back (z -0.76) and in front of the tail panel, which slopes
+    // from z -1.3 at the floor (y 0.8) to -1.95 at its top
+    sack.material.side = THREE.DoubleSide; // its mouth is open
+    sack.position.set(0.29, 1.35, -1.05);
     this.body.add(sack);
-    for (let i = 0; i < 4; i++) {
-      const p = makePresent(0.38, i);
-      p.position.set(-0.55 + (i % 2) * 0.4, 1.0 + Math.floor(i / 2) * 0.32, -1.55 + (i % 2) * 0.1);
-      p.rotation.y = i;
+    [[0.4, -0.3, 0.81, -1.0, 0.05], [0.4, -0.28, 1.14, -1.06, -0.12], [0.4, -0.29, 1.47, -1.13, 0.15], [0.34, 0.29, 1.32, -1.47, 0.04]].forEach(([size, x, y, z, turn], i) => {
+      const p = makePresent(size, i);
+      p.position.set(x, y, z);
+      p.rotation.y = turn;
       this.body.add(p);
-    }
+    });
     const lamp = new THREE.PointLight('#ffd27a', 10, 12, 1.4);
     const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), new THREE.MeshStandardMaterial({ color: '#fff0d0', emissive: '#ffc060', emissiveIntensity: 6 }));
-    lantern.position.set(0, 1.9, 1.75);
+    lantern.position.set(0, 1.66, 1.36); // on the bow, below what Fergs looks at
     this.body.add(lantern);
     lamp.position.set(0, 2.2, 1.5);
     this.bank.add(lamp);
@@ -826,10 +840,10 @@ export class Overworld {
     this.bank.rotation.z = -this.bankAngle;
     this.bank.rotation.x = -this.vs / CLIMB * 0.12 + Math.sin(this.time * 1.3) * 0.02;
     this.bank.position.y = Math.sin(this.time * 2) * 0.2;
-    this.fergs.rotation.y = Math.sin(this.time * 0.7) * 0.25;
+    this.fergs.rotation.y = Math.sin(this.time * 0.7) * 0.08; // no more, or his feet go through the sides
     const L = this.fergs.userData.limbs;
-    if (L.armL) L.armL.rotation.z = Math.sin(this.time * 3) * 0.15;
-    if (L.armR) L.armR.rotation.z = -Math.sin(this.time * 3 + 1) * 0.15;
+    if (L.armL) L.armL.rotation.z = Math.sin(this.time * 3) * 0.06;
+    if (L.armR) L.armR.rotation.z = -Math.sin(this.time * 3 + 1) * 0.06;
 
     // trail sparkles drift behind the sleigh
     this.rig.updateMatrixWorld();
@@ -866,8 +880,8 @@ export class Overworld {
     this.heading += this.bankAngle * 0.42 * dt;
     this.pos.addScaledVector(f, this.speed * dt);
     this.poseSleigh(f, dt);
-    const side = 0.65 + Math.sin(this.time * 0.15) * 0.25; // of the bow, where the camera is
-    this.fergs.rotation.y += side * 0.8; // he looks at the player
+    const side = 0.5 + Math.sin(this.time * 0.15) * 0.2; // of the bow, where the camera is
+    this.fergs.rotation.y += side * 0.25; // he turns to the player a little
     const yaw = this.heading + Math.PI + side;
     this.chaseCamera(this.pos.clone().add(new THREE.Vector3(0, 1.75, 0)), yaw, 0.1, 7.4 / Math.min(1, this.camera.aspect * 0.8));
     this.updateWorld(dt);

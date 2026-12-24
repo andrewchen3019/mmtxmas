@@ -215,7 +215,7 @@ const game = {
 
 // ------------------------------------------------------------------ boot
 async function boot() {
-  ui.overlay('Mini Fergs Christmas Adventure', '<p>Loading Animal Land…</p><div class="bar"><div id="loadbar"></div></div>');
+  ui.overlay("Mini Fergs' Christmas Adventure", '<p>Loading Animal Land…</p><div class="bar"><div id="loadbar"></div></div>');
   const prog = [0, 0, 0];
   const bar = () => { const b = document.getElementById('loadbar'); if (b) b.style.width = `${(prog[0] * 0.3 + prog[1] * 0.45 + prog[2] * 0.25) * 100}%`; };
   await Promise.all([
