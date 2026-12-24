@@ -1,3 +1,4 @@
 node_modules
 dist
 .sound-cache
+.DS_Store

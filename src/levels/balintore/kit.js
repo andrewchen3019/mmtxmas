@@ -2,7 +2,7 @@
 // slated roofs built course by course, corner towers and their mouldings.
 //
 // Everything is placed with coordinates read straight off the 2007 measured survey of Balintore Castle
-// (claude-instructions/Balintore_Castle/01_2007_Measured_Survey, each sheet scaled to 2000 px wide):
+// (the 2007 measured survey, each sheet scaled to 2000 px wide):
 //   X(px), Z(px)  principal floor plan, sheet 07.002.1   (x runs north -> south, z runs east -> west)
 //   Y(px)         west elevation, sheet 07.006.1          (y = 0 is the gravel in front of the door)
 import * as THREE from 'three';

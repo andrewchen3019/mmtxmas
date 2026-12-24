@@ -3,7 +3,7 @@
 // campus.json holds building footprints and path centrelines (Overture Maps / OpenStreetMap
 // contributors, ODbL), rotated so the Chapel axis runs along +Z and centred on the Chapel, in
 // metres at 1:1. Everything vertical (storeys, roofs, towers, windows) is modelled here from
-// published dimensions and the reference pictures in claude-instructions/duke.
+// published dimensions and the reference pictures.
 import * as THREE from 'three';
 import data from './campus.json';
 import { surface } from '../../materials.js';
