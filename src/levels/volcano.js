@@ -1,5 +1,5 @@
 // Scene 3: Big Lion's Volcano — deliver to a scientific observatory high on an active volcano.
-// Rivers of lava wrap around the mountain; cross on bridges, or on rocks that drift down them (rafts.js).
+// Rivers of lava wrap around the mountain; cross on bridges, or on rocks that roam about in them (rafts.js).
 import * as THREE from 'three';
 import { Builder } from '../builder.js';
 import { surface, lavaMaterial, lavaLit, lavaSprayMaterial } from '../materials.js';
@@ -165,7 +165,7 @@ export default {
     <p>Glowing embers drift through the air around <b>Big Lion's Volcano</b>. High on its northern flank sits the
     <b>volcano observatory</b>, where scientists study the mountain. The Christmas tree
     stands inside, under the dome, and <b>Big Lion</b> is waiting next to it.</p>
-    <p><b>Hot lava is dangerous!</b> Rivers of lava wrap around the volcano — find the bridges, or jump across the rocks drifting down the stream before they sink,
+    <p><b>Hot lava is dangerous!</b> Rivers of lava wrap around the volcano — find the bridges, or jump across the rocks wandering about in the lava before they sink,
     with <kbd>Space</kbd>. Touch the lava and Fergs is vaporized: you have to start the whole climb again!</p>`,
   spawn: [0, 74, Math.PI],
   bounds: [-84, -84, 84, 84],
@@ -228,9 +228,9 @@ export default {
           const sign = new THREE.PointLight('#ffcc80', 5, 10, 1.5);
           sign.position.set(x, y + 3.6, z); B.scene.add(sign);
         } else {
-          // rafts of cooled lava drift through it on the current (jump!)
+          // rafts of cooled lava wander about in it (jump!)
           const i = RINGS.indexOf(ring), way = i ? 1 : -1, off = (ring.w + WIDER) * 0.63;
-          rafts(B, { seed: i, pace: 1 + i * 0.06, level: (px, pz) => lava(px, pz).y, lane: (k, s) => { const r = ring.r - k * off, a = c.a + way * s / r, m = r + meander(a, ring); return [Math.cos(a) * m, Math.sin(a) * m]; } });
+          rafts(B, { off, level: (px, pz) => lava(px, pz).y, lane: (k, s) => { const r = ring.r - k * off, a = c.a + way * s / r, m = r + meander(a, ring); return [Math.cos(a) * m, Math.sin(a) * m]; } });
           const glowMark = new THREE.PointLight('#ffd27a', 4, 8, 1.5);
           glowMark.position.set(x, y + 2.8, z); B.scene.add(glowMark);
         }
