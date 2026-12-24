@@ -6,6 +6,7 @@ const BASE = import.meta.env.BASE_URL;
 // how loud the playlist is: full on the sleigh, low where the guards must be heard, lower still under speech
 const LEVEL = { sleigh: 0.4, sneak: 0.16, talk: 0.09 };
 const MARCH = 0.6;
+const SWITCH = 'playlist'; // where the browser remembers whether the music is on
 
 // '02 - let_it_snow.mp3' is 'Let It Snow'
 const title = (f) => f.replace(/\.\w+$/, '').replace(/^(0\d|\d+\s*[.-])[\s._-]*/, '').replace(/_+/g, ' ').trim().replace(/(^|\s)\p{Ll}/gu, (c) => c.toUpperCase());
@@ -44,12 +45,12 @@ function deck(out) {
 export function jukebox(out) {
   const list = deck(out), dirge = deck(out);
   let at = Math.max(0, songs.findIndex((s) => s.file === store.get('song')));
-  let on = store.get('music') !== 'off', level = 0, failed = 0, loaded = -1, mourning = false;
+  let on = store.get(SWITCH) !== 'off', level = 0, failed = 0, loaded = -1, started = false, mourning = false;
   const J = {
     songs,
     onChange: () => {}, // the player on the screen follows along
     get on() { return on; },
-    get started() { return loaded >= 0; },
+    get started() { return started; }, // also with the music off, or it could never be turned on again
     get mourning() { return mourning; },
     get song() { return songs[at]; },
     // Go on with the playlist where it was, as loud as this kind of place wants it
@@ -60,9 +61,9 @@ export function jukebox(out) {
     },
     wake() { resume(); }, // the browser lets the game make a sound now
     stop() { level = 0; mourning = false; list.stop(0.5); dirge.stop(0.5); J.onChange(); },
-    toggle() { on = !on; store.set('music', on ? 'on' : 'off'); if (on) resume(); else { list.stop(0.3); J.onChange(); } },
+    toggle() { on = !on; store.set(SWITCH, on ? 'on' : 'off'); if (on) resume(); else { list.stop(0.3); J.onChange(); } },
     // another song: 1 the next one, -1 the one before. Asking for one also turns the music on
-    skip(n) { failed = 0; on = true; store.set('music', 'on'); go(n); },
+    skip(n) { failed = 0; on = true; store.set(SWITCH, 'on'); go(n); },
     // The death screen: get the march ready while Fergs falls, then play it from the start
     prepareMarch() { if (!dirge.el.src) { dirge.el.loop = true; dirge.el.src = `${BASE}death/chopin_funeral_march.mp3`; } },
     march() {
@@ -75,7 +76,8 @@ export function jukebox(out) {
     },
   };
   function resume() {
-    if (on && level && songs.length && out()) {
+    if (level && out()) started = true;
+    if (on && started && level && songs.length) {
       if (loaded !== at) { list.el.src = songs[at].url; loaded = at; }
       list.play(level, 1.2);
     }
