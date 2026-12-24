@@ -6,11 +6,12 @@
 import * as THREE from 'three';
 import { mat, glow } from '../models.js';
 import { car, carFleet, CAR_KINDS } from './cars.js';
-import { bench, facadeTextures, M } from './common.js';
+import { bench, M } from './common.js';
 import { surface } from '../materials.js';
 import { buildTower, yOf, SKY, PH } from './vhouse.js';
 import { wedge, block, bent, chandelier } from './vancouver/site.js';
 import { concrete } from './vancouver/geo.js';
+import { Skyline } from './skyline.js';
 import { Builder } from '../builder.js';
 import { snowbanks } from '../drifts.js';
 import { audio } from '../audio.js';
@@ -20,9 +21,13 @@ const TX = -15, TZ = -38; // the tower's north-west corner
 // the tower a triangle at the bottom)
 const VD = new THREE.Vector2(0.5906, -0.8071), VN = new THREE.Vector2(0.8071, 0.5906);
 const V0 = new THREE.Vector2(0.33, 3.22);
+const SHORE = -356; // the waterfront, west of the last avenue
 const viaductDist = (x, z) => Math.abs((x - V0.x) * VN.x + (z - V0.y) * VN.y);
 const ROAD_Z = [0, 12], AVE_X = [50, 64], HOWE_X = [-28, -19]; // the cross street, the avenue, and Howe Street past the front door
 const onRoad = (x, z) => (z > ROAD_Z[0] && z < ROAD_Z[1]) || (x > AVE_X[0] && x < AVE_X[1]) || (z < 0 && x > HOWE_X[0] && x < HOWE_X[1]);
+
+// the playable blocks lie in this hole in the backdrop's street grid
+const INNER = [-97, -128, 130.5, 56];
 
 export default {
   id: 'city',
@@ -40,14 +45,15 @@ export default {
   build() {
     const B = new Builder();
     B.config = {
-      vision: 10, fog: ['#1c2238', 60, 900], fogDensity: 1 / 650, sky: '#03050d', weather: 'snow', ambient: 0.55, moon: 1.2, moonColor: '#c4cfe8', moonDir: [-0.62, 0.5, 0.6],
+      vision: 10, fog: ['#1c2238', 60, 900], fogDensity: 1 / 1300, far: 3600, sky: '#03050d', weather: 'snow', ambient: 0.55, moon: 1.2, moonColor: '#c4cfe8', moonDir: [-0.62, 0.5, 0.6],
       hemi: ['#5a6c9a', '#2a2016'], env: 1.2, exposure: 1.35,
-      skyOpts: { glow: '#ff9a55', glowAmt: 0.5, milky: 0.1, stars: 0.4 }, // city light pollution
+      skyOpts: { glow: '#ff9a55', glowAmt: 0.24, milky: 0.1, stars: 0.5, ground: '#3a3238' }, // city light pollution
       ground: 'snow', killY: -20,
     };
 
     // ------------------------------------------------ ground: plaza, roads, sidewalks
-    B.ground(1800, 1800, surface('asphalt', { color: '#6a6c70', snow: 0.75, sparkle: 0.8 }));
+    const [IX0, IZ0, IX1, IZ1] = INNER; // beyond this the backdrop has its own ground
+    B.ground(IX1 - IX0, IZ1 - IZ0, surface('asphalt', { color: '#6a6c70', snow: 0.75, sparkle: 0.8 }), (IX0 + IX1) / 2, (IZ0 + IZ1) / 2);
     const plaza = surface('pavers', { color: '#c8c2b8', snow: 0.85, sparkle: 1 });
     const walk = surface('pavers', { color: '#b8b4ac', snow: 0.8, sparkle: 1 });
     const road = surface('asphalt', { snow: 0.35, sparkle: 0.5 });
@@ -59,21 +65,21 @@ export default {
       p.rotation.x = -Math.PI / 2; p.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); p.receiveShadow = true;
       B.scene.add(p);
     };
-    plane(-300, ROAD_Z[0], 300, ROAD_Z[1], road, 0.012);
-    plane(AVE_X[0], -400, AVE_X[1], 300, road, 0.011);
-    plane(-60, -130, 50, -4, plaza, 0.008);
-    plane(HOWE_X[0], -300, HOWE_X[1], ROAD_Z[0], road, 0.013);
-    for (const [x0, z0, x1, z1] of [[-300, -4, HOWE_X[0], 0], [HOWE_X[1], -4, AVE_X[0], 0], [AVE_X[1], -4, 300, 0], [-300, 12, AVE_X[0], 16], [AVE_X[1], 12, 300, 16],
-      [AVE_X[0] - 4, -400, AVE_X[0], -4], [AVE_X[0] - 4, 16, AVE_X[0], 300], [AVE_X[1], -400, AVE_X[1] + 4, -4], [AVE_X[1], 16, AVE_X[1] + 4, 300],
-      [HOWE_X[0] - 4, -300, HOWE_X[0], -4]]) {
+    plane(IX0, ROAD_Z[0], IX1, ROAD_Z[1], road, 0.012);
+    plane(AVE_X[0], IZ0, AVE_X[1], IZ1, road, 0.011);
+    plane(-60, IZ0, 50, -4, plaza, 0.008);
+    plane(HOWE_X[0], IZ0, HOWE_X[1], ROAD_Z[0], road, 0.013);
+    for (const [x0, z0, x1, z1] of [[IX0, -4, HOWE_X[0], 0], [HOWE_X[1], -4, AVE_X[0], 0], [AVE_X[1], -4, IX1, 0], [IX0, 12, AVE_X[0], 16], [AVE_X[1], 12, IX1, 16],
+      [AVE_X[0] - 4, IZ0, AVE_X[0], -4], [AVE_X[0] - 4, 16, AVE_X[0], IZ1], [AVE_X[1], IZ0, AVE_X[1] + 4, -4], [AVE_X[1], 16, AVE_X[1] + 4, IZ1],
+      [HOWE_X[0] - 4, IZ0, HOWE_X[0], -4]]) {
       B.box((x0 + x1) / 2, 0, (z0 + z1) / 2, x1 - x0, 0.15, z1 - z0, walk, { occlude: false, shadow: false, surf: 'snow' });
     }
     // lane markings, crosswalks
     const paint = mat('#e8e2c8', { roughness: 0.8 });
     const yel = mat('#d6b23a', { roughness: 0.8 });
     lift(paint, 3); lift(yel, 3);
-    for (let x = -120; x <= 120; x += 6) if (x < AVE_X[0] - 1 || x > AVE_X[1] + 1) plane(x - 1.2, 5.9, x + 1.2, 6.1, yel, 0.02);
-    for (let z = -200; z <= 120; z += 6) if (z < ROAD_Z[0] - 1 || z > ROAD_Z[1] + 1) plane(AVE_X[0] + 6.9, z - 1.2, AVE_X[0] + 7.1, z + 1.2, yel, 0.02);
+    for (let x = IX0 + 3; x <= IX1 - 3; x += 6) if (x < AVE_X[0] - 1 || x > AVE_X[1] + 1) plane(x - 1.2, 5.9, x + 1.2, 6.1, yel, 0.02);
+    for (let z = IZ0 + 3; z <= IZ1 - 3; z += 6) if (z < ROAD_Z[0] - 1 || z > ROAD_Z[1] + 1) plane(AVE_X[0] + 6.9, z - 1.2, AVE_X[0] + 7.1, z + 1.2, yel, 0.02);
     for (let z = -120; z <= -10; z += 6) plane(-23.6, z - 1.2, -23.4, z + 1.2, yel, 0.021);
     for (let k = 0; k < 7; k++) {
       plane(AVE_X[0] - 3.6, 0.6 + k * 1.6, AVE_X[0] - 0.4, 1.2 + k * 1.6, paint, 0.021);
@@ -128,44 +134,55 @@ export default {
     // under the bridge: a huge crystal chandelier that slowly turns (a nod to the real one)
     B.animated.push(chandelier(B, V0.x + VD.x * 21.5, 7.9, V0.y + VD.y * 21.5));
 
-    // ------------------------------------------------ Manhattan around the tower
-    const F = facadeSet();
+    // ------------------------------------------------ the city around the tower
+    const S = new Skyline(B, { color: B.config.fog[0], glow: B.config.skyOpts.glow, amount: B.config.skyOpts.glowAmt, density: 1 / 1500 });
     // nearby blocks: kept low, so the tower stands clear above its neighbours as the real one does
-    block(B, -43, -23, 20, 30, 36, { tone: '#8c9094' });
-    walkup(B, F, -42, -56, 18, 24, 20);
-    block(B, -45, -88, 22, 30, 63, { style: 'resi', tone: '#77615a' });
-    walkup(B, F, -44, 28, 18, 20, 17); walkup(B, F, -18, 28, 18, 20, 22); block(B, 9, 30, 22, 22, 33, { tone: '#9a9c9a' }); walkup(B, F, 35, 28, 18, 20, 18);
-    chrysler(B, F, 110, -22, 20, 178); block(B, 80, -20, 20, 28, 48, { tone: '#7d8388' }); block(B, 80, -62, 20, 26, 66, { style: 'resi', tone: '#8a7468' }); block(B, 82, 32, 20, 20, 54, { tone: '#a5a49e' });
-    walkup(B, F, -6, -112, 18, 20, 18); walkup(B, F, 16, -112, 18, 20, 24); block(B, 37, -114, 18, 22, 45, { tone: '#868b90' });
+    const low = (x, z, w, d, h, kind = 'brick') => { S[kind](x, z, w, d, h); S.solid(x, z, w, d, h); }; // with a full set of details
+    const slab = (x, z, w, d, h, o) => { block(B, x, z, w, d, h, o); S.kit(x, z, w - 1.5, d - 1.5, h + 0.2, { tank: h < 40 }); S.parapet(x, z, w, d, h + 0.1, 0.9, [0.3, 0.29, 0.27]); };
+    slab(-43, -23, 20, 30, 36, { tone: '#8c9094' });
+    low(-42, -56, 18, 24, 20);
+    slab(-45, -88, 22, 30, 63, { style: 'resi', tone: '#77615a' });
+    low(-44, 28, 18, 20, 17); low(-18, 28, 18, 20, 22); slab(9, 30, 22, 22, 33, { tone: '#9a9c9a' }); low(35, 28, 18, 20, 18);
+    slab(80, -20, 20, 28, 48, { tone: '#7d8388' }); slab(80, -62, 20, 26, 66, { style: 'resi', tone: '#8a7468' }); slab(82, 32, 20, 20, 54, { tone: '#a5a49e' });
+    low(-6, -112, 18, 20, 18); low(16, -112, 18, 20, 24); slab(37, -114, 18, 22, 45, { tone: '#868b90' }); low(-44, -115, 20, 18, 27);
+    chrysler(B, S, 110, -22, 20, 178);
+    // and what fills the rest of these blocks, out of reach
+    const clear = (x, z, r) => viaductDist(x, z) > r + 8;
+    for (const z of [-124, -95, -66, -37]) S.fill(-93, z, -59, z + 28, clear, true);
+    S.fill(-93, 17, -57, 51, clear, true); S.fill(-32, 40, 46, 52, clear, true); S.fill(72, 43, 126, 52, clear, true); S.fill(96, 17, 126, 42, clear, true);
+    for (const z of [-124, -95, -66]) S.fill(94, z, 126, z + 28, clear, true);
+    S.fill(70, -124, 92, -79, clear, true);
     // invisible city limits round the playable streets
     B.block(-40, 0, -110, -32, 30, 40);
     B.block(-62, 0, -110, 80, 30, -97);
     B.block(67, 0, -110, 80, 30, 40);
     B.block(-62, 0, 18, 80, 30, 30);
-    // the skyline beyond (no colliders): a street grid out to the horizon
-    const rnd = mulberry(7);
-    for (let gx = -380; gx <= 400; gx += 46) {
-      for (let gz = -520; gz <= 364; gz += 52) {
-        if (gx > -80 && gx < 125 && gz > -165 && gz < 90) continue;
-        for (const [ox, oz] of [[-11, -12], [11, -12], [-11, 12], [11, 12]]) {
-          const x = gx + ox + (rnd() - 0.5) * 3, z = gz + oz + (rnd() - 0.5) * 3;
-          if (viaductDist(x, z) < 18 || Math.abs(x - 57) < 18 || Math.abs(x + 23.5) < 15 || Math.abs(z - 6) < 16) continue;
-          const d = Math.hypot(x, z + 50), r = rnd();
-          if (rnd() < 0.25) continue; // the odd low lot / plaza
-          const hMax = d < 200 ? 60 : d < 300 ? 110 : 210;
-          const w = 12 + rnd() * 8, dd = 12 + rnd() * 10, h = 20 + Math.pow(rnd(), 2.2) * hMax;
-          if (r < 0.14 && h > 70) setback(B, F, x, z, w + 4, dd + 4, h * 1.2, Math.floor(rnd() * 6), false);
-          else if (r < 0.22 && h > 90) pencil(B, x, z, 11, h * 1.5, false);
-          else if (r < 0.42) walkup(B, F, x, z, w, dd, 14 + rnd() * 16, false);
-          else glassTower(B, F, x, z, w, dd, h, Math.floor(rnd() * 6), false);
-        }
-      }
+    // the city beyond (no colliders), from the waterfront in the west to the horizon
+    const aves = Array.from({ length: 18 }, (_, i) => -23.5 + 80.5 * (i - 4)), streets = [...Array.from({ length: 13 }, (_, i) => -134 - 68 * (12 - i)), -64, 6, ...Array.from({ length: 12 }, (_, i) => 62 + 68 * i)];
+    const giants = [[-184.5, -304, 46, 50, 300, 'deco'], [-64, -372, 40, 44, 235, 'deco'], [177.75, -440, 46, 46, 330, 'obelisk'], [-264, 232, 34, 34, 215, 'obelisk'], [258, 28, 40, 40, 260, 'deco']];
+    const free = (x, z, r) => viaductDist(x, z) > r + 8 && giants.every(([a, b, w]) => Math.max(Math.abs(x - a), Math.abs(z - b)) > w / 2 + r * 0.8);
+    S.town({ aves, streets, inner: INNER, free, parks: [[2, 10], [5, 10], [1, 17], [4, 18], [7, 13]] });
+    for (const [x, z, w, d, h, kind] of giants) if (kind === 'deco') S.deco(x, z, w, d, h, { christmas: x === -184.5 }); else S.obelisk(x, z, w, h);
+    // the highway runs on: north-east through town, south-west over the harbour on a suspension bridge
+    const on = (t) => [V0.x + VD.x * t, V0.y + VD.y * t], overRoad = (x, z) => aves.some((a) => Math.abs(x - a) < 11) || streets.some((a) => Math.abs(z - a) < 10);
+    S.viaduct(on(170), on(1150), { skip: overRoad });
+    S.suspension(S.viaduct(on(-70), on(-2100), { skip: (x, z) => x > SHORE && overRoad(x, z) }), 660, 1080);
+    // the harbour, a far shore full of lights, and mountains behind it
+    S.ground(SHORE - 9, -1000, SHORE, 900, 2); S.ground(-1250, -2600, SHORE - 9, 2600, 3, { y: -1.2 });
+    S.ground(-2700, -2600, -1250, 2600, 4); S.ground(SHORE, 804, 2700, 2700, 4); S.ground(SHORE, -2700, 2700, -956, 4); S.ground(1072, -956, 2700, 804, 4);
+    { const r = mulberry(5), warm = ['#ffb866', '#ffd9a0', '#ffe9cc', '#cfe2ff', '#ffb866'];
+      for (let k = 0; k < 3200; k++) { const a = r(), x = -1255 - 900 * a * a, z = (r() - 0.5) * 3600; S.light(x, 2 + r() * 14 + (x < -1500 ? (-1500 - x) * 0.09 : 0), z, warm[Math.floor(r() * 5)], 0.8 + r() * 1.2); }
+      for (let k = 0; k < 90; k++) { const h = 14 + r() ** 3 * 110, z = (r() - 0.5) * 2600; S.prism(S.rect(-1290 - r() * 160, z, 22, 26), 0, h, { kind: 0, col: [0.05, 0.06, 0.08], seed: k, lit: 0.3, bay: 3, fl: 3.6 }); }
+      for (let k = 0; k < 2200; k++) { const a = r() * 6.283, d = 1100 + r() * 1300, x = Math.cos(a) * d, z = Math.sin(a) * d; if (x > 1080 || (x > SHORE && (z > 810 || z < -960))) S.light(x, 4 + r() * 16, z, warm[Math.floor(r() * 5)], 0.9 + r()); }
+      for (let k = 0; k < 9; k++) { const x = SHORE - 60 - r() * 600, z = (r() - 0.5) * 1200, l = 20 + r() * 40, hull = [0.05, 0.05, 0.06]; S.box(x, -1.2, z, 9, 5, l, hull, { snow: 0.6 }); S.box(x, 3.8, z + l * 0.3, 7, 7, l * 0.2, [0.4, 0.4, 0.4]); for (let i = 0; i < 9; i++) S.light(x, 5 + (i % 3) * 2.4, z - l / 2 + i * l / 8, '#ffe0b0', 0.8); } // ships at anchor
     }
-    // a few famous-looking giants on the horizon
-    setback(B, F, -170, -300, 40, 30, 300, 2, false, true);
-    chrysler(B, F, -75, -290, 24, 240, false);
-    oneTower(B, 150, -420, 44, 380);
-    oneTower(B, -280, 220, 30, 230);
+    S.mountains();
+    for (const x of [-46, -34, -8, 6, 20, 34, 44]) { S.pool(x, -2.6); S.pool(x + 6, 14.6); }
+    for (const z of [-24, -44, -64, -84]) { S.pool(AVE_X[0] - 2.4, z); S.pool(AVE_X[1] + 2.4, z + 8); }
+    for (const z of [-14, -30, -46, -62, -88]) { S.pool(-17.4, z); S.pool(-29.6, z + 7); }
+    for (const x of [-84, -66, 74, 92, 110, 126]) for (const z of [-0.8, 12.8]) { S.pool(x, z); S.box(x, 0, z, 0.16, 7.6, 0.16, [0.02, 0.02, 0.025]); S.light(x, 7.4, z, '#ffb866', 0.85); }
+    for (const z of [-104, -122, 26, 44]) for (const x of [49.2, 64.8]) { S.pool(x, z); S.box(x, 0, z, 0.16, 7.6, 0.16, [0.02, 0.02, 0.025]); S.light(x, 7.4, z, '#ffb866', 0.85); }
+    S.finish();
 
     // ------------------------------------------------ street furniture
     const [A0, A1] = AVE_X;
@@ -245,72 +262,15 @@ export default {
 
 function mulberry(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
-// ---------------------------------------------------------------- facades (shared, world-scaled)
-function facadeSet() {
-  const styles = [['office', 0.22], ['office', 0.14], ['resi', 0.3], ['resi', 0.24], ['office', 0.28], ['resi', 0.2]]; // it's nearly midnight
-  const tints = ['#ffffff', '#cfe0ff', '#fff2dc', '#e8d8c8', '#d8e8f0', '#f4e2d0'];
-  return styles.map(([st, lit], i) => {
-    const T = facadeTextures(8, 16, lit, st);
-    const m = new THREE.MeshPhysicalMaterial({
-      color: tints[i], map: T.map, emissive: '#ffffff', emissiveMap: T.emissiveMap, emissiveIntensity: 0.7,
-      roughnessMap: T.roughnessMap, roughness: 1, metalness: st === 'office' ? 0.45 : 0.15, clearcoat: 0.6, clearcoatRoughness: 0.08,
-    });
-    return m;
-  });
-}
-const TILE_W = 8 * 1.6, TILE_H = 16 * 3.4;
-function facadeBox(w, h, d, seed = 0) {
-  const g = new THREE.BoxGeometry(w, h, d);
-  const uv = g.attributes.uv;
-  const ou = (seed * 0.37) % 1, ov = (seed * 0.61) % 1;
-  for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) {
-    const i = f * 4 + k;
-    if (f === 2 || f === 3) { uv.setXY(i, 0.004, 0.004); continue; }
-    const span = f < 2 ? d : w;
-    uv.setXY(i, ou + uv.getX(i) * span / TILE_W, ov + uv.getY(i) * h / TILE_H);
-  }
-  return g;
-}
-function addBox(B, geo, m, x, y, z, shadow = true) {
-  const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.castShadow = shadow; me.receiveShadow = true;
-  B.scene.add(me); return me;
-}
-const roofM = () => surface('pavers', { color: '#6e7076', snow: 1, sparkle: 1 });
-const stoneM = () => surface('ashlar', { color: '#cfc6b4', scale: 3 });
-
-function glassTower(B, F, x, z, w, d, h, v, solid = true) {
-  addBox(B, facadeBox(w, h, d, x + z), F[v % F.length], x, h / 2, z, solid);
-  addBox(B, new THREE.BoxGeometry(w + 0.4, 1.2, d + 0.4), roofM(), x, h + 0.6, z, false);
-  if (solid) B.block(x - w / 2, 0, z - d / 2, x + w / 2, h, z + d / 2, true);
-  if (solid || h > 60) { const b = new THREE.Mesh(new THREE.OctahedronGeometry(0.4), glow('#ff1a1a', 8)); b.position.set(x + w * 0.35, h + 1.6, z + d * 0.35); B.scene.add(b); }
-  if (h > 80 && (Math.round(x + z) % 3 === 0)) addBox(B, new THREE.CylinderGeometry(0.15, 0.3, 14, 6), M.steel(), x, h + 8, z, false);
-}
-
-// art-deco tower that steps back as it rises, crowned with a lit spire (Empire-State-like)
-function setback(B, F, x, z, w, d, h, v, solid = true, lit = false) {
-  const tiers = [[1, 0.22], [0.82, 0.55], [0.64, 0.78], [0.46, 0.9]];
-  let y = 0;
-  const m = F[(v % 3) + 2];
-  for (const [s, top] of tiers) {
-    const th = h * top - y;
-    addBox(B, facadeBox(w * s, th, d * s, v + s * 10), m, x, y + th / 2, z, solid);
-    addBox(B, new THREE.BoxGeometry(w * s + 0.6, 0.8, d * s + 0.6), stoneM(), x, y + th, z, false);
-    y = h * top;
-  }
-  // lantern + mast, lit red and green for Christmas
-  const lantern = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.14, w * 0.18, h * 0.05, 8), glow(lit ? '#ff3040' : '#ffe0a0', lit ? 3 : 1.6));
-  lantern.position.set(x, y + h * 0.025, z); B.scene.add(lantern);
-  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.2, w * 0.06, h * 0.12, 8), lit ? glow('#30ff60', 2.2) : M.steel());
-  mast.position.set(x, y + h * 0.05 + h * 0.06, z); B.scene.add(mast);
-  if (solid) B.block(x - w / 2, 0, z - d / 2, x + w / 2, h * 0.22, z + d / 2, true);
-}
-
 // a stainless-steel crown of stacked sunburst arches over a brick shaft (Chrysler-like)
 let crownMat = null;
-function chrysler(B, F, x, z, s, h, solid = true) {
+function chrysler(B, S, x, z, s, h) {
   const shaftH = h * 0.7;
-  addBox(B, facadeBox(s, shaftH * 0.35, s * 1.3, 3), F[3], x, shaftH * 0.175, z, solid);
-  addBox(B, facadeBox(s * 0.8, shaftH, s * 0.8, 5), F[3], x, shaftH / 2, z, solid);
+  const st = { kind: 1, col: [0.42, 0.40, 0.37], seed: 77, lit: 0.18, bay: 2.3, fl: 3.7 }, trim = [0.5, 0.48, 0.44];
+  for (const [w, d, y0, y1, wash] of [[s, s * 1.3, 0, shaftH * 0.35, 0], [s * 0.8, s * 0.8, shaftH * 0.35, shaftH, 0.5]]) {
+    const P = S.rect(x, z, w, d); S.prism(P, y0, y1, { ...st, wash }); S.lid(P, y1, [0.04, 0.04, 0.045]); S.parapet(x, z, w, d, y1, 1, trim);
+    for (const a of [-1, 1]) for (const b of [-1, 1]) S.box(x + a * (w / 2 - 1), y0, z + b * (d / 2 - 1), 2.5, y1 - y0 + 1.8, 2.5, trim, { a: wash });
+  }
   if (!crownMat) {
     const c = document.createElement('canvas'); c.width = 256; c.height = 64;
     const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 256, 64); g.fillStyle = '#fff3d0';
@@ -327,67 +287,7 @@ function chrysler(B, F, x, z, s, h, solid = true) {
   }
   const needle = new THREE.Mesh(new THREE.ConeGeometry(r * 0.6, h * 0.12, 8), crownMat);
   needle.position.set(x, y + h * 0.06, z); B.scene.add(needle);
-  if (solid) B.block(x - s / 2, 0, z - s * 0.65, x + s / 2, shaftH, z + s * 0.65, true);
-}
-
-// pencil-thin supertall with a square concrete grid (432 Park-like)
-let pencilMat = null;
-function pencil(B, x, z, s, h, solid = true) {
-  if (!pencilMat) {
-    const mk = (fn) => { const c = document.createElement('canvas'); c.width = 128; c.height = 128; fn(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t; };
-    const lit = [];
-    for (let k = 0; k < 4; k++) lit.push(Math.random() < 0.3);
-    const map = mk((g) => { g.fillStyle = '#e6e2da'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#121a24'; for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) g.fillRect(i * 64 + 10, j * 64 + 10, 44, 44); });
-    const em = mk((g) => { g.fillStyle = '#000'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) if (lit[i * 2 + j]) { g.fillStyle = '#ffd6a0'; g.fillRect(i * 64 + 10, j * 64 + 10, 44, 44); } });
-    pencilMat = new THREE.MeshStandardMaterial({ map, color: '#8f8d8a', emissive: '#ffffff', emissiveMap: em, emissiveIntensity: 0.32, roughness: 0.5, metalness: 0.1 });
-  }
-  const g = new THREE.BoxGeometry(s, h, s);
-  const uv = g.attributes.uv;
-  for (let i = 0; i < uv.count; i++) { const f = Math.floor(i / 4); if (f === 2 || f === 3) uv.setXY(i, 0.02, 0.02); else uv.setXY(i, uv.getX(i) * s / 6, uv.getY(i) * h / 6); }
-  addBox(B, g, pencilMat, x, h / 2, z, solid);
-  if (solid) B.block(x - s / 2, 0, z - s / 2, x + s / 2, h, z + s / 2, true);
-}
-
-// brick walk-up with a wooden water tank on the roof
-let walkupWin = null;
-function walkup(B, F, x, z, w, d, h, solid = true) {
-  const brick = surface('brick', { color: ['#9a5a44', '#7a4a3a', '#a86a50', '#6a4a40'][Math.abs(Math.round(x * 7 + z)) % 4], scale: 2.4 });
-  addBox(B, new THREE.BoxGeometry(w, h, d), brick, x, h / 2, z, solid);
-  // windows: lit and dark panes on the street faces
-  if (!walkupWin) walkupWin = [0, 1, 2, 3].map(() => { const T = facadeTextures(3, 6, 0.32, 'resi'); return new THREE.MeshStandardMaterial({ map: T.map, emissive: '#ffffff', emissiveMap: T.emissiveMap, emissiveIntensity: 0.7, roughness: 0.4, metalness: 0.2 }); });
-  const wm = walkupWin[Math.abs(Math.round(x * 3 + z * 5)) % 4];
-  for (const s of [-1, 1]) {
-    const pg = new THREE.PlaneGeometry(w * 0.84, h - 2);
-    const uv = pg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * (h - 2) / (6 * 3.4));
-    const p = new THREE.Mesh(pg, wm);
-    p.position.set(x, h / 2 + 0.5, z + s * (d / 2 + 0.03)); if (s < 0) p.rotation.y = Math.PI; B.scene.add(p);
-  }
-  addBox(B, new THREE.BoxGeometry(w + 0.5, 0.6, d + 0.5), stoneM(), x, h + 0.1, z, false);
-  // the water tank
-  const wood = surface('planks', { color: '#6a5040', scale: 1 });
-  const tx = x + w * 0.2, tz = z - d * 0.15;
-  const tank = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 3.2, 16), wood); tank.position.set(tx, h + 4.6, tz); B.scene.add(tank);
-  const cap = new THREE.Mesh(new THREE.ConeGeometry(1.75, 1.3, 16), surface('snow', { sparkle: 1 })); cap.position.set(tx, h + 6.85, tz); B.scene.add(cap);
-  for (const [lx, lz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) addBox(B, new THREE.BoxGeometry(0.16, 3, 0.16), M.iron(), tx + lx * 1.1, h + 1.5, tz + lz * 1.1, false);
-  if (solid) B.block(x - w / 2, 0, z - d / 2, x + w / 2, h, z + d / 2, true);
-}
-
-// tapering glass obelisk: a square that turns 45 degrees as it rises (One-WTC-like)
-function oneTower(B, x, z, s, h) {
-  const hb = h * 0.18, ht = h * 0.82, r0 = s / Math.SQRT2, r1 = s * 0.36;
-  const pos = [];
-  const b = [0, 1, 2, 3].map((k) => [x + Math.cos(Math.PI / 4 + k * Math.PI / 2) * r0, hb, z + Math.sin(Math.PI / 4 + k * Math.PI / 2) * r0]);
-  const t = [0, 1, 2, 3].map((k) => [x + Math.cos(k * Math.PI / 2) * r1, hb + ht, z + Math.sin(k * Math.PI / 2) * r1]);
-  for (let k = 0; k < 4; k++) {
-    const k1 = (k + 1) % 4;
-    pos.push(...b[k], ...t[k1], ...b[k1]);
-    pos.push(...b[k], ...t[k], ...t[k1]);
-  }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
-  const glass = new THREE.MeshPhysicalMaterial({ color: '#30425a', metalness: 0.9, roughness: 0.08, emissive: '#1a2840', emissiveIntensity: 0.6, side: THREE.DoubleSide });
-  B.scene.add(new THREE.Mesh(g, glass));
-  addBox(B, new THREE.BoxGeometry(s, hb, s), glass, x, hb / 2, z, false);
-  const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 1.2, h * 0.3, 8), glow('#e8f0ff', 2)); sp.position.set(x, h + h * 0.15, z); B.scene.add(sp);
+  B.block(x - s / 2, 0, z - s * 0.65, x + s / 2, shaftH, z + s * 0.65, true);
 }
 
 // ---------------------------------------------------------------- street props

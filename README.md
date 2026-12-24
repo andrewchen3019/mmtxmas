@@ -215,6 +215,7 @@ src/voiceFx.js      Makes Gogo's voice deeper and puts Brown Bear on a microphon
 src/voices/         Recordings of the bears' lines (silent placeholders for now; see its README)
 src/builder.js      Helpers that levels use to lay out walls, bushes, lamps, terrain, patrols, the tree and who waits by it
 src/levels/         The four scenes (city, university, volcano, mountain) and shared props
+src/levels/skyline.js  The city round Mew Mew Tower: street grid, traffic, buildings and their roofs, harbour, mountains
 src/levels/observatory.js  The volcano observatory: drum, dome, telescope, control room, huts, mast and stations
 src/levels/volcanoscape.js  Round the volcano: broken rock, smoke and steam, lower flanks, sea of cloud, distant peaks
 src/levels/duke/    West Campus: gothic building kit, buildings and Chapel, West Union and its plaza, traffic circle, surveyed footprints

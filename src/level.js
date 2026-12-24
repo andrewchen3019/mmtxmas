@@ -84,6 +84,7 @@ export class Level {
     this.colliders = B.colliders;
     this.ground = B.terrainFn || (() => 0);
     this.cfg = Object.assign({ vision: 11, killY: -20, sky: '#070d24', fog: ['#0b1430', 25, 90], weather: 'snow', moon: 1.0, ambient: 0.55 }, B.config || {});
+    if (this.cfg.far) { this.camera.far = this.cfg.far; this.camera.updateProjectionMatrix(); }
     const s = this.scene;
     // physically based night sky, used for both the backdrop and reflections
     const md = new THREE.Vector3(...(this.cfg.moonDir || [-0.5, 0.42, -0.75])).normalize();
