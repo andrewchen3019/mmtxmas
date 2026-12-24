@@ -140,7 +140,8 @@ export class Kit {
       if (hash(i, j, u) < 0.35) this.mesh(new RoundedBoxGeometry(0.46, 0.14, 0.44, 3, 0.07), linen('#b7a58c'), a + 0.5, b + 0.55, 0.5, { ry: hash(i, j) * 2 });
     }));
   }
-  rug(u0, v0, u1, v1, color = '#5d5850') { this.G.box(linen(color), u0, v0, this.y + 0.012, u1, v1, this.y + 0.035); this.B.zone(this.X(u0), this.Z(v1), this.X(u1), this.Z(v0), 'carpet', this.y - 0.5, this.y + 1.5); }
+  rug(u0, v0, u1, v1, color = '#5d5850') { this.G.box(linen(color), u0, v0, this.y + 0.012, u1, v1, this.y + 0.055); // well clear of the thickest floor
+    this.B.zone(this.X(u0), this.Z(v1), this.X(u1), this.Z(v0), 'carpet', this.y - 0.5, this.y + 1.5); }
   coffee(u, v, w = 1.3, d = 0.8) { this.soft(stoneTop(), u - w / 2, v - d / 2, 0.2, u + w / 2, v + d / 2, 0.32, 0.03); this.box(blackM(), u - w * 0.35, v - d * 0.3, 0, u + w * 0.35, v + d * 0.3, 0.2, { solid: false }); this.mesh(new THREE.CylinderGeometry(0.09, 0.06, 0.2, 16), mat('#d8d2c8', { roughness: 0.6 }), u + 0.2, v, 0.42); }
   chair(u, v, ry = 0) {
     const g = new THREE.Group(), w = mat('#161413', { roughness: 0.5 });

@@ -115,7 +115,7 @@ export const railGlass = () => once('rglass', () => new THREE.MeshStandardMateri
   color: '#8fb4b8', transparent: true, opacity: 0.2, roughness: 0.05, metalness: 0.5, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.6,
 }));
 export const clearGlass = () => once('cglass', () => new THREE.MeshPhysicalMaterial({
-  color: '#bcd6de', map: paneTex(), emissive: '#a9cbd6', emissiveMap: paneTex(), emissiveIntensity: 0.1, transparent: true, roughness: 0.04, metalness: 0.1, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.6,
+  color: '#bcd6de', map: paneTex(), emissive: '#a9cbd6', emissiveMap: paneTex(), emissiveIntensity: 0.1, transparent: true, roughness: 0.04, metalness: 0.1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, side: THREE.DoubleSide, envMapIntensity: 1.6,
 }));
 // What tells a pane from an opening: a cool tint, slanting streaks of sheen, frost creeping up from the sill and
 // the band of small etched dots that real floor-to-ceiling windows have. 2.65 m square, the height of a storey

@@ -100,7 +100,7 @@ function lobby(K, { perimeter, core, con }) {
   const door = [34.4, 36.8];
   perimeter(K, lobbyE, H, { w: [door] }, 3);
   // the narrow tip is structure and services: raw concrete
-  K.box(con, BAL, 0, 0, outer(2, 0) - 0.4, BAY, H, { occ: true }); K.box(con, BAL, BAY, 0, outer(2, 1) - 1, 3 * BAY, H, { occ: true });
+  K.box(con, BAL, 0, 0, outer(2, 0) - 0.4, BAY, H, { occ: true }); K.box(con, BAL, BAY, 0, outer(2, 1) - 1, 3 * BAY - 0.08, H, { occ: true }); // just short of the lounge glass
   const T = terrazzo();
   for (let r = 3; r < BAYS; r++) K.floor(T, BAL, r * BAY, lobbyE(r), Math.min(VS, (r + 1) * BAY), 'marble', 0.035);
   core(K, H, con, [LA]);
