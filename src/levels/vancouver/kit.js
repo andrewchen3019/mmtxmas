@@ -307,19 +307,6 @@ export class Kit {
     }
     for (const [a, b] of [[0.2, 0.2], [0.8, 0.75]]) this.light(u0 + (u1 - u0) * a, v0 + (v1 - v0) * b, 1.75, '#ffe6c0', 9, 7);
   }
-  // open-riser stair climbing (to the floor above) beside a ribbed concrete wall, from u0 to u1 along v0..v1
-  floatingStair(u0, u1, v0, v1, H) {
-    const n = 14, tread = walnut(), st = frameMetal(), du = (u1 - u0) / n;
-    for (let k = 0; k < n; k++) {
-      const a = u0 + k * du, h = (k + 1) * (H + 0.02) / n, p = Math.min(a, a + du * 1.15), q = Math.max(a, a + du * 1.15);
-      if (h < H - 0.05) this.box(tread, p, v0, h - 0.08, q, v1, h, { solid: false });
-      this.box(st, a + du * 0.45, v0 + 0.03, h, a + du * 0.45 + 0.015, v0 + 0.045, Math.min(H, h + 0.92), { solid: false });
-    }
-    const L = Math.hypot(u1 - u0, H), ang = Math.atan2(H, Math.abs(u1 - u0)) * Math.sign(u1 - u0);
-    this.mesh(new THREE.BoxGeometry(L, 0.22, 0.03), st, (u0 + u1) / 2, v0 + 0.015, H / 2 - 0.03, { rz: ang });
-    this.block(Math.min(u0, u1), v0, 0, Math.max(u0, u1), v1, H, false, 'wood');
-    this.G.box(mat('#060505'), Math.min(u0, u1), v0, this.y + H - 0.014, Math.max(u0, u1), v1, this.y + H - 0.006, { skip: 'nsewt' });
-  }
   bookcaseU(v, u0, u1, H, s = -1) {
     const w = walnut(), d = 0.34, f = (dd) => [Math.min(v, v + s * dd), Math.max(v, v + s * dd)];
     this.block(u0, f(d)[0], 0, u1, f(d)[1], H, true, 'wood'); this.G.box(w, u0, f(0.03)[0], this.y, u1, f(0.03)[1], this.y + H);

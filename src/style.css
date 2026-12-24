@@ -16,7 +16,14 @@ html, body {
 }
 .panel:empty { display: none; }
 #hud-top-left { top: 14px; left: 14px; max-width: 330px; }
-#hud-info { top: 14px; right: 14px; max-width: 320px; }
+#hud-info { top: 60px; right: 14px; max-width: 320px; } /* under the music player */
+#hud-place { top: 14px; left: 14px; max-width: min(340px, calc(50vw - 150px)); }
+#place-body { max-height: calc(100vh - 130px); overflow-y: auto; pointer-events: auto; font-size: 13px; }
+#place-body p { margin: 0 0 8px; }
+#place-body .facts { color: #9fb3e0; }
+#sense { top: 14px; left: 50%; transform: translateX(-50%); width: 270px; }
+#sense .row { display: flex; justify-content: space-between; gap: 10px; white-space: nowrap; font-size: 13px; }
+#sense-word { color: #ffd76a; }
 #hud-controls { bottom: 14px; left: 14px; display: flex; flex-direction: column-reverse; }
 /* an icon and a word that open into more */
 .fold { padding: 0; }
@@ -70,7 +77,7 @@ kbd {
 }
 
 /* health and jollyness, aiming mark and the flash when a Grinch gun hits */
-#stats { top: 14px; left: 50%; transform: translateX(-50%); width: 270px; border-color: rgba(255, 215, 106, 0.55); }
+#stats { right: 14px; bottom: 14px; width: 270px; border-color: rgba(255, 215, 106, 0.55); }
 #stats .row { display: flex; justify-content: space-between; font-size: 17px; font-variant-numeric: tabular-nums; }
 #health { margin-bottom: 7px; }
 #health.hidden { display: none; }
@@ -182,7 +189,7 @@ kbd {
 
 /* ---------------------------------------------------------------- the music player */
 #player {
-  position: fixed; right: 14px; bottom: 14px; z-index: 11; display: flex; align-items: center; gap: 2px; padding: 4px 6px 4px 14px;
+  position: fixed; right: 14px; top: 14px; z-index: 11; display: flex; align-items: center; gap: 2px; padding: 4px 6px 4px 14px;
   border-radius: 20px; background: rgba(10, 18, 40, 0.72); border: 2px solid rgba(255, 255, 255, 0.18); font-size: 13px;
 }
 #player-title { max-width: 180px; margin-right: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

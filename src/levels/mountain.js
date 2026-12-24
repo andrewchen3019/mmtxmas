@@ -80,6 +80,13 @@ export default {
   resident: 'pika',
   title: "Pika's Castle",
   briefing: "Go up the switchbacks to find Pika's Castle. Then go up to the 2nd floor to find the Christmas Tree.",
+  details: `<p class="facts">1:40 AM · −17 °C · Light snow, gusting wind · Pika's Castle, 3,050 m</p>
+    <p>High on a jagged, wind-scoured peak above the <b>Frostpaw</b> range stands <b>Pika's Castle</b> — a
+    Scottish-baronial tower house of weathered brown sandstone, all turrets, crow-stepped gables and candle-snuffer roofs.</p>
+    <p>Follow the <b>switchback trail</b> up the mountain; it's a long way down from the edges. Open the doors with <kbd>E</kbd>; the round
+    stair in the great tower climbs to the bedrooms, and the little gate tower leads to the kitchen court. The tree is in the
+    <b>blue bedroom</b>, at the far end of the gallery upstairs, and <b>Pika</b> is waiting next to it.</p>
+    <p>Fresh snow everywhere — you'll leave footprints!</p>`,
   spawn: [0, 84, Math.PI],
   bounds: [-75, -78, 75, 92],
   coinRoute: [[-1, -14], [-8.9, -27.3], [23.6, -26.5]], // up the trail to the forecourt, the kitchen court and the south lawn

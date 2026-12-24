@@ -351,7 +351,6 @@ export const audio = {
 
   // -------------------------------------------------------------- things to find
   coin() { play('coin', { vol: 0.42, vary: 0.04 }); glock(1568, 0.03, 0.12, { len: 0.7 }); },
-  jingle(vol = 1) { play('jingle', { vol: 0.16 * vol, rate: 1.1, vary: 0.08, wet: 0.5 }); },
   potion() { play('clink', { vol: 0.5 }); play('cloth', { vol: 0.16, delay: 0.12 }); },
   // the cork, a glug or three, and the empty bottle
   drink() { play('cork', { vol: 0.55 }); [0.34, 0.7, 1.04].forEach((t) => play('gulp', { vol: 0.5, delay: t })); play('clink', { vol: 0.25, delay: 1.6 }); },

@@ -65,6 +65,11 @@ export default {
   resident: 'dukebear',
   title: 'Duke University',
   briefing: "The Christmas Tree is in Craven F209 (Andrew's Room).",
+  details: `<p class="facts">12:15 AM · −1 °C · Light snow · Chapel tower, 64 m</p>
+    <p>Snow is settling on the Duke stone of <b>Duke University</b>'s West Campus. The Chapel tower glows over the quad.</p>
+    <p>The tree is in a <b>dorm room on the second floor of House F in the Craven quad</b>, at the far west end of the residential quad.
+    Climb the steps to the raised lawn below the clock tower, find the gothic doorway marked <b>F</b> on the left and take the stairs at the far end of the corridor.
+    The doors are all shut: open them with <kbd>E</kbd> and check the rooms. <b>Duke Bear</b> is waiting next to the tree.</p>`,
   spawn: [-14, 204, -Math.PI / 2],
   bounds: [-345, -130, 262, 322],
   establish: { from: [16, 62, 330], via: [-30, 48, 262], to: [-22, 5, 214], look: [0, 26, 60], lookTo: [-90, 6, 186], dur: 10 },

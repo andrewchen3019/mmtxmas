@@ -261,7 +261,7 @@ function penthouses(K, { perimeter, core, con }) {
   K.floor(trav, BAL, 0.1, E, 9.9, 'tile');
   K.slats(BAL, 0.15, E, 9.9, H, 'v');
   K.cedarCourt(14.9, 3.4, 18.5, 7.2, H);
-  K.box(con, 14, 9.72, 0, 20.2, 9.9, H, { solid: false }); K.floatingStair(19.8, 14.8, 8.8, 9.7, H); K.bocci(17.2, 8.2, H, 16, 1.4, 1.5); K.box(concrete('#6f6d6a'), 14.4, 8.62, 0, 20, 9.72, 0.1, { solid: false });
+  K.box(con, 14, 9.72, 0, 20.2, 9.9, H, { solid: false }); K.bocci(17.2, 8.2, H, 16, 1.4, 1.5);
   K.modular(3.6, 3.2, ['boob', 'llbo', 'oobb'], '#8a8378', 1.12); K.rug(2.9, 2.5, 9.6, 7.4, '#6b665e'); K.coffee(8.9, 4.9, 0.8, 1.3);
   K.box(wal, 2.2, 9.42, 0.28, 9.8, 9.9, 0.52, { surf: 'wood' }); K.art(9.88, 5.6, 2.7, 1.5, 0.85, -1, false, 0); K.slatWallU(9.9, 9.9, 11.9, H, -1);
   K.box(blackM(), BAL, 6.7, 0, BAL + 0.5, 7.3, H, { occ: true }); K.box(blackM(), BAL, 0.12, 0, BAL + 0.5, 0.7, H, { occ: true }); K.box(blackM(), E - 0.5, 0.12, 0, E, 0.7, H, { occ: true }); K.box(blackM(), 11.8, 0.12, 0, 12.4, 0.7, H, { occ: true }); K.box(wal, 19.6, 0.12, 0, 20.2, 0.72, H, { occ: true });

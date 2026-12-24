@@ -152,6 +152,12 @@ export default {
   resident: 'biglion',
   title: "Big Lion's Volcano Observatory",
   briefing: 'The Christmas Tree is in the Volcano Observatory.',
+  details: `<p class="facts">1:02 AM · 34 °C near the vents · Lava flows active · Observatory at 2,140 m</p>
+    <p>Glowing embers drift through the air around <b>Big Lion's Volcano</b>. High on its northern flank sits the
+    <b>volcano observatory</b>, where scientists study the mountain. The Christmas tree
+    stands inside, under the dome, and <b>Big Lion</b> is waiting next to it.</p>
+    <p><b>Hot lava is dangerous!</b> Rivers of lava wrap around the volcano — find the bridges or hop across the stepping stones
+    with <kbd>Space</kbd>. Touch the lava and Fergs is vaporized: you have to start the whole climb again!</p>`,
   spawn: [0, 74, Math.PI],
   bounds: [-84, -84, 84, 84],
   coinRoute: [[OBS.x - 12, OBS.z + 3.5], [-26, -6], [24, -14]], // round the observatory and out to the lonely ridges

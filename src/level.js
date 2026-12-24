@@ -60,7 +60,7 @@ const _dir = new THREE.Vector3();
 const FAN = [0.05, 0.1, 0.16, 0.23, 0.31, 0.4, 0.5, 0.62, 0.76, 0.92, 1.1, 1.3, 1.5]; // radians either side of the view the camera checks for walls
 
 const CONTROLS = [['W A S D', 'Move'], ['Mouse', 'Look (click to lock, Esc to free)'], ['Click / F', 'Fire the Jolly Blaster'], ['Shift', 'Sneak, hide in bushes'], ['Space', 'Jump'],
-  ['E', 'Place the present, open doors, use elevators'], ['Q', 'Back to the sleigh'], ...COMMON_CONTROLS];
+  ['E', 'Place the present, open doors, use elevators'], ['Q', 'Back to the sleigh'], ['I', 'Show / hide the location info'], ...COMMON_CONTROLS];
 const EXPLORING = CONTROLS.map(([key, what]) => [key, key === 'E' ? 'Open doors, use elevators' : key === 'Shift' ? 'Sneak' : what]);
 
 export class Level {
@@ -296,7 +296,6 @@ export class Level {
       b.path2 = null;
       b.repath = 0;
       b.lastPos = b.pos.clone();
-      b.mesh.userData.icon.visible = false;
       if (b.path.length > 1) {
         const d = b.path[1].p.clone().sub(b.path[0].p);
         b.yaw = Math.atan2(d.x, d.z);
@@ -1423,11 +1422,6 @@ export class Level {
     m.userData.gun.rotation.y = THREE.MathUtils.lerp(-0.45, -Math.PI / 2, b.aimK);
     b.flash = Math.max(0, b.flash - dt * 4);
     m.scale.set(1 + b.flash * 0.12, 1 - b.flash * 0.1, 1 + b.flash * 0.12);
-    const icon = m.userData.icon;
-    if (b.seen) { icon.visible = true; icon.userData.setText('!', '#ff1744'); }
-    else if (b.state === 'chase') { icon.visible = true; icon.userData.setText('?', '#ffd740'); }
-    else icon.visible = false;
-    icon.position.y = 2.25 + Math.sin(this.time * 6) * 0.05;
   }
 
   // ------------------------------------------------------------ Grinch guns
@@ -1594,7 +1588,7 @@ export class Level {
     b.bar.userData.set(b.hp / JOLLY.bearHits);
     if (b.hp <= 0) {
       b.seen = false;
-      b.bar.visible = b.mesh.userData.icon.visible = false;
+      b.bar.visible = false;
       audio.bearDown(b.pos.clone().setY(b.pos.y + 1));
       if (this.bears.every((o) => o.hp <= 0)) ui.toast('All bears defeated!', 2500);
       this.bolts.splash('jolly', b.pos.clone().setY(b.pos.y + 1), 40, 4);
@@ -1816,20 +1810,18 @@ export class Level {
   }
 
   // ------------------------------------------------------------ HUD
-  // the way to the tree, with bells that ring faster close to it
+  // how close the tree is
   senseTree() {
     const d = Math.hypot(this.pos.x - this.treePos.x, this.pos.z - this.treePos.z);
     const heat = THREE.MathUtils.clamp(1 - d / 70, 0, 1);
     const sense = heat > 0.9 ? 'Burning hot!' : heat > 0.7 ? 'Hot' : heat > 0.45 ? 'Warm' : heat > 0.2 ? 'Cool' : 'Freezing cold';
-    if (this.time - (this._jt || 0) > Math.max(0.35, 3 - heat * 3)) { this._jt = this.time; if (heat > 0.2) audio.jingle(0.6 + 0.6 * heat); }
-    ui.setTopLeft(`<h3>${this.def.title}</h3>${this.def.briefing}<br>
-      <div style="margin-top:6px">Jingle sense: <b>${sense}</b></div><div class="meter"><div style="width:${Math.round(heat * 100)}%"></div></div>`);
+    ui.setSense(sense, heat);
   }
   updateHUD() {
-    if (this.exploring) ui.setTopLeft(`<h3>${this.def.title}</h3>`);
+    ui.setPlace(this.def);
+    if (this.exploring) ui.setSense(null);
     else this.senseTree();
     ui.setStats(this.game);
-    ui.setInfo(null);
     ui.setControls(this.exploring ? EXPLORING : CONTROLS);
     ui.setAlert(this.anyChasing ? 0.55 + Math.sin(this.time * 10) * 0.15 : this.alertLevel * 0.3);
   }

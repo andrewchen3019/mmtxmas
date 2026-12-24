@@ -244,12 +244,7 @@ export function makeBearGuard() {
     bearProto.userData = {};
   }
   const g = bearProto.clone(true), at = (n) => g.getObjectByName(n);
-  // Alert icon floating above the head
-  const icon = makeTextSprite('!', '#ff1744');
-  icon.position.set(0, 2.25, 0);
-  icon.visible = false;
-  g.add(icon);
-  g.userData = { body: at('body'), legs: [at('leg0'), at('leg1')], head: at('head'), gun: at('gun'), icon };
+  g.userData = { body: at('body'), legs: [at('leg0'), at('leg1')], head: at('head'), gun: at('gun') };
   return g;
 }
 function buildBear() {

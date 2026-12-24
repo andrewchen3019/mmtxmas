@@ -13,6 +13,14 @@
   <!-- Heads-up display -->
   <div id="hud" class="hidden">
     <div id="hud-top-left" class="panel"></div>
+    <div id="hud-place" class="panel fold hidden">
+      <button type="button" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.5c4-4.6 7-8 7-11.5a7 7 0 0 0-14 0c0 3.5 3 6.9 7 11.5z"/><circle cx="12" cy="10" r="2.5"/></svg><span id="place-word"></span><kbd>I</kbd></button>
+      <div id="place-body" class="fold-body"></div>
+    </div>
+    <div id="sense" class="panel hidden">
+      <div class="row"><span>Christmas Tree Sense</span><b id="sense-word"></b></div>
+      <div class="meter"><div id="sense-bar"></div></div>
+    </div>
     <div id="hud-info" class="panel fold">
       <button type="button" aria-expanded="false"><svg id="info-icon" viewBox="0 0 24 24" aria-hidden="true"></svg><span id="info-word"></span><kbd>I</kbd></button>
       <div id="info-body" class="fold-body"></div>

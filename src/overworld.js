@@ -1039,6 +1039,8 @@ export class Overworld {
   updateHUD() {
     const delivered = this.game.delivered;
     const list = DESTINATIONS.map((d) => `<div class="delivery ${delivered.has(d.level) ? 'done' : ''}"><div class="dot"></div><span>${d.title}</span></div>`).join('');
+    ui.setPlace(null);
+    ui.setSense(null);
     ui.setTopLeft(`<h3>${this.game.finished ? 'Places to explore' : `Presents to deliver (${delivered.size}/4)`}</h3>${list}`);
     const w = WEATHER[this.region.weather];
     const hdg = ((-this.heading * 180 / Math.PI) % 360 + 360) % 360;

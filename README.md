@@ -53,7 +53,7 @@ numbers are in `JOLLY` and `HEALTH` at the top of `src/jolly.js`.
 | `A` / `D` | Bank left / right to turn |
 | `Space` / `C` | Climb / descend |
 | Mouse drag | Look around 360°. Scroll to zoom |
-| `I` / `H` | Open the flight info / controls panel (or click it). `H` works on foot too |
+| `I` / `H` | Open the flight info / controls panel (or click it). On foot `I` opens the location's description |
 | `V` | Switch to Fergs' own eyes |
 | `F` | Autopilot to the nearest place |
 | **LAND AT…** button | Land and start that delivery. It appears within 2 km of a red beacon, at any height |
@@ -85,7 +85,8 @@ Christmas tree is. Press **Start sneaking** when you're ready.
 | `G` | Change graphics quality (works on the sleigh too) |
 
 - The tree is always in the same place, deep inside the building, and the one who lives there waits next to it. The
-  **Jingle sense** meter gets hotter, and the bells ring faster, as you get closer.
+  **Christmas Tree Sense** meter gets hotter as you get closer. The location's name in the corner opens (`I`) into directions and a
+  description of the place.
 
   | Place | The tree | Who is waiting |
   | --- | --- | --- |
@@ -97,8 +98,8 @@ Christmas tree is. Press **Start sneaking** when you're ready.
   speech reads it until there are recordings (see `src/voices/README.md`).
 - There are 26 to 32 bears in every scene. They roam in squads of two or three, somewhere new every visit.
 - The bears think like the ones in Gogo Tower. They see all round, about 22 m outdoors and 13 m indoors, and see
-  further once they are alerted. A squad shares what it knows: if one spots you (`!`), all of them come.
-- They hear your Jolly Blaster, and walls muffle it. Squads in earshot come to look (`?`), and a bear that is hit or
+  further once they are alerted. A squad shares what it knows: if one spots you, all of them come.
+- They hear your Jolly Blaster, and walls muffle it. Squads in earshot come to look, and a bear that is hit or
   narrowly missed knows where the shot came from.
 - A squad that finds you calls for help on the radio, and the nearest other squad comes. What
   the bears say is always true: listen for whether they see you, are

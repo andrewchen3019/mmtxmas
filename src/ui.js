@@ -9,8 +9,15 @@ const ICONS = {
   compass: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
 };
 // A panel that is an icon and a word until it is opened
-const fold = (id) => { const open = $(id).classList.toggle('open'); $(id).querySelector('button').setAttribute('aria-expanded', open); };
-for (const id of ['hud-info', 'hud-controls']) {
+const setOpen = (id, open) => { $(id).classList.toggle('open', open); $(id).querySelector('button').setAttribute('aria-expanded', open); };
+const fold = (id) => {
+  setOpen(id, !$(id).classList.contains('open'));
+  // on a small screen two open panels may not both fit: the other one closes
+  const a = $(id).getBoundingClientRect();
+  for (const o of FOLDS) { const b = $(o).getBoundingClientRect(); if (o !== id && a.width && b.width && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) setOpen(o, false); }
+};
+const FOLDS = ['hud-place', 'hud-info', 'hud-controls'];
+for (const id of FOLDS) {
   const b = $(id).querySelector('button');
   b.onclick = () => fold(id);
   b.onmousedown = (e) => e.preventDefault(); // keep the focus, or Space would press it again
@@ -21,10 +28,26 @@ document.addEventListener('pointerlockchange', () => $('hud').classList.toggle('
 export const ui = {
   showHUD(on) { $('hud').classList.toggle('hidden', !on); },
   setTopLeft(html) { $('hud-top-left').innerHTML = html; },
-  // The panel in the upper right corner: its word, its icon and what it shows when it is open; null hides it
-  setInfo(word, icon, html) {
-    $('hud-info').classList.toggle('hidden', !word);
+  // The location on foot, in place of the list of deliveries: its name, and more when it is open; null hides it
+  setPlace(def) {
+    if (this._place === def) return;
+    this._place = def;
+    $('hud-place').classList.toggle('hidden', !def);
+    $('hud-info').classList.toggle('hidden', !!def);
+    $('hud-top-left').classList.toggle('hidden', !!def);
+    if (!def) return;
+    $('place-word').textContent = def.title;
+    $('place-body').innerHTML = `<p><b>${def.briefing}</b></p>${def.details}`;
+  },
+  // Christmas Tree Sense: a word and how warm it is, from 0 to 1; null hides it
+  setSense(word, heat = 0) {
+    $('sense').classList.toggle('hidden', !word);
     if (!word) return;
+    $('sense-word').textContent = word;
+    $('sense-bar').style.width = `${Math.round(heat * 100)}%`;
+  },
+  // The panel on the right on the sleigh: its word, its icon and what it shows when it is open
+  setInfo(word, icon, html) {
     if (this._info !== word) { this._info = word; $('info-word').textContent = word; $('info-icon').innerHTML = ICONS[icon]; }
     $('info-body').innerHTML = html;
   },
@@ -33,7 +56,7 @@ export const ui = {
     this._controls = list;
     $('controls-body').innerHTML = list.map(([keys, what]) => `<span>${keys.split(' ').map((k) => (k === '/' ? '/' : `<kbd>${k}</kbd>`)).join(' ')}</span><span>${what}</span>`).join('');
   },
-  toggleInfo() { fold('hud-info'); },
+  toggleInfo() { fold(this._place ? 'hud-place' : 'hud-info'); },
   toggleControls() { fold('hud-controls'); },
   // `hint`: a friendly tip instead of something urgent
   setPrompt(html, hint = false) {
