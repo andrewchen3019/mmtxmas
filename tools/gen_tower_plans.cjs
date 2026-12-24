@@ -6,16 +6,16 @@ const { chromium } = require('playwright');
 const OUT = path.join(__dirname, '..', 'floorplans'), URL = process.env.URL || 'http://localhost:5199/?quality=low';
 const S = 22, PAD = 2, TW = 30.2, TD = 41.15; // pixels per metre, margin
 const FLOORS = [
-  { file: 'lobby', title: 'Lobby', n: 0, note: 'The front door is on Howl Street, on the west side. Ride the low-rise lift to floor 20.',
-    rooms: [['Lobby', 7, 30], ['Lift hall', 12.7, 27], ['Howl Street', 0.3, 22, 1], ['Front door', 0.7, 35.6, 1], ['Structure', 5, 6.5]] },
-  { file: 'floor-20', title: 'Floor 20 · Sky Lounge', n: 20, note: 'A fire door splits the lift hall: walk around the core, past the pool or the gym, to the penthouse lift.',
+  { file: 'lobby', title: 'Lobby', n: 0, note: 'The front door is on Howl Street, on the west side. Ride the low-rise elevator to floor 20.',
+    rooms: [['Lobby', 7, 30], ['Elevator hall', 12.7, 27], ['Howl Street', 0.3, 22, 1], ['Front door', 0.7, 35.6, 1], ['Structure', 5, 6.5]] },
+  { file: 'floor-20', title: 'Floor 20 · Sky Lounge', n: 20, note: 'A fire door splits the elevator hall: walk around the core, past the pool or the gym, to the penthouse elevator.',
     rooms: [['Pool', 5.4, 23.4], ['Lounge and bar', 14, 35.6], ['Gym', 19.6, 29.6], ['Library', 9.6, 3], ['Games', 5.6, 10.6], ['Golf', 16.8, 15], ['Fire door', 12.7, 26.9]] },
   { file: 'floor-49', title: 'Floor 49 · Penthouses', n: 49, note: 'Four penthouses off one hall. The Christmas tree is in the bedroom of 4904, where Mew Mew is waiting.',
     rooms: [['PH 4901', 8.6, 1.3], ['PH 4902', 9.6, 15.2], ['Bedroom', 4.4, 29.6], ['PH 4903', 22, 18.6], ['Bedroom', 21.6, 22.6], ['PH 4904', 11.4, 37.4], ['Bedroom', 25.6, 29.4], ['Hall', 12.7, 13]] },
 ];
 const KINDS = { modular: ['Sofa', '#c9d8ef', '#4a6ea5'], coffee: ['Table', '#e7cfa8', '#8a6234'], dining: ['Dining', '#e7cfa8', '#8a6234'], island: ['Island', '#d9d9d9', '#555555'], cabinetsU: ['Kitchen', '#d9d9d9', '#555555'],
   bed: ['Bed', '#e3d0ee', '#7a4a9c'], tub: ['Bath', '#d3ecf4', '#3b7f98'], vanityU: ['Basins', '#d3ecf4', '#3b7f98'], fire: ['Fire', '#f2b49c', '#a03a1c'], cedarCourt: ['Cedar court', '#c4e8c2', '#2c7a34'],
-  floatingStair: ['Stair', '#dcdfe5', '#444444'], bookcaseU: ['Books', '#dcc3a2', '#6b4a28'], plant: ['Plant', '#c4e8c2', '#2c7a34'] };
+  bookcaseU: ['Books', '#dcc3a2', '#6b4a28'], plant: ['Plant', '#c4e8c2', '#2c7a34'] };
 
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -53,7 +53,7 @@ const KINDS = { modular: ['Sofa', '#c9d8ef', '#4a6ea5'], coffee: ['Table', '#e7c
     const d = data[i], pick = (k) => d.rec.filter((r) => r.kind === k), grid = [];
     for (let g = 0; g <= W; g += S) grid.push(`<path d="M${g} 0V${H}" stroke="#eef1f4"/>`);
     for (let g = 0; g <= H; g += S) grid.push(`<path d="M0 ${g}H${W}" stroke="#eef1f4"/>`);
-    const furn = d.rec.filter((r) => KINDS[r.kind]), lifts = [[15.37, 31.6, 'Low-rise lift', [0, 20]], [15.37, 22.2, 'Penthouse lift', [20, 49]]].filter((l) => l[3].includes(f.n));
+    const furn = d.rec.filter((r) => KINDS[r.kind]), lifts = [[15.37, 31.6, 'Low-rise elevator', [0, 20]], [15.37, 22.2, 'Penthouse elevator', [20, 49]]].filter((l) => l[3].includes(f.n));
     const pool = f.n === 20 ? [R({ u0: 3.6, u1: 7.2, v0: 14.6, v1: 32.2 }, 'fill="#8fd6e8" stroke="#2a7f98"')] : [];
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="${W}" height="${H + 130}" viewBox="0 -40 ${W} ${H + 130}" font-family="Helvetica, Arial, sans-serif">
 <rect y="-40" width="${W}" height="${H + 130}" fill="#fff"/><text x="16" y="-14" font-size="20" font-weight="700" fill="#222">Mew Mew Tower — ${f.title}</text>

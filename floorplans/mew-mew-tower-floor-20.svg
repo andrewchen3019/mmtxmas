@@ -92,17 +92,25 @@
 <rect x="222.2" y="723" width="124.9" height="75.4" fill="#f6eee1"/>
 <rect x="81" y="647.5" width="141.2" height="75.4" fill="#f6eee1"/>
 <rect x="222.2" y="647.5" width="128.0" height="75.4" fill="#f6eee1"/>
-<rect x="81" y="572.1" width="141.2" height="75.4" fill="#f6eee1"/>
+<rect x="81" y="620.4" width="141.2" height="27.1" fill="#f6eee1"/>
+<rect x="81" y="572.1" width="49.9" height="48.3" fill="#f6eee1"/>
+<rect x="194.7" y="572.1" width="27.5" height="48.3" fill="#f6eee1"/>
 <rect x="222.2" y="572.1" width="204.5" height="75.4" fill="#f6eee1"/>
-<rect x="81" y="496.6" width="141.2" height="75.4" fill="#f6eee1"/>
+<rect x="81" y="496.6" width="49.9" height="75.4" fill="#f6eee1"/>
+<rect x="194.7" y="496.6" width="27.5" height="75.4" fill="#f6eee1"/>
 <rect x="222.2" y="496.6" width="207.6" height="75.4" fill="#f6eee1"/>
-<rect x="81" y="421.2" width="141.2" height="75.4" fill="#f6eee1"/>
+<rect x="81" y="421.2" width="49.9" height="75.4" fill="#f6eee1"/>
+<rect x="194.7" y="421.2" width="27.5" height="75.4" fill="#f6eee1"/>
 <rect x="222.2" y="421.2" width="284.1" height="75.4" fill="#f6eee1"/>
-<rect x="81" y="345.8" width="141.2" height="75.4" fill="#f6eee1"/>
+<rect x="81" y="345.8" width="49.9" height="75.4" fill="#f6eee1"/>
+<rect x="194.7" y="345.8" width="27.5" height="75.4" fill="#f6eee1"/>
 <rect x="222.2" y="345.8" width="287.2" height="75.4" fill="#f6eee1"/>
-<rect x="81" y="270.3" width="141.2" height="75.4" fill="#f6eee1"/>
+<rect x="81" y="270.3" width="49.9" height="75.4" fill="#f6eee1"/>
+<rect x="194.7" y="270.3" width="27.5" height="75.4" fill="#f6eee1"/>
 <rect x="222.2" y="270.3" width="363.7" height="75.4" fill="#f6eee1"/>
-<rect x="81" y="194.9" width="141.2" height="75.4" fill="#f6eee1"/>
+<rect x="81" y="194.9" width="141.2" height="53.7" fill="#f6eee1"/>
+<rect x="81" y="248.6" width="49.9" height="21.7" fill="#f6eee1"/>
+<rect x="194.7" y="248.6" width="27.5" height="21.7" fill="#f6eee1"/>
 <rect x="222.2" y="194.9" width="366.8" height="75.4" fill="#f6eee1"/>
 <rect x="81" y="119.4" width="141.2" height="75.4" fill="#f6eee1"/>
 <rect x="222.2" y="119.4" width="443.3" height="75.4" fill="#f6eee1"/>
@@ -148,39 +156,49 @@
 <rect x="81" y="656.7" width="7.0" height="4.4" fill="#3d4450"/>
 <rect x="118.8" y="656.7" width="103.4" height="4.4" fill="#3d4450"/>
 <rect x="462" y="92.4" width="154.0" height="14.3" fill="#3d4450"/>
+<rect x="420" y="495" width="10.3" height="3.1" fill="#3d4450"/>
 </g>
 <g id="layer-glass" inkscape:groupmode="layer" inkscape:label="Glass">
-<rect x="77.9" y="433.2" width="6.2" height="517.4" fill="#9fd3f0"/>
-<rect x="77.9" y="79.6" width="6.2" height="325.4" fill="#9fd3f0"/>
+<rect x="77.9" y="838" width="6.2" height="112.6" fill="#9fd3f0"/>
+<rect x="77.9" y="708.2" width="6.2" height="101.6" fill="#9fd3f0"/>
+<rect x="77.9" y="433.2" width="6.2" height="246.8" fill="#9fd3f0"/>
+<rect x="77.9" y="182.4" width="6.2" height="222.6" fill="#9fd3f0"/>
+<rect x="77.9" y="79.6" width="6.2" height="74.6" fill="#9fd3f0"/>
 <rect x="79.6" y="943.6" width="189.2" height="6.2" fill="#9fd3f0"/>
 <rect x="264.4" y="872.5" width="6.2" height="78.1" fill="#9fd3f0"/>
 <rect x="266.2" y="870.8" width="5.7" height="6.2" fill="#9fd3f0"/>
-<rect x="267.5" y="797.1" width="6.2" height="78.1" fill="#9fd3f0"/>
+<rect x="267.5" y="851.2" width="6.2" height="24.0" fill="#9fd3f0"/>
+<rect x="267.5" y="797.1" width="6.2" height="25.9" fill="#9fd3f0"/>
 <rect x="269.3" y="795.3" width="79.2" height="6.2" fill="#9fd3f0"/>
 <rect x="344" y="721.7" width="6.2" height="78.1" fill="#9fd3f0"/>
 <rect x="345.8" y="719.9" width="5.7" height="6.2" fill="#9fd3f0"/>
-<rect x="347.1" y="646.2" width="6.2" height="78.1" fill="#9fd3f0"/>
+<rect x="347.1" y="706" width="6.2" height="18.3" fill="#9fd3f0"/>
+<rect x="347.1" y="646.2" width="6.2" height="31.6" fill="#9fd3f0"/>
 <rect x="348.9" y="644.5" width="79.2" height="6.2" fill="#9fd3f0"/>
 <rect x="423.6" y="570.8" width="6.2" height="78.1" fill="#9fd3f0"/>
 <rect x="425.4" y="569" width="5.7" height="6.2" fill="#9fd3f0"/>
-<rect x="426.7" y="495.3" width="6.2" height="78.1" fill="#9fd3f0"/>
+<rect x="426.7" y="560.8" width="6.2" height="12.6" fill="#9fd3f0"/>
+<rect x="426.7" y="495.3" width="6.2" height="37.3" fill="#9fd3f0"/>
 <rect x="428.5" y="493.6" width="79.2" height="6.2" fill="#9fd3f0"/>
 <rect x="503.2" y="419.9" width="6.2" height="78.1" fill="#9fd3f0"/>
 <rect x="505" y="418.1" width="5.7" height="6.2" fill="#9fd3f0"/>
-<rect x="506.3" y="344.4" width="6.2" height="78.1" fill="#9fd3f0"/>
+<rect x="506.3" y="406.8" width="6.2" height="15.7" fill="#9fd3f0"/>
+<rect x="506.3" y="344.4" width="6.2" height="34.2" fill="#9fd3f0"/>
 <rect x="508.1" y="342.7" width="79.2" height="6.2" fill="#9fd3f0"/>
 <rect x="582.8" y="269" width="6.2" height="78.1" fill="#9fd3f0"/>
 <rect x="584.6" y="267.2" width="5.7" height="6.2" fill="#9fd3f0"/>
-<rect x="585.9" y="193.6" width="6.2" height="78.1" fill="#9fd3f0"/>
+<rect x="585.9" y="248.4" width="6.2" height="23.3" fill="#9fd3f0"/>
+<rect x="585.9" y="193.6" width="6.2" height="26.7" fill="#9fd3f0"/>
 <rect x="587.7" y="191.8" width="79.2" height="6.2" fill="#9fd3f0"/>
 <rect x="662.4" y="118.1" width="6.2" height="78.1" fill="#9fd3f0"/>
 <rect x="664.2" y="116.4" width="5.7" height="6.2" fill="#9fd3f0"/>
 <rect x="665.5" y="79.6" width="6.2" height="41.1" fill="#9fd3f0"/>
-<rect x="79.6" y="77.9" width="590.3" height="6.2" fill="#9fd3f0"/>
+<rect x="79.6" y="77.9" width="264.9" height="6.2" fill="#9fd3f0"/>
+<rect x="372.7" y="77.9" width="297.2" height="6.2" fill="#9fd3f0"/>
 </g>
 <g id="layer-lifts" inkscape:groupmode="layer" inkscape:label="Lifts">
-<rect x="355.7" y="227.7" width="52.8" height="52.8" fill="#dfe2e8" stroke="#333"/><text x="382.1" y="258.1" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3" font-size="11" font-weight="700" fill="#222">Low-rise lift</text>
-<rect x="355.7" y="434.5" width="52.8" height="52.8" fill="#dfe2e8" stroke="#333"/><text x="382.1" y="464.9" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3" font-size="11" font-weight="700" fill="#222">Penthouse lift</text>
+<rect x="355.7" y="227.7" width="52.8" height="52.8" fill="#dfe2e8" stroke="#333"/><text x="382.1" y="258.1" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3" font-size="11" font-weight="700" fill="#222">Low-rise elevator</text>
+<rect x="355.7" y="434.5" width="52.8" height="52.8" fill="#dfe2e8" stroke="#333"/><text x="382.1" y="464.9" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3" font-size="11" font-weight="700" fill="#222">Penthouse elevator</text>
 </g>
 <g id="layer-labels" inkscape:groupmode="layer" inkscape:label="Labels">
 <text x="163.7" y="123.7" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3" font-size="10" font-weight="700" fill="#4a6ea5">Sofa</text>
@@ -202,5 +220,5 @@
 
 </g>
 <rect width="752.4000000000001" height="993.3" fill="none" stroke="#999"/>
-<g transform="translate(16,1019.3)" font-size="12"><rect width="110" height="6" fill="#333"/><text y="22">5 m</text><rect x="140" y="-4" width="22" height="12" fill="#3d4450"/><text x="168" y="6">Wall / solid</text><rect x="260" y="-4" width="22" height="12" fill="#9fd3f0"/><text x="288" y="6">Glass</text><text y="46" fill="#555">A fire door splits the lift hall: walk around the core, past the pool or the gym, to the penthouse lift.</text></g>
+<g transform="translate(16,1019.3)" font-size="12"><rect width="110" height="6" fill="#333"/><text y="22">5 m</text><rect x="140" y="-4" width="22" height="12" fill="#3d4450"/><text x="168" y="6">Wall / solid</text><rect x="260" y="-4" width="22" height="12" fill="#9fd3f0"/><text x="288" y="6">Glass</text><text y="46" fill="#555">A fire door splits the elevator hall: walk around the core, past the pool or the gym, to the penthouse elevator.</text></g>
 </svg>

@@ -177,7 +177,8 @@ function lobby(K, { perimeter, core, con }) {
 // ==================================================================== floor 20: pool, gym, library, bar
 function amenities(K, { perimeter, core, con }) {
   const { B } = K, H = CEIL, n = SKY, e = (r) => inner(n, r);
-  perimeter(K, e, H, { w: [[23.4, 24.8]] });
+  // a sliding door to every balcony: four boxes on the west, the five stepped terraces on the east, the south loggia
+  perimeter(K, e, H, { w: [[5, 6.4], [10.9, 12.3], [23.4, 24.8], [34.8, 36.2]], e: [[4.4, 5.8], [11, 12.4], [17.6, 19], [24.6, 26], [31.8, 33.2]], s: [[13.6, 15]] });
   const { u0, u1, v0, v1, c0, c1 } = CORE;
   core(K, H, con, [LB, LA]);
   const oak = surface('planks', { color: '#cdb08a', scale: 1.7, physical: { clearcoat: 0.35, clearcoatRoughness: 0.25 } }), stone = travertine();
@@ -234,7 +235,7 @@ function amenities(K, { perimeter, core, con }) {
   // ---------------- east: gym on rubber tiles against the stepped glass
   const rub = mat('#2a2b2e', { roughness: 0.95 });
   K.G.box(rub, u1, 23, K.y + 0.012, Math.min(e(7), e(6)), 32, K.y + 0.03, { skip: 'b' });
-  for (const v of [24.4, 26.1, 27.8]) { // treadmills facing the view
+  for (const v of [26.9, 28.5, 30.1]) { // treadmills facing the view, clear of the terrace door
     K.box(mat('#17181a', { roughness: 0.6 }), 18.6, v, 0.03, 20.5, v + 0.8, 0.2, { surf: 'metal' }); for (const o of [0.02, 0.72]) K.box(frameMetal(), 20.3, v + o, 0.2, 20.38, v + o + 0.06, 1.25, { solid: false });
     K.box(blackM(), 20.2, v, 1.2, 20.45, v + 0.8, 1.3, { solid: false }); K.box(glow('#6fc4ff', 1.4), 20.18, v + 0.2, 1.31, 20.22, v + 0.6, 1.5, { solid: false });
   }
@@ -262,7 +263,9 @@ function amenities(K, { perimeter, core, con }) {
 // ==================================================================== floor 49: four penthouses
 function penthouses(K, { perimeter, core, con }) {
   const { B } = K, H = CEIL, n = PH, E = inner(n, 5);
-  perimeter(K, (r) => inner(n, r), H, { w: [[2.6, 4], [13, 14.4]], e: [[12.4, 13.8]], s: [[5, 6.4], [22, 23.4]] });
+  perimeter(K, (r) => inner(n, r), H, { // a door to every terrace; blade walls part those on the east
+    w: [[2.6, 4], [13, 14.4], [22, 23.4], [34.6, 36]], e: [[1.7, 3], [7.2, 8.6], [12.4, 13.8], [17.7, 19], [25.4, 26.8], [35, 36.4]], s: [[5, 6.4], [22, 23.4]],
+  });
   const { u0, u1, v0, v1, c0, c1 } = CORE;
   core(K, H, walnut('#9a8f86'), [LB]);
   const trav = travertine(), wal = walnut(), plaster = surface('plaster', { color: '#e9e5dd' }), oak = surface('planks', { color: '#b98d62', scale: 1.7, physical: { clearcoat: 0.4, clearcoatRoughness: 0.25 } });

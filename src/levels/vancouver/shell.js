@@ -158,7 +158,11 @@ export function buildShell(B, TX, TZ, { holes = [], walk = [] } = {}) {
         const c = off + k * M, p0 = Math.max(0, c - P / 2), p1 = Math.min(w, c + P / 2);
         if (p1 > p0 + 0.05) { G.box(white, p0, TD - 0.22, y, p1, TD, ceil, { skip: 'tb' }); if (real) block(p0, TD - 0.22, p1, TD, y, ceil, false); }
       }
-      if (!westFloor(n, 11)) { slab(0, VS, BAL, TD, sof(77)); G.box(white, 0, VS, y, 0.1, TD, y + SP); balustrade(0.05, TD, 0.05, VS, y); }
+      if (!westFloor(n, 11)) {
+        slab(0, VS, BAL, TD, sof(77)); G.box(white, 0, VS, y, 0.1, TD, y + SP); balustrade(0.05, TD, 0.05, VS, y);
+        G.box(white, 0.1, VS, y, BAL, VS + 0.1, y + SP); balustrade(0.05, VS + 0.05, BAL, VS + 0.05, y); // and round the corner, back to the glass
+        if (real) block(0, VS - 0.02, BAL, VS + 0.12, y, ceil, false);
+      }
       if (!real) for (let k = 0; k < 8; k++) { const a = BAL + k * (inner(n, 11) - BAL) / 8, b = BAL + (k + 1) * (inner(n, 11) - BAL) / 8; G.wall(room, b, VS, a, VS, y, ceil, win(b - a)); }
       if (real) {
         block(0, TD - 0.1, w, TD + 0.05, y, ceil, false);
