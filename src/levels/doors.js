@@ -40,7 +40,7 @@ export function addDoor(B, { leaves, y, h, name, glass = false, route = false, b
       }
       return best;
     };
-    B.interactables.push({ prompt(l) { const d = pick(l); return d && `🚪 Press <kbd>E</kbd> to ${d.open ? 'close' : 'open'} ${d.name}`; }, act(l) { pick(l)?.toggle(l); } });
+    B.interactables.push({ prompt(l) { const d = pick(l); return d && `Press <kbd>E</kbd> to ${d.open ? 'close' : 'open'} ${d.name}`; }, act(l) { pick(l)?.toggle(l); } });
   }
   B._doors.push(D);
   return D;

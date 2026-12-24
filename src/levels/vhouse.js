@@ -58,13 +58,13 @@ export function buildTower(B, TX, TZ) {
   };
   const shaft = concrete('#83837f');
   addElevator(B, {
-    x: X(LA.u), z: Z(LA.v), rot: -Math.PI / 2, w: 2.4, d: 2.4, name: 'Low-rise lift', speed: 12, shaft,
-    stops: [{ y: 0, label: 'Lobby' }, { y: yOf(SKY), label: `${SKY} · Sky Lounge` }],
+    x: X(LA.u), z: Z(LA.v), rot: -Math.PI / 2, w: 2.4, d: 2.4, name: 'Low-rise elevator', speed: 12, shaft,
+    stops: [{ y: 0, label: 'Lobby' }, { y: yOf(SKY), label: `${SKY} · Sky Lobby` }],
     storeyAt: (y) => (y < LOBBY - 1 ? 'L' : String(Math.round(2 + (y - LOBBY) / FH))),
   });
   addElevator(B, {
-    x: X(LB.u), z: Z(LB.v), rot: -Math.PI / 2, w: 2.4, d: 2.4, name: 'Penthouse lift', speed: 12, shaft,
-    stops: [{ y: yOf(SKY), label: `${SKY} · Sky Lounge` }, { y: yOf(PH), label: `${PH} · Penthouses` }],
+    x: X(LB.u), z: Z(LB.v), rot: -Math.PI / 2, w: 2.4, d: 2.4, name: 'Penthouse elevator', speed: 12, shaft,
+    stops: [{ y: yOf(SKY), label: `${SKY} · Sky Lobby` }, { y: yOf(PH), label: `${PH} · Penthouses` }],
     storeyAt: (y) => String(Math.round(2 + (y - LOBBY) / FH)),
   });
 
@@ -184,7 +184,7 @@ function amenities(K, { perimeter, core, con }) {
   K.floor(M.fabric('#4a4c50'), c0, v0, c1, v1, 'carpet', 0.02);
   // a fire door halfway along the corridor: the two lifts are reached from opposite ends
   K.box(blackM(), c0, 26.0, 0, c1, 26.08, H, { occ: true }); K.box(railMetal(), c0 + 0.3, 25.96, 0.95, c1 - 0.3, 26.12, 1.0, { solid: false });
-  K.sign('PENTHOUSE LIFT  →  WALK AROUND', 26.08, 12.7, 1.9, 0.24, 1.6, 1, false, { font: '600 52px "Helvetica Neue", Arial, sans-serif', fg: '#ffe9c4', back: null });
+  K.sign('PENTHOUSE ELEVATOR  →  WALK AROUND', 26.08, 12.7, 1.9, 0.24, 1.6, 1, false, { font: '600 46px "Helvetica Neue", Arial, sans-serif', fg: '#ffe9c4', back: null });
   K.sign('20', c0, 31.6, 0.9, 0.6, 1.35, 1, true, { font: '300 520px "Helvetica Neue", Arial, sans-serif' });
   K.sign('20', c0, 22.2, 0.9, 0.6, 1.35, 1, true, { font: '300 520px "Helvetica Neue", Arial, sans-serif' });
   const white = mat('#e2dfd9', { roughness: 0.9 });

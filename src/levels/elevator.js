@@ -176,13 +176,13 @@ export function addElevator(B, o) {
   B.interactables.push({
     prompt(lvl) {
       if (inside(lvl)) {
-        if (L.phase === 'moving') return `🛗 ${o.name || 'Lift'} · ${L.storey ?? ''} ${L.to > L.from ? '▲' : '▼'}`;
+        if (L.phase === 'moving') return `${o.name || 'Elevator'} going ${L.to > L.from ? 'up' : 'down'} · ${L.storey ?? ''}`;
         const next = stops.length === 2 ? 1 - L.at : (L.at + 1) % stops.length;
-        return `🛗 Press <kbd>E</kbd> to ride the lift to <b>${stops[next].label}</b>`;
+        return `Press <kbd>E</kbd> to ride the elevator to <b>${stops[next].label}</b>`;
       }
       for (const [i, ld] of landings.entries()) {
         if (Math.abs(lvl.pos.y - ld.y) < 1 && lvl.pos.distanceTo(ld.front) < 1.8 && !(L.phase !== 'moving' && L.at === i && L.open > 0.5)) {
-          return L.queued === i || (L.phase === 'moving' && L.target === i) ? '🛗 The lift is on its way…' : '🛗 Press <kbd>E</kbd> to call the lift';
+          return L.queued === i || (L.phase === 'moving' && L.target === i) ? 'The elevator is on its way…' : 'Press <kbd>E</kbd> to call the elevator';
         }
       }
       return null;

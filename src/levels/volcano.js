@@ -151,18 +151,11 @@ export default {
   id: 'volcano',
   resident: 'biglion',
   title: "Big Lion's Volcano Observatory",
-  objective: 'Climb the volcano, reach the Christmas tree in the observatory, and leave a present for Big Lion.',
-  briefing: `<p>Glowing embers drift through the air around <b>Big Lion's Volcano</b>. High on its northern flank sits the
-    <b>volcano observatory</b>, where scientists study the mountain. The Christmas tree
-    stands inside, under the dome, and <b>Big Lion</b> is waiting next to it.</p>
-    <p>🔥 <b>Hot lava is dangerous!</b> Rivers of lava wrap around the volcano — find the bridges or hop across the stepping stones
-    with <kbd>Space</kbd>. Touch the lava and Fergs is vaporized: you have to start the whole climb again!</p>
-    <p>The bear guards here won't set foot in lava either…</p>`,
+  briefing: 'The Christmas Tree is in the Volcano Observatory.',
   success: 'Big Lion has a present under the tree in the observatory, right next to the seismographs. Toasty!',
   spawn: [0, 74, Math.PI],
   bounds: [-84, -84, 84, 84],
   coinRoute: [[OBS.x - 12, OBS.z + 3.5], [-26, -6], [24, -14]], // round the observatory and out to the lonely ridges
-  info: { kicker: "Delivery 3 · Big Lion's Volcano", facts: ['🕛 1:02 AM', '🌡️ 34 °C near the vents', '🌋 Lava flows active', '🔭 Observatory at 2,140 m'] },
   establish: { from: [72, 80, 68], via: [36, 46, 86], to: [-7, 6, 84], look: [0, 12, -10], lookTo: [0, 4, 50], dur: 9 },
   build() {
     const B = new Builder();

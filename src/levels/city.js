@@ -27,15 +27,10 @@ export default {
   id: 'city',
   resident: 'mewmew',
   title: 'Mew Mew Tower',
-  objective: 'Ride up Mew Mew Tower, go to the bedroom of penthouse 4904 and leave a present under the tree for Mew Mew.',
-  briefing: `<p>The sleigh lands on a snowy street in <b>Mew Mew City</b>. Skyscrapers glitter all around.</p>
-    <p>The tree is in a penthouse at the very top of <b>Mew Mew Tower</b>, the white tower that starts as a sliver beside the bridge and widens as it climbs.
-    Walk up Howl Street to the front door, take the low-rise lift to the <b>Sky Lounge on floor ${SKY}</b>, cross the lounge to the
-    <b>penthouse lift</b> and ride it to <b>floor ${PH}</b>. The tree is in the <b>bedroom of penthouse 4904</b>, at the south end of the hall, and <b>Mew Mew</b> is waiting next to it.</p>`,
+  briefing: 'Enter Mew Mew Tower, take the elevator to the Sky Lobby on the 20th floor, then the penthouse elevator up to the 49th floor to find the Christmas Tree.',
   success: 'Mew Mew has a present under the tree, 49 floors above Mew Mew City. It is going to be a very happy morning!',
   spawn: [-23.5, 14.2, Math.PI * 0.94],
   bounds: [-31.5, -96, 66, 19],
-  info: { kicker: 'Delivery 1 · Downtown Mew Mew City', facts: ['🕛 11:48 PM', '🌡️ −4 °C', '🌨️ Light snow', '🏙️ Mew Mew Tower, 52 floors'] },
   establish: { from: [78, 150, 62], via: [30, 70, 78], to: [-34, 4, 26], look: [2, 118, -56], lookTo: [-3, 52, -52], dur: 10 },
   build() {
     const B = new Builder();

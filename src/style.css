@@ -16,8 +16,22 @@ html, body {
 }
 .panel:empty { display: none; }
 #hud-top-left { top: 14px; left: 14px; max-width: 330px; }
-#hud-top-right { top: 14px; right: 14px; max-width: 320px; text-align: right; }
-#hud-bottom { bottom: 14px; left: 50%; transform: translateX(-50%); text-align: center; font-size: 13px; opacity: 0.92; white-space: nowrap; }
+#hud-info { top: 14px; right: 14px; max-width: 320px; }
+#hud-controls { bottom: 14px; left: 14px; display: flex; flex-direction: column-reverse; }
+/* an icon and a word that open into more */
+.fold { padding: 0; }
+.fold > button {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 14px; pointer-events: auto; cursor: pointer;
+  border: 0; border-radius: 12px; background: none; color: #ffd76a; font: inherit; font-weight: bold;
+}
+.fold > button:hover, .fold > button:focus-visible { background: rgba(255, 255, 255, 0.12); outline: none; }
+.fold svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.fold > button kbd { display: none; }
+#hud.locked .fold > button kbd { display: inline-block; }
+.fold-body { display: none; padding: 2px 14px 10px; }
+.fold.open .fold-body { display: block; }
+.fold.open #controls-body { display: grid; grid-template-columns: auto auto; gap: 5px 12px; align-items: center; padding: 10px 14px 2px; font-size: 13px; }
+.fold svg.arrow { width: 18px; height: 18px; vertical-align: -3px; fill: #ffd76a; stroke: none; }
 .panel h3 { margin: 0 0 6px; font-size: 15px; color: #ffd76a; letter-spacing: 0.5px; }
 .delivery { display: flex; gap: 8px; align-items: center; }
 .delivery .dot { width: 12px; height: 12px; border-radius: 50%; background: #e53935; box-shadow: 0 0 6px #e53935; flex: none; }
@@ -39,6 +53,8 @@ kbd {
   padding: 10px 22px; font-size: 18px; font-weight: bold; box-shadow: 0 0 22px rgba(255, 82, 82, 0.6);
   animation: pulse 1.2s ease-in-out infinite;
 }
+#prompt.hint { background: rgba(10, 18, 40, 0.8); border: 2px solid #ffd76a; font-weight: normal; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35); animation: none; }
+#prompt.hint b { color: #ffd76a; }
 @keyframes pulse { 50% { transform: translateX(-50%) scale(1.05); } }
 #land {
   position: absolute; bottom: 150px; left: 50%; transform: translateX(-50%); pointer-events: auto; cursor: pointer;
@@ -63,15 +79,14 @@ kbd {
   background: radial-gradient(ellipse at center, transparent 55%, rgba(255, 0, 0, 0.55) 100%);
 }
 
-/* health and jollyness, aiming mark and the flash when a Grinch gun hits */
+/* health and ammo, aiming mark and the flash when a Grinch gun hits */
 #stats { top: 14px; left: 50%; transform: translateX(-50%); width: 270px; border-color: rgba(255, 215, 106, 0.55); }
 #stats .row { display: flex; justify-content: space-between; font-size: 17px; font-variant-numeric: tabular-nums; }
 #health { margin-bottom: 7px; }
 #health.hidden { display: none; }
 #health-bar { background: linear-gradient(90deg, #e53935, #ff6f7d); }
 #potions { color: #ff9aa8; font-weight: bold; }
-#coins { color: #ffd76a; font-weight: bold; }
-#jolly-bar { background: linear-gradient(90deg, #ffb300, #43a047); background-size: 266px 100%; }
+#ammo { color: #ffd76a; }
 #jolly.empty b { color: #ff8a80; }
 #stats.low { border-color: #ff5252; animation: healthLow 0.7s ease-in-out infinite alternate; }
 @keyframes healthLow { to { box-shadow: 0 0 22px #ff5252; } }
@@ -161,14 +176,8 @@ kbd {
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5); animation: infoIn 0.9s 0.4s cubic-bezier(.2,.8,.2,1) both;
 }
 @keyframes infoIn { from { opacity: 0; transform: translateX(-40px); } to { opacity: 1; transform: none; } }
-#infobox .kicker { font-size: 12px; letter-spacing: 2.5px; text-transform: uppercase; color: #ffd76a; font-weight: bold; }
 #infobox h2 { margin: 4px 0 8px; font-size: 25px; line-height: 1.15; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6); }
-#infobox .facts { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-#infobox .facts span { font-size: 12px; padding: 3px 9px; border-radius: 20px; background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.18); white-space: nowrap; }
-#infobox .body { font-size: 13px; line-height: 1.45; color: #dfe6ff; }
-#infobox .body p { margin: 6px 0; }
-#infobox .body .keys { font-size: 11.5px; opacity: 0.8; margin-top: 8px; }
-#infobox .body .keys kbd { font-size: 10.5px; }
+#infobox .body { font-size: 16px; line-height: 1.45; color: #dfe6ff; }
 #infobox .buttons { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
 #infobox button {
   font: inherit; font-size: 16px; font-weight: bold; color: #fff; cursor: pointer; padding: 10px 22px; border-radius: 30px;
@@ -179,11 +188,10 @@ kbd {
 
 /* ---------------------------------------------------------------- the music player */
 #player {
-  position: fixed; right: 14px; bottom: 66px; z-index: 11; display: flex; align-items: center; gap: 2px; padding: 4px 6px 4px 14px;
+  position: fixed; right: 14px; bottom: 14px; z-index: 11; display: flex; align-items: center; gap: 2px; padding: 4px 6px 4px 14px;
   border-radius: 20px; background: rgba(10, 18, 40, 0.72); border: 2px solid rgba(255, 255, 255, 0.18); font-size: 13px;
 }
 #player-title { max-width: 180px; margin-right: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#player-title::before { content: '♪ '; color: #ffd76a; }
 #player.off #player-title { opacity: 0.5; }
 #player button { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
 #player svg { width: 18px; height: 18px; margin: auto; display: block; fill: #fff; }

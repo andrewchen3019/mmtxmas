@@ -79,18 +79,11 @@ export default {
   id: 'mountain',
   resident: 'pika',
   title: "Pika's Castle",
-  objective: "Climb the mountain to Pika's Castle, go up to the blue bedroom and leave a present under the tree for Pika.",
-  briefing: `<p>High on a jagged, wind-scoured peak above the <b>Frostpaw</b> range stands <b>Pika's Castle</b> — a
-    Scottish-baronial tower house of weathered brown sandstone, all turrets, crow-stepped gables and candle-snuffer roofs.</p>
-    <p>🧗 Follow the <b>switchback trail</b> up the mountain; it's a long way down from the edges. Open the doors with <kbd>E</kbd>; the round
-    stair in the great tower climbs to the bedrooms, and the little gate tower leads to the kitchen court. The tree is in the
-    <b>blue bedroom</b>, at the far end of the gallery upstairs, and <b>Pika</b> is waiting next to it.</p>
-    <p>❄️ Fresh snow everywhere — you'll leave footprints!</p>`,
+  briefing: "Go up the switchbacks to find Pika's Castle. Then go up to the 2nd floor to find the Christmas Tree.",
   success: "Pika has a present under the tree in the blue bedroom, and there is a trail of tiny frog footprints in the snow outside.",
   spawn: [0, 84, Math.PI],
   bounds: [-75, -78, 75, 92],
   coinRoute: [[-1, -14], [-8.9, -27.3], [23.6, -26.5]], // up the trail to the forecourt, the kitchen court and the south lawn
-  info: { kicker: "Delivery 4 · Frostpaw Peaks", facts: ['🕛 1:40 AM', '🌡️ −17 °C', '🌨️ Light snow, gusting wind', '🏰 Pika\'s Castle, 3,050 m'] },
   establish: { from: [70, 95, 60], via: [40, 70, 95], to: [-4, 4, 92], look: [8, 50, -32], lookTo: [0, 3, 70], dur: 9 },
   build() {
     const B = new Builder();

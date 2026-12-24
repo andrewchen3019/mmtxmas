@@ -5,7 +5,7 @@ import { makeFergs, animateFergs, makeBearGuard, makeChristmasTree, makePresent,
 import { Weather } from './weather.js';
 import { mergeStatic } from './merge.js';
 import { input } from './input.js';
-import { ui } from './ui.js';
+import { ui, COMMON_CONTROLS } from './ui.js';
 import { audio } from './audio.js';
 import { makeSky, skyEnvironment } from './sky.js';
 import { Pipeline } from './render.js';
@@ -58,6 +58,9 @@ const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math
 
 const _dir = new THREE.Vector3();
 const FAN = [0.05, 0.1, 0.16, 0.23, 0.31, 0.4, 0.5, 0.62, 0.76, 0.92, 1.1, 1.3, 1.5]; // radians either side of the view the camera checks for walls
+
+const CONTROLS = [['W A S D', 'Move'], ['Mouse', 'Look (click to lock, Esc to free)'], ['Click / F', 'Fire the Jolly Blaster'], ['Shift', 'Sneak, hide in bushes'], ['Space', 'Jump'],
+  ['E', 'Place the present, open doors, use elevators'], ['Q', 'Back to the sleigh'], ...COMMON_CONTROLS];
 
 export class Level {
   constructor(renderer, game, def) {
@@ -822,7 +825,7 @@ export class Level {
       if (Math.hypot(this.pos.x - c.x, this.pos.z - c.z) < c.r && this.onGround) {
         if (!this.respawn.equals(this.pos) && this.respawn.distanceTo(new THREE.Vector3(c.x, this.pos.y, c.z)) > 1) {
           this.respawn.set(c.x, this.supportAt(c.x, c.z, this.pos.y + 1), c.z);
-          if (!c.reached) { c.reached = true; ui.toast('🚩 Checkpoint!', 1200); }
+          if (!c.reached) { c.reached = true; ui.toast('Checkpoint!', 1200); }
         }
       }
     }
@@ -842,7 +845,7 @@ export class Level {
     this.pendingHurt = null;
     if (hz && this.hurtTimer <= 0) {
       audio.hurt();
-      ui.toast(hz === 'fall' ? '😵 Whoops! Fergs slipped and fell… Back to the checkpoint.' : '🤕 Ouch! That was a long fall. Careful climbing!', 2200);
+      ui.toast(hz === 'fall' ? 'Whoops! Fergs slipped and fell… Back to the checkpoint.' : 'Ouch! That was a long fall. Careful climbing!', 2200);
       this.pos.copy(this.respawn);
       this.fallFrom = this.pos.y;
       this.vel.set(0, 0, 0);
@@ -871,7 +874,7 @@ export class Level {
     const dTree = Math.hypot(this.pos.x - this.treePos.x, this.pos.z - this.treePos.z);
     if (dTree < 2.3 && Math.abs(this.pos.y - this.treePos.y) < 1.5
       && !this.wallsBetween(this.pos.clone().setY(this.pos.y + 0.6), this.treePos.clone().setY(this.treePos.y + 0.8), 1)) { // not from the room next door
-      ui.setPrompt('🎄 Press <kbd>E</kbd> to place the present under the tree!');
+      ui.setPrompt('Press <kbd>E</kbd> to place the present under the tree!');
       if (k.justPressed('KeyE')) this.placePresent();
       return;
     }
@@ -1127,7 +1130,7 @@ export class Level {
     if (was || this.time < b.voiceT) return;
     b.voiceT = this.time + 7;
     if (!calm) { this.talk.line(b, 'contact'); return; }
-    if (!this.anyChasing) { audio.alarm(b.pos.clone().setY(b.pos.y + 1.5)); ui.toast('🚨 SPOTTED! Take cover or shoot back!', 1600); }
+    if (!this.anyChasing) { audio.alarm(b.pos.clone().setY(b.pos.y + 1.5)); ui.toast('SPOTTED! Take cover or shoot back!', 1600); }
     this.talk.contact(b);
   }
   // Calm squads roam round their beat, somewhere new every so often; alerted ones search where Fergs was last
@@ -1462,14 +1465,14 @@ export class Level {
     g.potions--;
     g.health = Math.min(HEALTH.max, g.health + HEALTH.potion);
     audio.drink();
-    ui.toast(`🧪 Potion used: +${HEALTH.potion} health`, 1400);
+    ui.toast(`Potion used: +${HEALTH.potion} health`, 1400);
     this.bolts.splash('potion', this.pos.clone().setY(this.pos.y + 0.6), 30, 2.2);
   }
   collectPotion() {
     this.game.potions++;
     audio.potion();
     if (this.game.health < HEALTH.drinkBelow) this.drink();
-    else ui.toast('🧪 Health potion stored', 1200);
+    else ui.toast('Health potion stored', 1200);
   }
   updateFallen(dt) {
     this.fallT += dt;
@@ -1485,7 +1488,7 @@ export class Level {
     if (document.pointerLockElement) document.exitPointerLock();
     this.game.died(this, 'grinch');
   }
-  // start the scene again in full health, with what Fergs had when he arrived (but never too little jollyness)
+  // start the scene again in full health, with what Fergs had when he arrived (but never too little ammo)
   restart() {
     this.game.jolly = Math.max(this.entryJolly, JOLLY.start);
     this.game.coins = this.entryCoins;
@@ -1541,12 +1544,12 @@ export class Level {
     this.reload -= dt; this.firedT -= dt; this.grinchT -= dt;
     if ((k.firing || (k.pointerLocked && k.clicks.length) || k.down('KeyF')) && this.reload <= 0 && this.aim) {
       this.reload = 0.24;
-      if (this.game.jolly < JOLLY.shot) {
+      if (this.game.jolly < 1) {
         this.reload = 0.6;
         audio.noJolly();
-        ui.toast('🪙 Not jolly enough to shoot! Collect Jolly coins.', 1200);
+        ui.toast('Out of ammo! Collect Jolly coins.', 1200);
       } else {
-        this.game.jolly -= JOLLY.shot;
+        this.game.jolly--;
         this.firedT = 0.45;
         const chest = this.pos.clone().setY(this.pos.y + 0.5), dir = this.aim.at.clone().sub(chest).normalize();
         this.yaw = Math.atan2(dir.x, dir.z);
@@ -1592,7 +1595,7 @@ export class Level {
       b.seen = false;
       b.bar.visible = b.mesh.userData.icon.visible = false;
       audio.bearDown(b.pos.clone().setY(b.pos.y + 1));
-      ui.toast('🎉 Bear defeated!', 1300);
+      ui.toast('Bear defeated!', 1300);
       this.bolts.splash('jolly', b.pos.clone().setY(b.pos.y + 1), 40, 4);
       this.dropCoins(b);
       this.talk.line(b, 'down', true);
@@ -1815,19 +1818,19 @@ export class Level {
   updateHUD() {
     const d = Math.hypot(this.pos.x - this.treePos.x, this.pos.z - this.treePos.z);
     const heat = THREE.MathUtils.clamp(1 - d / 70, 0, 1);
-    const sense = heat > 0.9 ? '🔥 Burning hot!' : heat > 0.7 ? '♨️ Hot' : heat > 0.45 ? '🌤️ Warm' : heat > 0.2 ? '❄️ Cool' : '🧊 Freezing cold';
-    const status = this.anyChasing ? '<span class="status-seen">🚨 SPOTTED — take cover or shoot back!</span>'
-      : this.anySearching ? '<span class="status-sus">❓ The guards are searching for you…</span>'
-        : this.hidden() ? '<span class="status-hidden">🌿 Hidden in the bushes</span>'
-          : this.sneaking ? '<span class="status-hidden">🤫 Sneaking</span>' : '<span>👀 Stay out of the guards\' sight</span>';
+    const sense = heat > 0.9 ? 'Burning hot!' : heat > 0.7 ? 'Hot' : heat > 0.45 ? 'Warm' : heat > 0.2 ? 'Cool' : 'Freezing cold';
+    const status = this.anyChasing ? '<span class="status-seen">SPOTTED — take cover or shoot back!</span>'
+      : this.anySearching ? '<span class="status-sus">The guards are searching for you…</span>'
+        : this.hidden() ? '<span class="status-hidden">Hidden in the bushes</span>'
+          : this.sneaking ? '<span class="status-hidden">Sneaking</span>' : '<span>Stay out of the guards\' sight</span>';
     if (this.time - (this._jt || 0) > Math.max(0.35, 3 - heat * 3)) { this._jt = this.time; if (heat > 0.2) audio.jingle(0.6 + 0.6 * heat); }
-    ui.setTopLeft(`<h3>🎄 ${this.def.title}</h3>${this.def.objective}<br>
-      <div style="margin-top:6px">🔔 Jingle sense: <b>${sense}</b></div><div class="meter"><div style="width:${Math.round(heat * 100)}%"></div></div>
-      <div style="margin-top:6px">${status}</div>${this.iceNow ? '<div>🧊 Slippery ice!</div>' : ''}`);
+    ui.setTopLeft(`<h3>${this.def.title}</h3>${this.def.briefing}<br>
+      <div style="margin-top:6px">Jingle sense: <b>${sense}</b></div><div class="meter"><div style="width:${Math.round(heat * 100)}%"></div></div>
+      <div style="margin-top:6px">${status}</div>${this.iceNow ? '<div>Slippery ice!</div>' : ''}`);
     ui.setStats(this.game);
     const left = this.bears.filter((b) => b.hp > 0).length;
-    ui.setTopRight(`<h3>🐻 Bears: ${left} of ${this.bears.length} left</h3>Delivered: ${this.game.delivered.size}/4`);
-    ui.setBottom(`<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move &nbsp; mouse look &nbsp; <kbd>click</kbd>/<kbd>F</kbd> Jolly Blaster &nbsp; <kbd>Shift</kbd> sneak / hide in bushes &nbsp; <kbd>Space</kbd> jump &nbsp; <kbd>E</kbd> place present &nbsp; <kbd>Q</kbd> back to sleigh`);
+    ui.setInfo('Bears', 'paw', `${left} of ${this.bears.length} bears left<br>${this.game.delivered.size} of 4 presents delivered`);
+    ui.setControls(CONTROLS);
     ui.setAlert(this.anyChasing ? 0.55 + Math.sin(this.time * 10) * 0.15 : this.alertLevel * 0.3);
   }
 }

@@ -3,15 +3,43 @@ import { JOLLY, HEALTH } from './jolly.js';
 
 const $ = (id) => document.getElementById(id);
 
+// keys that work on the sleigh and on foot
+export const COMMON_CONTROLS = [['P', 'Music on / off'], ['N B', 'Next / previous song'], ['M', 'Mute'], ['G', 'Graphics quality'], ['I', 'Show / hide the info'], ['H', 'Show / hide the controls']];
+const ICONS = {
+  compass: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+  paw: '<ellipse cx="12" cy="16" rx="4.5" ry="3.7"/><circle cx="5.5" cy="11" r="1.8"/><circle cx="9.5" cy="6.8" r="1.8"/><circle cx="14.5" cy="6.8" r="1.8"/><circle cx="18.5" cy="11" r="1.8"/>',
+};
+// A panel that is an icon and a word until it is opened
+const fold = (id) => { const open = $(id).classList.toggle('open'); $(id).querySelector('button').setAttribute('aria-expanded', open); };
+for (const id of ['hud-info', 'hud-controls']) {
+  const b = $(id).querySelector('button');
+  b.onclick = () => fold(id);
+  b.onmousedown = (e) => e.preventDefault(); // keep the focus, or Space would press it again
+}
+// with the mouse locked the panels can't be clicked: they show their keys
+document.addEventListener('pointerlockchange', () => $('hud').classList.toggle('locked', !!document.pointerLockElement));
+
 export const ui = {
   showHUD(on) { $('hud').classList.toggle('hidden', !on); },
   setTopLeft(html) { $('hud-top-left').innerHTML = html; },
-  setTopRight(html) { $('hud-top-right').innerHTML = html; },
-  setBottom(html) { $('hud-bottom').innerHTML = html; },
-  setPrompt(html) {
+  // The panel in the upper right corner: its word, its icon and what it shows when it is open
+  setInfo(word, icon, html) {
+    if (this._info !== word) { this._info = word; $('info-word').textContent = word; $('info-icon').innerHTML = ICONS[icon]; }
+    $('info-body').innerHTML = html;
+  },
+  setControls(list) {
+    if (this._controls === list) return;
+    this._controls = list;
+    $('controls-body').innerHTML = list.map(([keys, what]) => `<span>${keys.split(' ').map((k) => (k === '/' ? '/' : `<kbd>${k}</kbd>`)).join(' ')}</span><span>${what}</span>`).join('');
+  },
+  toggleInfo() { fold('hud-info'); },
+  toggleControls() { fold('hud-controls'); },
+  // `hint`: a friendly tip instead of something urgent
+  setPrompt(html, hint = false) {
     const p = $('prompt');
     if (!html) { p.classList.add('hidden'); return; }
     if (p.innerHTML !== html) p.innerHTML = html;
+    p.classList.toggle('hint', hint);
     p.classList.remove('hidden');
   },
   // The big button to land with; null takes it away
@@ -23,22 +51,20 @@ export const ui = {
     if (b.textContent !== text) b.textContent = text;
     b.onclick = onClick;
   },
-  // health, jollyness and what Fergs carries; null hides it. On the sleigh there are no guns to hurt him: no health
+  // health, ammo and what Fergs carries; null hides it. On the sleigh there are no guns to hurt him: no health
   setStats(g, sleigh = false) {
-    const key = g ? [g.health, g.jolly, g.coins, g.potions, sleigh].join() : '';
+    const key = g ? [g.health, g.jolly, g.potions, sleigh].join() : '';
     if (key === this._stats) return;
     this._stats = key;
     $('stats').classList.toggle('hidden', !g);
     if (!g) return;
     $('health').classList.toggle('hidden', sleigh);
-    $('health-num').textContent = `❤️ Health ${g.health}`;
+    $('health-num').textContent = `Health ${g.health}`;
     $('health-bar').style.width = `${(g.health / HEALTH.max) * 100}%`;
-    $('potions').textContent = `🧪 ${g.potions}`;
-    $('jolly-num').textContent = `🎄 Jollyness ${g.jolly}`;
-    $('jolly-bar').style.width = `${(g.jolly / JOLLY.max) * 100}%`;
-    $('coins').textContent = `🪙 ${g.coins}`;
+    $('potions').textContent = `Potions ${g.potions}`;
+    $('ammo').textContent = g.jolly;
     $('stats').classList.toggle('low', !sleigh && g.health < 30);
-    $('jolly').classList.toggle('empty', g.jolly < JOLLY.shot * 5);
+    $('jolly').classList.toggle('empty', g.jolly < JOLLY.bearHits);
   },
   // a quick green flash: hit by a Grinch gun
   grinched() {
@@ -124,10 +150,9 @@ export const ui = {
     return new Promise((r) => setTimeout(r, ms + 40));
   },
   // Lower-third info card shown during an establishing shot
-  infoBox({ kicker = '', title = '', facts = [], body = '', buttons = [] }) {
+  infoBox({ title, body, buttons = [] }) {
     const b = $('infobox');
-    b.innerHTML = `<div class="kicker">${kicker}</div><h2>${title}</h2>
-      <div class="facts">${facts.map((f) => `<span>${f}</span>`).join('')}</div><div class="body">${body}</div><div class="buttons"></div>`;
+    b.innerHTML = `<h2>${title}</h2><div class="body">${body}</div><div class="buttons"></div>`;
     const box = b.querySelector('.buttons');
     for (const bt of buttons) {
       const el = document.createElement('button');

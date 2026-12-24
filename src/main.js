@@ -23,7 +23,7 @@ renderer.toneMappingExposure = 1.0;
 const autoQ = new AutoQuality();
 quality.listeners.add((l) => {
   renderer.setSize(innerWidth, innerHeight);
-  ui.toast(`🎨 Graphics quality: ${l}`, 1400);
+  ui.toast(`Graphics quality: ${l}`, 1400);
 });
 document.getElementById('app').appendChild(renderer.domElement);
 initInput(renderer.domElement);
@@ -105,20 +105,12 @@ const game = {
     ui.showHUD(false);
     lvl.startIntro();
     lvl.update(0.016);
-    const n = DESTINATIONS.findIndex((d) => d.level === id) + 1;
-    const info = def.info || {};
-    const guards = lvl.bears.length ? `🐻 ${lvl.bears.length} bear guards` : '🐻 No guards';
     ui.cinema(true);
     ui.infoBox({
-      kicker: info.kicker || `Delivery ${n} of ${DESTINATIONS.length}`,
       title: def.title,
-      facts: [...(info.facts || []), guards],
-      body: def.briefing + `<div class="keys"><kbd>W A S D</kbd> move · <kbd>Shift</kbd> sneak · <kbd>Space</kbd> jump · <kbd>E</kbd> place the present · mouse to look (click to lock)<br>
-        <b>Click</b> or <kbd>F</kbd> to fire the Jolly Blaster. Each shot costs ${JOLLY.shot} jollyness, a 🪙 Jolly coin gives ${JOLLY.coin}.<br>
-        ❤️ Each hit from a bear's Grinch gun takes ${HEALTH.grinch} health. 🧪 Potions are stored, and used by themselves below ${HEALTH.drinkBelow} health (+${HEALTH.potion}).<br>
-        🔔 Your <b>Jingle sense</b> rings faster near the tree. 👂 Guards see all round, hear your gun and call each other for help. Hide in bushes, or use walls.</div>`,
+      body: def.briefing,
       buttons: [
-        { label: 'Start sneaking ▶', onClick: () => this.startLevel(lvl) },
+        { label: 'Start sneaking', onClick: () => this.startLevel(lvl) },
         { label: 'Back to the sleigh', secondary: true, onClick: () => this.backToOverworld() },
       ],
     });
@@ -160,7 +152,7 @@ const game = {
 
   collectCoin() {
     this.coins++;
-    this.jolly = Math.min(JOLLY.max, this.jolly + JOLLY.coin);
+    this.jolly += JOLLY.coin;
     audio.coin();
   },
 
@@ -171,9 +163,9 @@ const game = {
     this.paused = true;
     const why = cause === 'lava' ? 'Mini Fergs touched the lava and was vaporized.'
       : cause === 'crash' ? `The Mew Mew sleigh crashed and exploded, with Mini Fergs on board.</p>
-        <p>Tip: watch out for mountains, and climb with <kbd>Space</kbd> when you see the ⚠️ warning.`
+        <p>Tip: watch out for mountains, and climb with <kbd>Space</kbd> when you see the warning.`
       : `The bears' Grinch guns drained all of Mini Fergs' health.</p>
-        <p>Tip: collect 🧪 health potions, take cover behind walls, and shoot back before you are surrounded.`;
+        <p>Tip: collect health potions, take cover behind walls, and shoot back before you are surrounded.`;
     audio.funeral();
     ui.overlay('YOU DIED', `<img id="portrait" src="${PORTRAIT}" alt="In loving memory of Mini Fergs"><p>${why}</p>`, [
       { label: flying ? 'Restart the flight' : 'Restart the scene', onClick: () => {
@@ -188,9 +180,9 @@ const game = {
     this.paused = true;
     const all = this.delivered.size === DESTINATIONS.length;
     const left = DESTINATIONS.filter((d) => !this.delivered.has(d.level)).map((d) => d.title);
-    ui.overlay('🎄 Present delivered! 🎁', `<p>${LEVELS[id].success}</p>
+    ui.overlay('Present delivered!', `<p>${LEVELS[id].success}</p>
       <p>${all ? '<b>That was the last present!</b>' : `Still to visit: <b>${left.join(', ')}</b>`}</p>`, [
-      { label: all ? 'See the ending ✨' : 'Back to the sleigh 🛷', onClick: () => (all ? this.ending() : this.backToOverworld(id)) },
+      { label: all ? 'See the ending' : 'Back to the sleigh', onClick: () => (all ? this.ending() : this.backToOverworld(id)) },
     ]);
   },
 
@@ -201,13 +193,13 @@ const game = {
     this.paused = false;
     const mins = Math.round((performance.now() - this.startTime) / 60000);
     audio.success();
-    ui.overlay('🎅 Merry Christmas, Animal Land! 🎄', `
+    ui.overlay('Merry Christmas, Animal Land!', `
       <p>Every present has been delivered! Mew Mew Tower, Duke University, Big Lion's Volcano and
       Pika's Castle will all wake up to a surprise under their Christmas trees.</p>
-      <p>The bear security guards never figured out who did it… 🐻🎅</p>
+      <p>The bear security guards never figured out who did it…</p>
       <p>Mini Fergs flies the Mew Mew sleigh home across the starry sky.</p>
-      <p style="margin-top:14px">⏱️ Time: <b>${mins} min</b> &nbsp; 🪙 Jolly coins: <b>${this.coins}</b> &nbsp; 🐻 Bears defeated: <b>${this.bearsBeaten}</b> &nbsp; 💀 Deaths: <b>${this.deaths}</b></p>`, [
-      { label: 'Keep flying around 🛷', onClick: () => ui.hideOverlay() },
+      <p style="margin-top:14px">Time: <b>${mins} min</b> &nbsp; Jolly coins: <b>${this.coins}</b> &nbsp; Bears defeated: <b>${this.bearsBeaten}</b> &nbsp; Deaths: <b>${this.deaths}</b></p>`, [
+      { label: 'Keep flying around', onClick: () => ui.hideOverlay() },
       { label: 'Play again', secondary: true, onClick: () => location.reload() },
     ]);
   },
@@ -248,12 +240,12 @@ window.addEventListener('resize', () => {
 
 // These work everywhere, in the intro and on the overlays too
 function soundKeys() {
-  if (input.justPressed('KeyM')) { ui.toast(audio.toggleMute() ? '🔇 Muted' : '🔊 Sound on', 1000); ui.introMuted(audio.muted); }
+  if (input.justPressed('KeyM')) { ui.toast(audio.toggleMute() ? 'Muted' : 'Sound on', 1000); ui.introMuted(audio.muted); }
   const box = audio.jukebox;
   if (!box.songs.length || !box.started || box.mourning) return;
-  if (input.justPressed('KeyP')) { box.toggle(); ui.toast(box.on ? `🎵 ${box.song.title}` : '🎵 Music off', 1200); }
+  if (input.justPressed('KeyP')) { box.toggle(); ui.toast(box.on ? box.song.title : 'Music off', 1200); }
   const n = input.justPressed('KeyN') - input.justPressed('KeyB');
-  if (n) { box.skip(n); ui.toast(`🎵 ${box.song.title}`, 1200); }
+  if (n) { box.skip(n); ui.toast(box.song.title, 1200); }
 }
 ui.player(audio.jukebox);
 
@@ -267,6 +259,8 @@ function frame() {
     if (!game.paused && !ui.overlayOpen) { m.update(dt); autoQ.tick(dt); }
     if (input.justPressed('KeyG')) quality.cycle();
     soundKeys();
+    if (input.justPressed('KeyI')) ui.toggleInfo();
+    if (input.justPressed('KeyH')) ui.toggleControls();
     if (m.pipeline) m.pipeline.render(dt);
     else renderer.render(m.scene, m.camera);
   }

@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { makeFergs, makeSleigh, makePresent, makeTextSprite } from './models.js';
 import { Weather, WEATHER } from './weather.js';
 import { input } from './input.js';
-import { ui } from './ui.js';
+import { ui, COMMON_CONTROLS } from './ui.js';
 import { audio } from './audio.js';
 import { surface, tex, smokeTexture, sparkTexture } from './materials.js';
 import { Coins, JOLLY } from './jolly.js';
@@ -144,6 +144,9 @@ function beamMaterial(color) {
 function placeNear(obj, bx, bz, cx, cz, y = obj.position.y) {
   obj.position.set(bx + S * Math.round((cx - bx) / S), y, bz + S * Math.round((cz - bz) / S));
 }
+
+const CONTROLS = [['W S', 'Faster / slower'], ['A D', 'Turn left / right'], ['Space C', 'Climb / descend'], ['Drag', 'Look around'], ['Scroll', 'Zoom'],
+  ['V', "Fergs' eyes"], ['F', 'Autopilot to the nearest delivery'], ...COMMON_CONTROLS];
 
 export class Overworld {
   constructor(renderer, game) {
@@ -614,7 +617,7 @@ export class Overworld {
     });
   }
 
-  // After a crash: the same flight again, with what Fergs had when he took off (but never too little jollyness)
+  // After a crash: the same flight again, with what Fergs had when he took off (but never too little ammo)
   restart() {
     this.game.jolly = Math.max(this.entryJolly, JOLLY.start);
     this.game.coins = this.entryCoins;
@@ -708,6 +711,18 @@ export class Overworld {
     const far = this.targetDistance(b) > LAND_DIST, high = this.pos.y - b.ground > LAND_ALT;
     const near = `within ${LAND_DIST / 1000} km`, low = `below ${(Math.round((b.ground + LAND_ALT) * FT / 10) * 10).toLocaleString('en-US')} ft`;
     return far && high ? `Fly ${near} and ${low} to land` : far ? `Fly ${near} to land` : high ? `Descend ${low} to land` : 'Ready to land!';
+  }
+  // The delivery the sleigh is pointed at or coming up to, if any. The one from the frame before (`approach`)
+  // gets a little more room, so the message doesn't flicker
+  approaching() {
+    let best = null, least = Infinity;
+    for (const b of this.buttons) {
+      if (b.done) continue;
+      const a = Math.abs(this.targetAngle(b)), d = this.targetDistance(b), k = b === this.approach ? 1.25 : 1;
+      const pointed = a < 0.25 * k && d < 12000 * k, near = d < 4000 * k && a < 1.6 * k;
+      if ((pointed || near) && d < least) { least = d; best = b; }
+    }
+    return best;
   }
   nextTarget() {
     let best = null, bd = Infinity;
@@ -903,9 +918,9 @@ export class Overworld {
     if (k.down('KeyC') || k.down('ShiftLeft') || k.down('ShiftRight')) climb -= 1;
     if (k.justPressed('KeyV')) {
       this.firstPerson = !this.firstPerson;
-      ui.toast(this.firstPerson ? "👀 Fergs' eye view" : '🎥 Chase camera', 1200);
+      ui.toast(this.firstPerson ? "Fergs' eye view" : 'Chase camera', 1200);
     }
-    if (k.justPressed('KeyF') && this.focusTarget()) ui.toast('🧭 Autopilot engaged!', 1200);
+    if (k.justPressed('KeyF') && this.focusTarget()) ui.toast('Autopilot engaged!', 1200);
 
     if (this.autopilot) {
       if (turn !== 0 || k.down('KeyS') || climb !== 0) this.autopilot = null;
@@ -925,7 +940,7 @@ export class Overworld {
         this.speed += THREE.MathUtils.clamp(want - this.speed, -dt * 200, dt * 160);
         if (this.canLand(t)) {
           this.autopilot = null;
-          ui.toast('🎁 You have arrived!', 3000);
+          ui.toast('You have arrived!', 3000);
         }
       }
     }
@@ -978,13 +993,16 @@ export class Overworld {
       b.beam.material.uniforms.time.value = this.time;
       b.gift.rotation.y += dt * 0.6;
       const km = this.targetDistance(b) / 1000;
-      const txt = `${b.done ? '✓ ' : '🎁 '}${b.dest.title} · ${km < 10 ? km.toFixed(1) : Math.round(km)} km`;
+      const txt = `${b.dest.title} · ${b.done ? 'delivered · ' : ''}${km < 10 ? km.toFixed(1) : Math.round(km)} km`;
       if (txt !== b.lastText && this.time - (b.lastT || 0) > 0.25) { b.label.userData.setText(txt, '#ffffff'); b.lastText = txt; b.lastT = this.time; }
     }
     // --- something in the way within the next few seconds
     const warn = !this.autopilot && this.climbNeeded(0, this.speed * 5, 25) * this.speed > this.vs;
     const here = this.buttons.find((b) => !b.done && this.canLand(b));
-    ui.setPrompt(warn ? '⚠️ Pull up! Hold <kbd>Space</kbd> or turn away' : null);
+    const goal = warn || here ? null : this.approaching();
+    this.approach = goal;
+    if (goal) ui.setPrompt(`Fly ${this.targetDistance(goal) > LAND_DIST ? 'closer' : 'lower'} to land at <b>${goal.dest.title}</b>`, true);
+    else ui.setPrompt(warn ? 'Pull up! Hold <kbd>Space</kbd> or turn away' : null);
     ui.setLand(here ? here.dest.title : null, () => { audio.click(); this.game.enterLevel(here.dest.level); });
     // the voice always finishes, and repeats for as long as the warning lasts
     if (warn && this.time >= (this.nextCall || 0)) { const secs = audio.pullUp(); if (secs) this.nextCall = this.time + secs + 0.35; }
@@ -1035,7 +1053,7 @@ export class Overworld {
   updateHUD() {
     const delivered = this.game.delivered;
     const list = DESTINATIONS.map((d) => `<div class="delivery ${delivered.has(d.level) ? 'done' : ''}"><div class="dot"></div><span>${d.title}</span></div>`).join('');
-    ui.setTopLeft(`<h3>🎁 Presents to deliver (${delivered.size}/4)</h3>${list}`);
+    ui.setTopLeft(`<h3>Presents to deliver (${delivered.size}/4)</h3>${list}`);
     const w = WEATHER[this.region.weather];
     const hdg = ((-this.heading * 180 / Math.PI) % 360 + 360) % 360;
     const card = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(hdg / 45) % 8];
@@ -1045,18 +1063,18 @@ export class Overworld {
       const deg = -THREE.MathUtils.radToDeg(this.targetAngle(t));
       const km = this.targetDistance(t) / 1000;
       compass = `<div style="margin-top:8px">Next: <b>${t.dest.title}</b><br>
-        <span style="display:inline-block;font-size:24px;transform:rotate(${deg}deg)">⬆️</span> ${km.toFixed(1)} km · ${Math.round(km * 1000 / this.speed)} s
+        <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true" style="transform:rotate(${deg}deg)"><path d="M12 2l8 9h-5v11H9V11H4z"/></svg> ${km.toFixed(1)} km · ${Math.round(km * 1000 / this.speed)} s
         ${this.autopilot ? ' · <b style="color:#ffd76a">autopilot</b>' : ''}<br><span style="font-size:13px;opacity:0.85">${this.landingHint(t)}</span></div>`;
     }
     const agl = this.pos.y - Math.max(0, heightAt(this.pos.x, this.pos.z));
     ui.setStats(this.game, true);
-    ui.setTopRight(`<h3>🛷 Over ${this.region.name}</h3>
+    ui.setInfo('Flight', 'compass', `Over <b>${this.region.name}</b>
       <div class="flight"><span>ALT</span><b>${Math.round(this.pos.y * FT / 10) * 10 > 0 ? (Math.round(this.pos.y * FT / 10) * 10).toLocaleString('en-US') : 0} ft</b>
       <span>SPD</span><b>${Math.round(this.speed * 1.944)} kn</b>
       <span>HDG</span><b>${Math.round(hdg).toString().padStart(3, '0')}° ${card}</b>
       <span>AGL</span><b>${Math.round(agl * FT / 10) * 10 > 0 ? (Math.round(agl * FT / 10) * 10).toLocaleString('en-US') : 0} ft</b></div>
       ${w?.label || 'Calm night'}${compass}`);
-    ui.setBottom(`<kbd>W</kbd><kbd>S</kbd> throttle &nbsp; <kbd>A</kbd><kbd>D</kbd> bank &nbsp; <kbd>Space</kbd><kbd>C</kbd> climb / descend &nbsp; drag = look around &nbsp; scroll = zoom &nbsp; <kbd>V</kbd> Fergs' eyes &nbsp; <kbd>F</kbd> autopilot &nbsp; fly <b>close and low</b> over a red beacon to land`);
+    ui.setControls(CONTROLS);
   }
 
   exit() {

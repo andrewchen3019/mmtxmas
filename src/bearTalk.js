@@ -36,7 +36,7 @@ export class BearTalk {
     if (d > (radio ? 20 : 34)) return 0;
     const walls = l.wallsBetween(at, l.pos.clone().setY(l.pos.y + 0.6), 3), [through, cutoff] = WALLS[walls];
     const gain = through / (1 + Math.max(0, d - 3) * 0.1);
-    ui.setCaption(`${radio ? '📻 ' : ''}${name}${walls ? ' (muffled)' : ''}: “${text}”`, dur + 1.2);
+    ui.setCaption(`${radio ? '(radio) ' : ''}${name}${walls ? ' (muffled)' : ''}: “${text}”`, dur + 1.2);
     audio.bearVoice(id, { gain, at: () => this.mouth(b), cutoff, pitch, radio });
     return dur;
   }

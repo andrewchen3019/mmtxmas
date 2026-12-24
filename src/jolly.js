@@ -1,5 +1,5 @@
-// Fergs' two numbers. Health: Grinch guns drain it, potions restore it, and at 0 he dies. Jollyness:
-// the Jolly Blaster's ammunition, collected as Jolly coins. This file holds the rules, the coins and
+// Fergs' two numbers. Health: Grinch guns drain it, potions restore it, and at 0 he dies. Ammo (`jolly`):
+// shots for the Jolly Blaster, collected as Jolly coins, as many as he can find. This file holds the rules, the coins and
 // potions, the guns' bolts and their splashes.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -7,9 +7,8 @@ import { mat, glow } from './models.js';
 import { sparkTexture } from './materials.js';
 
 export const JOLLY = {
-  start: 100, max: 200,
-  coin: 5,        // gained per Jolly coin
-  shot: 2,        // spent per Jolly Blaster shot
+  start: 50,      // shots
+  coin: 3,        // shots gained per Jolly coin
   bearHits: 5,    // Jolly Blaster hits it takes to defeat a bear
   bearCoins: 5,   // coins a defeated bear drops: the shots it took and then some
 };
