@@ -80,7 +80,6 @@ export default {
   resident: 'pika',
   title: "Pika's Castle",
   briefing: "Go up the switchbacks to find Pika's Castle. Then go up to the 2nd floor to find the Christmas Tree.",
-  success: "Pika has a present under the tree in the blue bedroom, and there is a trail of tiny frog footprints in the snow outside.",
   spawn: [0, 84, Math.PI],
   bounds: [-75, -78, 75, 92],
   coinRoute: [[-1, -14], [-8.9, -27.3], [23.6, -26.5]], // up the trail to the forecourt, the kitchen court and the south lawn

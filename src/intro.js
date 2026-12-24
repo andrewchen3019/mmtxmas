@@ -44,8 +44,8 @@ const SHOTS = {
 const V = (a) => new THREE.Vector3(...a);
 const smooth = (x) => { x = THREE.MathUtils.clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const seeded = (seed) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-function box(w, h, d, m, x = 0, y = 0, z = 0) { return put(new THREE.BoxGeometry(w, h, d), m, x, y, z); }
-function put(geo, m, x = 0, y = 0, z = 0) {
+export function box(w, h, d, m, x = 0, y = 0, z = 0) { return put(new THREE.BoxGeometry(w, h, d), m, x, y, z); }
+export function put(geo, m, x = 0, y = 0, z = 0) {
   const o = new THREE.Mesh(geo, m);
   o.position.set(x, y, z);
   o.castShadow = o.receiveShadow = true;
@@ -64,7 +64,7 @@ function canvasTexture(w, h, draw) {
 const screenMat = (map, k = 1, extra = {}) => new THREE.MeshBasicMaterial({ map, color: new THREE.Color(k, k, k), fog: false, ...extra });
 
 // A sagging evergreen rope with coloured bulbs, through the given points
-function garland(points, { sag = 0.16, bulbs = ['#ff3b30', '#ffc83a', '#3fd06a', '#4aa8ff'], leaf = '#1f5a2c', thick = 0.075 } = {}) {
+export function garland(points, { sag = 0.16, bulbs = ['#ff3b30', '#ffc83a', '#3fd06a', '#4aa8ff'], leaf = '#1f5a2c', thick = 0.075 } = {}) {
   const g = new THREE.Group(), rnd = seeded(points.length * 77 + 5), at = [];
   for (let i = 0; i + 1 < points.length; i++) {
     const a = V(points[i]), b = V(points[i + 1]), n = Math.ceil(a.distanceTo(b) / 0.05);
@@ -88,7 +88,7 @@ function garland(points, { sag = 0.16, bulbs = ['#ff3b30', '#ffc83a', '#3fd06a',
   return g;
 }
 
-function candyCane(h, a = '#d81f2a', b = '#fff6e8') {
+export function candyCane(h, a = '#d81f2a', b = '#fff6e8') {
   const g = new THREE.Group(), r = h * 0.14, straight = h - r;
   const curve = new THREE.CatmullRomCurve3([...Array.from({ length: 6 }, (_, i) => V([0, straight * i / 5, 0])), ...Array.from({ length: 8 }, (_, i) => { const q = (i + 1) / 8 * Math.PI * 1.1; return V([r - Math.cos(q) * r, straight + Math.sin(q) * r, 0]); })]);
   const geo = new THREE.TubeGeometry(curve, 90, h * 0.035, 14), uv = geo.attributes.uv, col = [];
@@ -108,7 +108,7 @@ function stocking(m, trim) {
   return g;
 }
 
-function snowfall(count, size, [w, h, d], speed) {
+export function snowfall(count, size, [w, h, d], speed) {
   const p = new Float32Array(count * 3), rnd = seeded(91);
   for (let i = 0; i < count; i++) p.set([(rnd() - 0.5) * w, rnd() * h, (rnd() - 0.5) * d], i * 3);
   const g = new THREE.BufferGeometry();
@@ -122,14 +122,31 @@ function snowfall(count, size, [w, h, d], speed) {
   return o;
 }
 
-function spot(scene, colour, power, at, target, { angle = 0.6, shadow = false, distance = 0 } = {}) {
+// Paper falling over a floor of w x d metres, once, or for ever if `again`
+export function confetti(count, w, d, again = false) {
+  const paper = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.035, 0.055), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.5, emissive: '#ffffff', emissiveIntensity: 0.05 }), count);
+  const rnd = seeded(3), o = new THREE.Object3D(), bits = Array.from({ length: count }, () => ({ x: (rnd() - 0.5) * w, z: (rnd() - 0.5) * d, y: 3.4 + rnd() * 2.6, v: 0.8 + rnd() * 0.5, a: rnd() * 6 }));
+  bits.forEach((_, i) => paper.setColorAt(i, new THREE.Color(['#d81f2a', '#1f8a42', '#ffc83a', '#ffffff'][i % 4])));
+  paper.frustumCulled = false;
+  paper.userData.update = (t, dt) => {
+    bits.forEach((b, i) => {
+      b.y -= dt * b.v; b.a += dt * 5;
+      if (again && b.y < 0) b.y += 6;
+      o.position.set(b.x + Math.sin(b.a * 0.5) * 0.1, b.y, b.z); o.rotation.set(b.a, b.a * 0.7, 0); o.updateMatrix(); paper.setMatrixAt(i, o.matrix);
+    });
+    paper.instanceMatrix.needsUpdate = true;
+  };
+  return paper;
+}
+
+export function spot(scene, colour, power, at, target, { angle = 0.6, shadow = false, distance = 0 } = {}) {
   const l = new THREE.SpotLight(colour, power, distance, angle, 0.7, 1.6);
   l.position.set(...at); l.target.position.set(...target);
   if (shadow) { l.castShadow = true; l.shadow.mapSize.set(2048, 2048); l.shadow.bias = -0.0006; l.shadow.normalBias = 0.03; l.shadow.radius = 4; l.shadow.camera.near = 0.5; }
   scene.add(l, l.target);
   return l;
 }
-function lamp(scene, colour, power, at, distance = 8) { const l = new THREE.PointLight(colour, power, distance, 1.8); l.position.set(...at); scene.add(l); return l; }
+export function lamp(scene, colour, power, at, distance = 8) { const l = new THREE.PointLight(colour, power, distance, 1.8); l.position.set(...at); scene.add(l); return l; }
 
 // ---------------------------------------------------------------- the TV cards
 function cover(g, img, x, y, w, h) {
@@ -268,10 +285,7 @@ function buildBooth(renderer) {
   const pl = potionLook(); prop('potion', put(pl.geo, pl.mats), [-0.98, 1.85, 0.75], 0.2);
   const gift = makePresent(0.44, 0); gift.rotation.y = 0.5; prop('present', gift, [-2.3, 0.02, -0.8], 1);
   // confetti for the send-off
-  const N = 220, paper = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.035, 0.055), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.5, emissive: '#ffffff', emissiveIntensity: 0.05 }), N);
-  const rnd = seeded(3), bits = Array.from({ length: N }, () => ({ x: (rnd() - 0.5) * 4.5, z: -0.8 + rnd() * 3, y: 3.4 + rnd() * 2.6, v: 0.8 + rnd() * 0.5, a: rnd() * 6 }));
-  bits.forEach((_, i) => paper.setColorAt(i, new THREE.Color(['#d81f2a', '#1f8a42', '#ffc83a', '#ffffff'][i % 4])));
-  paper.visible = false; paper.frustumCulled = false; scene.add(paper);
+  const paper = confetti(220, 4.5, 3); paper.position.z = 0.7; paper.visible = false; scene.add(paper);
 
   mergeStatic(still);
   scene.environment = roomLight(renderer); scene.environmentIntensity = 0.3;
@@ -282,7 +296,6 @@ function buildBooth(renderer) {
   spot(scene, '#ffd6a0', 26, [-1.4, 3.2, 1], [-2.6, 0.6, -1.8], { angle: 0.75 });
   lamp(scene, '#ffb060', 3.5, [-2.2, 1.6, -0.9], 5); lamp(scene, '#ff6a50', 2, [win.x, 2.9, Z + 0.5], 3); lamp(scene, '#ffb070', 5, [3, 2.6, -1], 6);
 
-  const d = new THREE.Object3D();
   return {
     scene, exposure: 1.05, bear,
     set(beat) {
@@ -302,15 +315,12 @@ function buildBooth(renderer) {
         if (n === 'present') p.g.position.y = p.y + (1 - smooth(p.k)) * 0.9;
         else { p.g.position.y = p.y + Math.sin(t * 2.2) * 0.03; p.g.rotation.y = n === 'blaster' ? Math.sin(t * 1.4) * 0.35 : Math.sin(t * 1.8) * 0.8; }
       }
-      if (paper.visible) bits.forEach((b, i) => {
-        b.y -= dt * b.v; b.a += dt * 5;
-        d.position.set(b.x + Math.sin(b.a * 0.5) * 0.1, b.y, b.z); d.rotation.set(b.a, b.a * 0.7, 0); d.updateMatrix(); paper.setMatrixAt(i, d.matrix); paper.instanceMatrix.needsUpdate = true;
-      });
+      if (paper.visible) paper.userData.update(t, dt);
     },
   };
 }
 let room = null;
-function roomLight(renderer) {
+export function roomLight(renderer) {
   if (!room) { const pm = new THREE.PMREMGenerator(renderer); room = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose(); }
   return room;
 }

@@ -7,6 +7,7 @@ import { Overworld, DESTINATIONS, loadWorld } from './overworld.js';
 import { Level } from './level.js';
 import { JOLLY, HEALTH } from './jolly.js';
 import { Intro, loadIntro } from './intro.js';
+import { Ending, loadEnding } from './ending.js';
 import { loadPlush } from './plush.js';
 import { RESIDENTS } from './residents.js';
 import { LEVELS } from './levels/index.js';
@@ -34,13 +35,10 @@ const game = {
   mode: null,       // active Overworld or Level
   overworld: null,
   delivered: new Set(),
+  finished: false,   // the ending has been seen: every place is open to explore, without bears
   health: HEALTH.max, // full again in every scene
   potions: 0,        // health potions Fergs carries, from scene to scene
   jolly: JOLLY.start, // the Jolly Blaster's ammunition, carried between the sleigh and the scenes
-  coins: 0,
-  bearsBeaten: 0,
-  deaths: 0,
-  startTime: 0,
   paused: true,
 
   // The home screen: Fergs on his sleigh in the night sky, the title and the start button
@@ -86,7 +84,6 @@ const game = {
     this.mode = this.overworld;
     this.overworld.enter(this.delivered);
     this.paused = false;
-    this.startTime = performance.now();
   },
 
   // Fade out, build the scene, then play a short establishing shot with an info card
@@ -108,9 +105,9 @@ const game = {
     ui.cinema(true);
     ui.infoBox({
       title: def.title,
-      body: def.briefing,
+      body: this.finished ? '' : def.briefing,
       buttons: [
-        { label: 'Start sneaking', onClick: () => this.startLevel(lvl) },
+        { label: this.finished ? 'Explore' : 'Start sneaking', onClick: () => this.startLevel(lvl) },
         { label: 'Back to the sleigh', secondary: true, onClick: () => this.backToOverworld() },
       ],
     });
@@ -144,14 +141,13 @@ const game = {
     const lvl = this.mode;
     this.paused = true;
     if (document.pointerLockElement) document.exitPointerLock();
-    ui.overlay('Leave this place?', '<p>Fly back to the sleigh? You can come back any time: the tree stays where it is.</p>', [
-      { label: 'Keep sneaking', onClick: () => { ui.hideOverlay(); this.paused = false; } },
+    ui.overlay('Leave this place?', '<p>Fly back to the sleigh?</p>', [
+      { label: this.finished ? 'Keep exploring' : 'Keep sneaking', onClick: () => { ui.hideOverlay(); this.paused = false; } },
       { label: 'Back to the sleigh', secondary: true, onClick: () => this.backToOverworld() },
     ]);
   },
 
   collectCoin() {
-    this.coins++;
     this.jolly += JOLLY.coin;
     audio.coin();
   },
@@ -159,13 +155,10 @@ const game = {
   // Fergs touched lava, ran out of health or crashed the sleigh: the only way on is to start the scene (or flight) again
   died(m, cause) {
     const flying = m === this.overworld;
-    this.deaths++;
     this.paused = true;
     const why = cause === 'lava' ? 'Mini Fergs touched the lava and was vaporized.'
-      : cause === 'crash' ? `The Mew Mew sleigh crashed and exploded, with Mini Fergs on board.</p>
-        <p>Tip: watch out for mountains, and climb with <kbd>Space</kbd> when you see the warning.`
-      : `The bears' Grinch guns drained all of Mini Fergs' health.</p>
-        <p>Tip: collect health potions, take cover behind walls, and shoot back before you are surrounded.`;
+      : cause === 'crash' ? 'The Mew Mew sleigh crashed and exploded, with Mini Fergs on board.'
+      : "The bears' Grinch guns drained all of Mini Fergs' health.";
     audio.funeral();
     ui.overlay('YOU DIED', `<img id="portrait" src="${PORTRAIT}" alt="In loving memory of Mini Fergs"><p>${why}</p>`, [
       { label: flying ? 'Restart the flight' : 'Restart the scene', onClick: () => {
@@ -179,29 +172,30 @@ const game = {
     this.delivered.add(id);
     this.paused = true;
     const all = this.delivered.size === DESTINATIONS.length;
-    const left = DESTINATIONS.filter((d) => !this.delivered.has(d.level)).map((d) => d.title);
-    ui.overlay('Present delivered!', `<p>${LEVELS[id].success}</p>
-      <p>${all ? '<b>That was the last present!</b>' : `Still to visit: <b>${left.join(', ')}</b>`}</p>`, [
+    ui.overlay('Present delivered!', '', [
       { label: all ? 'See the ending' : 'Back to the sleigh', onClick: () => (all ? this.ending() : this.backToOverworld(id)) },
     ]);
   },
 
-  ending() {
-    if (this.mode && this.mode !== this.overworld) this.mode.exit();
-    this.mode = this.overworld;
-    this.overworld.enter(this.delivered);
+  // Everybody celebrates round the Christmas tree
+  async ending() {
+    if (this.entering) return;
+    this.entering = this.finished = true;
+    await ui.fade(true, 500);
+    ui.hideOverlay();
+    try {
+      await loadEnding();
+      this.mode.exit();
+      this.mode = new Ending(renderer);
+    } catch (e) {
+      console.error('The ending could not be shown:', e);
+      if (this.mode !== this.overworld) this.backToOverworld();
+    }
+    ui.showHUD(false);
+    ui.ending({ onAgain: () => location.reload(), onFly: () => { ui.ending(null); this.backToOverworld(); } });
     this.paused = false;
-    const mins = Math.round((performance.now() - this.startTime) / 60000);
-    audio.success();
-    ui.overlay('Merry Christmas, Animal Land!', `
-      <p>Every present has been delivered! Mew Mew Tower, Duke University, Big Lion's Volcano and
-      Pika's Castle will all wake up to a surprise under their Christmas trees.</p>
-      <p>The bear security guards never figured out who did it…</p>
-      <p>Mini Fergs flies the Mew Mew sleigh home across the starry sky.</p>
-      <p style="margin-top:14px">Time: <b>${mins} min</b> &nbsp; Jolly coins: <b>${this.coins}</b> &nbsp; Bears defeated: <b>${this.bearsBeaten}</b> &nbsp; Deaths: <b>${this.deaths}</b></p>`, [
-      { label: 'Keep flying around', onClick: () => ui.hideOverlay() },
-      { label: 'Play again', secondary: true, onClick: () => location.reload() },
-    ]);
+    this.entering = false;
+    ui.fade(false, 1200);
   },
 };
 

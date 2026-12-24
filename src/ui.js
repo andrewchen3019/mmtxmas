@@ -4,10 +4,9 @@ import { JOLLY, HEALTH } from './jolly.js';
 const $ = (id) => document.getElementById(id);
 
 // keys that work on the sleigh and on foot
-export const COMMON_CONTROLS = [['P', 'Music on / off'], ['N B', 'Next / previous song'], ['M', 'Mute'], ['G', 'Graphics quality'], ['I', 'Show / hide the info'], ['H', 'Show / hide the controls']];
+export const COMMON_CONTROLS = [['P', 'Music on / off'], ['N B', 'Next / previous song'], ['M', 'Mute'], ['G', 'Graphics quality'], ['H', 'Show / hide the controls']];
 const ICONS = {
   compass: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
-  paw: '<ellipse cx="12" cy="16" rx="4.5" ry="3.7"/><circle cx="5.5" cy="11" r="1.8"/><circle cx="9.5" cy="6.8" r="1.8"/><circle cx="14.5" cy="6.8" r="1.8"/><circle cx="18.5" cy="11" r="1.8"/>',
 };
 // A panel that is an icon and a word until it is opened
 const fold = (id) => { const open = $(id).classList.toggle('open'); $(id).querySelector('button').setAttribute('aria-expanded', open); };
@@ -22,8 +21,10 @@ document.addEventListener('pointerlockchange', () => $('hud').classList.toggle('
 export const ui = {
   showHUD(on) { $('hud').classList.toggle('hidden', !on); },
   setTopLeft(html) { $('hud-top-left').innerHTML = html; },
-  // The panel in the upper right corner: its word, its icon and what it shows when it is open
+  // The panel in the upper right corner: its word, its icon and what it shows when it is open; null hides it
   setInfo(word, icon, html) {
+    $('hud-info').classList.toggle('hidden', !word);
+    if (!word) return;
     if (this._info !== word) { this._info = word; $('info-word').textContent = word; $('info-icon').innerHTML = ICONS[icon]; }
     $('info-body').innerHTML = html;
   },
@@ -51,18 +52,19 @@ export const ui = {
     if (b.textContent !== text) b.textContent = text;
     b.onclick = onClick;
   },
-  // health, ammo and what Fergs carries; null hides it. On the sleigh there are no guns to hurt him: no health
+  // health, jollyness and what Fergs carries; null hides it. On the sleigh there are no guns to hurt him: no health
   setStats(g, sleigh = false) {
     const key = g ? [g.health, g.jolly, g.potions, sleigh].join() : '';
     if (key === this._stats) return;
     this._stats = key;
     $('stats').classList.toggle('hidden', !g);
+    $('stats').classList.toggle('small', sleigh);
     if (!g) return;
     $('health').classList.toggle('hidden', sleigh);
     $('health-num').textContent = `Health ${g.health}`;
     $('health-bar').style.width = `${(g.health / HEALTH.max) * 100}%`;
     $('potions').textContent = `Potions ${g.potions}`;
-    $('ammo').textContent = g.jolly;
+    $('jolly-num').textContent = g.jolly;
     $('stats').classList.toggle('low', !sleigh && g.health < 30);
     $('jolly').classList.toggle('empty', g.jolly < JOLLY.bearHits);
   },
@@ -73,15 +75,6 @@ export const ui = {
   },
   // aiming mark: null hides it, true when locked on to a bear
   setCrosshair(on) { const c = $('crosshair'); c.classList.toggle('hidden', on === null); c.classList.toggle('lock', !!on); },
-  // what a bear is saying; null clears it
-  setCaption(text, secs = 0) {
-    const c = $('caption');
-    clearTimeout(this._capTimer);
-    c.classList.toggle('on', !!text);
-    if (!text) return;
-    c.textContent = text;
-    this._capTimer = setTimeout(() => c.classList.remove('on'), secs * 1000);
-  },
   setAlert(level) { $('alert-vignette').style.opacity = String(level); },
   toast(html, ms = 2000) {
     const t = $('toast');
@@ -113,6 +106,13 @@ export const ui = {
     $('home').classList.toggle('hidden', !onStart);
     $('home-start').onclick = onStart;
     if (onStart) $('home-start').focus({ preventScroll: true });
+  },
+  // The title and buttons over the ending; null takes them away
+  ending(o) {
+    $('ending').classList.toggle('hidden', !o);
+    if (!o) return;
+    $('ending-again').onclick = o.onAgain;
+    $('ending-fly').onclick = o.onFly;
   },
   // Cinematic letterbox bars for establishing shots
   cinema(on) { $('cine').classList.toggle('on', on); },

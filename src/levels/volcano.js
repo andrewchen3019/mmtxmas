@@ -152,7 +152,6 @@ export default {
   resident: 'biglion',
   title: "Big Lion's Volcano Observatory",
   briefing: 'The Christmas Tree is in the Volcano Observatory.',
-  success: 'Big Lion has a present under the tree in the observatory, right next to the seismographs. Toasty!',
   spawn: [0, 74, Math.PI],
   bounds: [-84, -84, 84, 84],
   coinRoute: [[OBS.x - 12, OBS.z + 3.5], [-26, -6], [24, -14]], // round the observatory and out to the lonely ridges

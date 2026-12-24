@@ -24,13 +24,13 @@ the lines out until there are recordings of them (see `src/voices/README.md`).
 
 ## How to play
 
-**Health and ammo**
+**Health and jollyness**
 
 Health keeps Fergs alive. It is full (100) at the start of every scene. At 0 he dies and the scene starts again.
-Ammo is the number of shots left in the Jolly Blaster. It starts at 50, has no upper limit, and carries over between the
+Jollyness is the number of shots left in the Jolly Blaster. It starts at 50, has no upper limit, and carries over between the
 sleigh and the scenes. With none left the gun won't fire.
 
-| What happens | Health | Ammo |
+| What happens | Health | Jollyness |
 | --- | --- | --- |
 | Get hit by a bolt from a Grinch gun (bears fire bursts of three) | −3 | |
 | Stand within reach of a bear | −3 a second | |
@@ -42,7 +42,7 @@ Health potions are stored when you pick them up, and one is used by itself whene
 carry over between scenes. Some lie around in every scene, and the last bear of each squad drops one. Every
 defeated bear drops 5 coins. Five hits with the Jolly Blaster defeat a bear.
 
-Restarting a scene gives back the potions, coins and ammo Fergs arrived with (at least 50 ammo). The
+Restarting a scene gives back the potions and jollyness Fergs arrived with (at least 50). The
 numbers are in `JOLLY` and `HEALTH` at the top of `src/jolly.js`.
 
 **On the sleigh (overworld)**
@@ -53,15 +53,15 @@ numbers are in `JOLLY` and `HEALTH` at the top of `src/jolly.js`.
 | `A` / `D` | Bank left / right to turn |
 | `Space` / `C` | Climb / descend |
 | Mouse drag | Look around 360°. Scroll to zoom |
-| `I` / `H` | Open the info / controls panel (or click it). These work on foot too |
+| `I` / `H` | Open the flight info / controls panel (or click it). `H` works on foot too |
 | `V` | Switch to Fergs' own eyes |
-| `F` | Autopilot to the nearest delivery, down to where Fergs can land |
-| **LAND AT…** button | Land and start that delivery. It appears within 2 km of a red beacon and less than 4,000 ft above it |
+| `F` | Autopilot to the nearest place |
+| **LAND AT…** button | Land and start that delivery. It appears within 2 km of a red beacon, at any height |
 
 The sleigh flies like a plane, about 7,500 ft above Animal Land, and the HUD shows altitude,
 airspeed and heading. It can crash: fly into a mountain, the ground, the sea or a building and it explodes with
-Mini Fergs on board. The "You Died" screen makes you restart the flight, with the coins and ammo he took off with
-(at least 50 ammo); presents already delivered stay delivered. A warning shows, and a cockpit voice calls "PULL UP", when something is in the way,
+Mini Fergs on board. The "You Died" screen makes you restart the flight, with the jollyness he took off with
+(at least 50); presents already delivered stay delivered. A warning shows, and a cockpit voice calls "PULL UP", when something is in the way,
 and the autopilot steers over the mountains by itself. Below is a satellite-style view of a snowy winter landscape at night: city
 and town lights, roads, forests, farmland, frozen lakes and seas with pack ice, the Frostpaw
 mountains and the glowing lava of Big Lion's Volcano, all stretching to a flat, hazy horizon. The
@@ -100,8 +100,8 @@ Christmas tree is. Press **Start sneaking** when you're ready.
   further once they are alerted. A squad shares what it knows: if one spots you (`!`), all of them come.
 - They hear your Jolly Blaster, and walls muffle it. Squads in earshot come to look (`?`), and a bear that is hit or
   narrowly missed knows where the shot came from.
-- A squad that finds you calls for help on the radio, and the nearest other squad comes. The captions show what
-  the bears are saying; (radio) marks the radio. What they say is always true: listen for whether they see you, are
+- A squad that finds you calls for help on the radio, and the nearest other squad comes. What
+  the bears say is always true: listen for whether they see you, are
   still looking, or have given up.
 - Up close they side-step while firing bursts. Bears run faster than Fergs, but a hit makes them reel for a
   moment. Walls, rocks and trees stop their bolts. If they lose sight of you they search for about
@@ -174,7 +174,9 @@ metal, gravel) for Fergs and for the bears; cars, owls, wolves, the Chapel bell,
 gunfire are heard from where they are, duller with distance and through walls; and every kind of room rings in its
 own way and shuts out the weather. It is best with headphones.
 
-Deliver all four presents to finish the game.
+Deliver all four presents to finish the game. In the ending everybody, Gogo and his Bear Soldiers included, celebrates
+round a Christmas tree in the snow. After it, choose **Keep exploring** to fly on: you can land at any of the four places
+and look around, with no bears and the presents already under the trees.
 
 > **Testing note:** set `BEARS_ENABLED = false` near the top of `src/level.js` to play without guards.
 
@@ -191,8 +193,9 @@ to the URL.
 
 ```
 public/models/      Mini Fergs and the Mew Mew sleigh (converted from the original .blend files to .glb)
-src/main.js         Game flow: title, overworld, levels, health and ammo, deaths, deliveries, ending
+src/main.js         Game flow: title, overworld, levels, health and jollyness, deaths, deliveries, ending
 src/intro.js        The intro: the broadcasting booth, Gogo's lair, camera moves and playback
+src/ending.js       The ending: everybody round the Christmas tree
 src/introLines.js   The intro's script
 src/plush.js        Brown Bear, Gogo and the residents by the trees: loads them, draws their fur and animates them
 src/residents.js    Who waits by the tree in each place, and what they say
@@ -204,7 +207,7 @@ src/worlddata.js    Overworld layout (destinations, city grid, campus, towns), g
 src/level.js        Stealth engine: player controller, collisions, bear AI and path-finding, camera, HUD
 src/tracks.js       Footprints of Fergs and the bears, paths through snowbanks, and the snow that feet kick up
 src/drifts.js       The ploughed snowbanks
-src/jolly.js        Health and ammo rules, coins, potions, the Jolly Blaster, and the bolts both guns fire
+src/jolly.js        Health and jollyness rules, coins, potions, the Jolly Blaster, and the bolts both guns fire
 src/bearTalk.js     When the bears talk to each other and over the radio
 src/bearLines.js    What they say
 src/voiceFx.js      Makes Gogo's voice deeper and puts Brown Bear on a microphone

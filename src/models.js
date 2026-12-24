@@ -479,6 +479,7 @@ export function makeFergs(h = 1) {
     if (!key || limbs[key]) continue;
     const pivot = new THREE.Group();
     const c = b.getCenter(new THREE.Vector3());
+    if (key.startsWith('arm')) c.x = side === 'L' ? b.min.x + (b.max.x - b.min.x) * 0.08 : b.max.x - (b.max.x - b.min.x) * 0.08; // the shoulder
     pivot.position.set(c.x, b.max.y - (b.max.y - b.min.y) * 0.12, c.z);
     root.add(pivot);
     pivot.attach(m);

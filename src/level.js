@@ -14,7 +14,7 @@ import { Tracks, FOOT } from './tracks.js';
 import { Burn } from './burn.js';
 import { RESIDENTS } from './residents.js';
 import { makePlush, animateResident, thinPlush, plushReady } from './plush.js';
-import { BearTalk, CALLSIGNS } from './bearTalk.js';
+import { BearTalk } from './bearTalk.js';
 import { JOLLY, HEALTH, Coins, potionLook, Bolts, makeJollyBlaster, strike } from './jolly.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -61,15 +61,17 @@ const FAN = [0.05, 0.1, 0.16, 0.23, 0.31, 0.4, 0.5, 0.62, 0.76, 0.92, 1.1, 1.3, 
 
 const CONTROLS = [['W A S D', 'Move'], ['Mouse', 'Look (click to lock, Esc to free)'], ['Click / F', 'Fire the Jolly Blaster'], ['Shift', 'Sneak, hide in bushes'], ['Space', 'Jump'],
   ['E', 'Place the present, open doors, use elevators'], ['Q', 'Back to the sleigh'], ...COMMON_CONTROLS];
+const EXPLORING = CONTROLS.map(([key, what]) => [key, key === 'E' ? 'Open doors, use elevators' : key === 'Shift' ? 'Sneak' : what]);
 
 export class Level {
   constructor(renderer, game, def) {
     this.renderer = renderer;
     this.game = game;
     this.def = def;
+    this.exploring = game.finished; // after the ending: no bears, and the presents are under the tree
     this.ear = new THREE.Vector3(); // where the listener is
     this.camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.05, 900);
-    this.entryJolly = game.jolly; this.entryCoins = game.coins; this.entryPotions = game.potions; // what a restart goes back to
+    this.entryJolly = game.jolly; this.entryPotions = game.potions; // what a restart goes back to
     this.load();
     const pp = this.cfg.post || {};
     this.pipeline = new Pipeline(renderer, this.scene, this.camera, { exposure: this.cfg.exposure ?? 1.0, ...pp });
@@ -147,7 +149,7 @@ export class Level {
 
     // bears
     const survey = this.survey();
-    this.bears = (BEARS_ENABLED && survey ? [...B.patrols, ...this.extraPatrols(survey)] : []).flatMap((path, squad) => Array.from({ length: path.size }, (_, rank) => ({ path, squad, rank }))).map(({ path, squad, rank }, i) => {
+    this.bears = (BEARS_ENABLED && !this.exploring && survey ? [...B.patrols, ...this.extraPatrols(survey)] : []).flatMap((path, squad) => Array.from({ length: path.size }, (_, rank) => ({ path, squad, rank }))).map(({ path, squad, rank }, i) => {
       const mesh = makeBearGuard();
       mesh.rotation.order = 'YXZ';
       s.add(mesh);
@@ -173,7 +175,7 @@ export class Level {
           homes.push(home);
         }
       }
-      const g = { bears, floor, home, callsign: CALLSIGNS[k % CALLSIGNS.length], roam: [home, ...beat, ...(floor === null ? this.roam.filter((p) => Math.hypot(p.x - home.x, p.z - home.z) < 20 && sideOf(p) === sideOf(home)).slice(0, 40) : [])] };
+      const g = { bears, floor, home, roam: [home, ...beat, ...(floor === null ? this.roam.filter((p) => Math.hypot(p.x - home.x, p.z - home.z) < 20 && sideOf(p) === sideOf(home)).slice(0, 40) : [])] };
       for (const b of bears) b.g = g;
       return g;
     });
@@ -268,8 +270,9 @@ export class Level {
     this.tracks?.clear();
     this.standOn = null;
     for (const m of this.movers) m.reset?.(this);
-    this.carry.visible = true;
+    this.carry.visible = !this.exploring;
     if (this.underTree) { this.scene.remove(this.underTree); this.underTree = null; }
+    if (this.exploring) this.layPresents();
 
     for (const g of this.squads) Object.assign(g, { alert: 0, goal: null, lastSeen: null, wait: 0, chatter: 10 + Math.random() * 20 });
     this.talk.reset();
@@ -615,7 +618,6 @@ export class Level {
     this.time = 0;
   }
   exit() {
-    ui.setCaption(null);
     if (this.thanks) { audio.hush(); ui.speech(null); ui.cinema(false); }
     this.pipeline?.destroy();
     this.pipeline = null;
@@ -745,7 +747,6 @@ export class Level {
     const accel = onIce ? 1.6 : this.onGround ? 14 : 5;
     this.vel.x += (want.x - this.vel.x) * Math.min(1, accel * dt);
     this.vel.z += (want.z - this.vel.z) * Math.min(1, accel * dt);
-    this.iceNow = onIce;
 
     if (want.lengthSq() > 0.01) {
       const targetYaw = Math.atan2(want.x, want.z);
@@ -845,7 +846,7 @@ export class Level {
     this.pendingHurt = null;
     if (hz && this.hurtTimer <= 0) {
       audio.hurt();
-      ui.toast(hz === 'fall' ? 'Whoops! Fergs slipped and fell… Back to the checkpoint.' : 'Ouch! That was a long fall. Careful climbing!', 2200);
+      ui.toast(hz === 'fall' ? 'Whoops!' : 'Ouch!', 2200);
       this.pos.copy(this.respawn);
       this.fallFrom = this.pos.y;
       this.vel.set(0, 0, 0);
@@ -872,7 +873,7 @@ export class Level {
 
     // place the present
     const dTree = Math.hypot(this.pos.x - this.treePos.x, this.pos.z - this.treePos.z);
-    if (dTree < 2.3 && Math.abs(this.pos.y - this.treePos.y) < 1.5
+    if (!this.exploring && dTree < 2.3 && Math.abs(this.pos.y - this.treePos.y) < 1.5
       && !this.wallsBetween(this.pos.clone().setY(this.pos.y + 0.6), this.treePos.clone().setY(this.treePos.y + 0.8), 1)) { // not from the room next door
       ui.setPrompt('Press <kbd>E</kbd> to place the present under the tree!');
       if (k.justPressed('KeyE')) this.placePresent();
@@ -974,6 +975,13 @@ export class Level {
     this.state = 'won';
     ui.setPrompt(null);
     this.carry.visible = false;
+    this.layPresents();
+    audio.success();
+    this.fergs.rotation.y = Math.atan2(this.treePos.x - this.pos.x, this.treePos.z - this.pos.z);
+    if (document.pointerLockElement) document.exitPointerLock();
+    this.thanks = { t: 0, cut: false, line: null };
+  }
+  layPresents() {
     const g = new THREE.Group();
     for (let i = 0; i < 4; i++) {
       const p = makePresent(0.3 + (i % 2) * 0.1, i + 1);
@@ -985,10 +993,6 @@ export class Level {
     g.position.copy(this.treePos);
     this.scene.add(g);
     this.underTree = g;
-    audio.success();
-    this.fergs.rotation.y = Math.atan2(this.treePos.x - this.pos.x, this.treePos.z - this.pos.z);
-    if (document.pointerLockElement) document.exitPointerLock();
-    this.thanks = { t: 0, cut: false, line: null };
   }
 
   // ------------------------------------------------------------ whoever waits next to the tree
@@ -1130,7 +1134,7 @@ export class Level {
     if (was || this.time < b.voiceT) return;
     b.voiceT = this.time + 7;
     if (!calm) { this.talk.line(b, 'contact'); return; }
-    if (!this.anyChasing) { audio.alarm(b.pos.clone().setY(b.pos.y + 1.5)); ui.toast('SPOTTED! Take cover or shoot back!', 1600); }
+    if (!this.anyChasing) { audio.alarm(b.pos.clone().setY(b.pos.y + 1.5)); }
     this.talk.contact(b);
   }
   // Calm squads roam round their beat, somewhere new every so often; alerted ones search where Fergs was last
@@ -1488,12 +1492,10 @@ export class Level {
     if (document.pointerLockElement) document.exitPointerLock();
     this.game.died(this, 'grinch');
   }
-  // start the scene again in full health, with what Fergs had when he arrived (but never too little ammo)
+  // start the scene again in full health, with what Fergs had when he arrived (but never too little jollyness)
   restart() {
     this.game.jolly = Math.max(this.entryJolly, JOLLY.start);
-    this.game.coins = this.entryCoins;
     this.game.potions = this.entryPotions;
-    this.game.bearsBeaten -= this.bears.filter((b) => b.hp <= 0).length;
     this.reset();
   }
 
@@ -1547,7 +1549,7 @@ export class Level {
       if (this.game.jolly < 1) {
         this.reload = 0.6;
         audio.noJolly();
-        ui.toast('Out of ammo! Collect Jolly coins.', 1200);
+        ui.toast('Out of jollyness!', 1200);
       } else {
         this.game.jolly--;
         this.firedT = 0.45;
@@ -1591,11 +1593,10 @@ export class Level {
     b.bar.visible = true;
     b.bar.userData.set(b.hp / JOLLY.bearHits);
     if (b.hp <= 0) {
-      this.game.bearsBeaten++;
       b.seen = false;
       b.bar.visible = b.mesh.userData.icon.visible = false;
       audio.bearDown(b.pos.clone().setY(b.pos.y + 1));
-      ui.toast('Bear defeated!', 1300);
+      if (this.bears.every((o) => o.hp <= 0)) ui.toast('All bears defeated!', 2500);
       this.bolts.splash('jolly', b.pos.clone().setY(b.pos.y + 1), 40, 4);
       this.dropCoins(b);
       this.talk.line(b, 'down', true);
@@ -1815,22 +1816,21 @@ export class Level {
   }
 
   // ------------------------------------------------------------ HUD
-  updateHUD() {
+  // the way to the tree, with bells that ring faster close to it
+  senseTree() {
     const d = Math.hypot(this.pos.x - this.treePos.x, this.pos.z - this.treePos.z);
     const heat = THREE.MathUtils.clamp(1 - d / 70, 0, 1);
     const sense = heat > 0.9 ? 'Burning hot!' : heat > 0.7 ? 'Hot' : heat > 0.45 ? 'Warm' : heat > 0.2 ? 'Cool' : 'Freezing cold';
-    const status = this.anyChasing ? '<span class="status-seen">SPOTTED — take cover or shoot back!</span>'
-      : this.anySearching ? '<span class="status-sus">The guards are searching for you…</span>'
-        : this.hidden() ? '<span class="status-hidden">Hidden in the bushes</span>'
-          : this.sneaking ? '<span class="status-hidden">Sneaking</span>' : '<span>Stay out of the guards\' sight</span>';
     if (this.time - (this._jt || 0) > Math.max(0.35, 3 - heat * 3)) { this._jt = this.time; if (heat > 0.2) audio.jingle(0.6 + 0.6 * heat); }
     ui.setTopLeft(`<h3>${this.def.title}</h3>${this.def.briefing}<br>
-      <div style="margin-top:6px">Jingle sense: <b>${sense}</b></div><div class="meter"><div style="width:${Math.round(heat * 100)}%"></div></div>
-      <div style="margin-top:6px">${status}</div>${this.iceNow ? '<div>Slippery ice!</div>' : ''}`);
+      <div style="margin-top:6px">Jingle sense: <b>${sense}</b></div><div class="meter"><div style="width:${Math.round(heat * 100)}%"></div></div>`);
+  }
+  updateHUD() {
+    if (this.exploring) ui.setTopLeft(`<h3>${this.def.title}</h3>`);
+    else this.senseTree();
     ui.setStats(this.game);
-    const left = this.bears.filter((b) => b.hp > 0).length;
-    ui.setInfo('Bears', 'paw', `${left} of ${this.bears.length} bears left<br>${this.game.delivered.size} of 4 presents delivered`);
-    ui.setControls(CONTROLS);
+    ui.setInfo(null);
+    ui.setControls(this.exploring ? EXPLORING : CONTROLS);
     ui.setAlert(this.anyChasing ? 0.55 + Math.sin(this.time * 10) * 0.15 : this.alertLevel * 0.3);
   }
 }

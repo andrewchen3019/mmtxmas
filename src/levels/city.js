@@ -28,7 +28,6 @@ export default {
   resident: 'mewmew',
   title: 'Mew Mew Tower',
   briefing: 'Enter Mew Mew Tower, take the elevator to the Sky Lobby on the 20th floor, then the penthouse elevator up to the 49th floor to find the Christmas Tree.',
-  success: 'Mew Mew has a present under the tree, 49 floors above Mew Mew City. It is going to be a very happy morning!',
   spawn: [-23.5, 14.2, Math.PI * 0.94],
   bounds: [-31.5, -96, 66, 19],
   establish: { from: [78, 150, 62], via: [30, 70, 78], to: [-34, 4, 26], look: [2, 118, -56], lookTo: [-3, 52, -52], dur: 10 },

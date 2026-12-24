@@ -27,7 +27,8 @@
         <div class="meter"><div id="health-bar"></div></div>
       </div>
       <div id="jolly">
-        <div class="row"><b>Ammo</b><b id="ammo"></b></div>
+        <svg viewBox="0 0 24 24" role="img" aria-label="Jollyness"><circle cx="12" cy="12" r="11" fill="#d81f2a"/><circle cx="12" cy="12" r="8.6" fill="#ffc928"/><path d="M12 5.6l1.9 4.1 4.5.5-3.3 3 .9 4.4-4-2.2-4 2.2.9-4.4-3.3-3 4.5-.5z" fill="#fff6d0"/></svg>
+        <b id="jolly-num"></b>
       </div>
     </div>
     <div id="crosshair" class="hidden"></div>
@@ -35,7 +36,6 @@
     <button id="land" type="button" class="hidden"></button>
     <div id="alert-vignette"></div>
     <div id="grinch-flash"></div>
-    <div id="caption"></div>
     <div id="toast" class="hidden"></div>
   </div>
 
@@ -58,9 +58,18 @@
   <div id="fade"></div>
 
   <!-- The home screen, over a live view of Fergs on his sleigh -->
-  <div id="home" class="hidden">
+  <div id="home" class="title-screen hidden">
     <h1><span>Mini Fergs’</span> Christmas Adventure</h1>
     <button id="home-start" type="button">Start</button>
+  </div>
+
+  <!-- The ending, over everybody celebrating -->
+  <div id="ending" class="title-screen hidden">
+    <h1><span>Merry Christmas!</span></h1>
+    <div class="buttons">
+      <button id="ending-again" type="button">Play again</button>
+      <button id="ending-fly" type="button" class="secondary">Keep exploring</button>
+    </div>
   </div>
 
   <!-- Full screen overlays (loading, you died, delivered, ending) -->

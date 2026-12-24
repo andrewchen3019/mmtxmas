@@ -65,7 +65,6 @@ export default {
   resident: 'dukebear',
   title: 'Duke University',
   briefing: "The Christmas Tree is in Craven F209 (Andrew's Room).",
-  success: 'Duke Bear has a present under the dorm tree. What a way to end the finals!',
   spawn: [-14, 204, -Math.PI / 2],
   bounds: [-345, -130, 262, 322],
   establish: { from: [16, 62, 330], via: [-30, 48, 262], to: [-22, 5, 214], look: [0, 26, 60], lookTo: [-90, 6, 186], dur: 10 },

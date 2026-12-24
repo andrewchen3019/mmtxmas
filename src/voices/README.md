@@ -1,7 +1,7 @@
 # Bear voices
 
 Every line the bears say has a recording here. The `.wav` files that came with the game are silent placeholders:
-until a line is recorded, the game only shows its caption.
+until a line is recorded, the bear is silent.
 
 To add a recording, save it here under the name in the table, as `.mp3`, `.wav`, `.ogg` or `.m4a`
 (for example `contact-1.mp3`). A `.wav` replaces the placeholder. Any other format is used instead of the

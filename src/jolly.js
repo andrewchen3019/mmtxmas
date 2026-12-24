@@ -1,4 +1,4 @@
-// Fergs' two numbers. Health: Grinch guns drain it, potions restore it, and at 0 he dies. Ammo (`jolly`):
+// Fergs' two numbers. Health: Grinch guns drain it, potions restore it, and at 0 he dies. Jollyness:
 // shots for the Jolly Blaster, collected as Jolly coins, as many as he can find. This file holds the rules, the coins and
 // potions, the guns' bolts and their splashes.
 import * as THREE from 'three';

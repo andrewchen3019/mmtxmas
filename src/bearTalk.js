@@ -1,17 +1,15 @@
 // When the bears talk: to their own squad, and over the radio when they call for backup.
 // The lines are in bearLines.js and their recordings in src/voices.
 import { audio } from './audio.js';
-import { ui } from './ui.js';
 import { LINES } from './bearLines.js';
 
 // how far a voice carries: what 0, 1, 2 or 3 walls leave of its loudness and of its highs. The words stay clear
 const WALLS = [[1, 20000], [0.75, 3200], [0.55, 2000], [0.4, 1300]];
-export const CALLSIGNS = ['Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Grizzly', 'Kodiak', 'Teddy', 'Honey', 'Paddington', 'Tinsel', 'Mistletoe', 'Nutcracker', 'Gingerbread', 'Icicle', 'Snowball'];
 // seconds before any bear says the same kind of thing again
 const AGAIN = { patrol: 45, search: 12, down: 0 }, AGAIN_ELSE = 9;
 export class BearTalk {
   constructor(level) { this.level = level; this.recent = {}; this.reset(); }
-  reset() { this.queue = []; this.said = {}; ui.setCaption(null); }
+  reset() { this.queue = []; this.said = {}; }
 
   // a line from a group, not the same one twice running if there are others
   pick(kind) {
@@ -28,7 +26,7 @@ export class BearTalk {
   }
 
   // heard from the mouth of bear `b`: quieter with distance and duller through walls. Returns how long it lasts.
-  utter({ text, id }, name, b, pitch, radio = false) {
+  utter({ text, id }, b, pitch, radio = false) {
     const at = this.mouth(b);
     // a line without a recording yet lasts about as long as it takes to say
     const l = this.level, dur = (audio.voiceLength(id) || 0.5 + text.split(' ').length * 0.3) + (radio ? 0.35 : 0);
@@ -36,15 +34,13 @@ export class BearTalk {
     if (d > (radio ? 20 : 34)) return 0;
     const walls = l.wallsBetween(at, l.pos.clone().setY(l.pos.y + 0.6), 3), [through, cutoff] = WALLS[walls];
     const gain = through / (1 + Math.max(0, d - 3) * 0.1);
-    ui.setCaption(`${radio ? '(radio) ' : ''}${name}${walls ? ' (muffled)' : ''}: “${text}”`, dur + 1.2);
     audio.bearVoice(id, { gain, at: () => this.mouth(b), cutoff, pitch, radio });
     return dur;
   }
-  name(b) { return `${b.g.callsign.toUpperCase()} ${b.rank + 1}`; }
   mouth(b) { return b.pos.clone().setY(b.pos.y + 1.5); }
   say(b, line, force = false) {
     if ((b.hp <= 0 && !force) || (!force && this.level.time < b.talkT)) return 0;
-    const dur = this.utter(line, this.name(b), b, b.pitch);
+    const dur = this.utter(line, b, b.pitch);
     b.talkT = this.level.time + dur + 0.3;
     return dur;
   }
@@ -60,11 +56,11 @@ export class BearTalk {
   radio(g, line, from = null) {
     const l = this.level, caller = from?.hp > 0 ? from : l.members(g)[0];
     if (!caller) return 0;
-    const dur = this.utter(line, this.name(caller), caller, caller.pitch) || 1.5;
+    const dur = this.utter(line, caller, caller.pitch) || 1.5;
     caller.talkT = l.time + dur + 0.2;
     if (caller.pos.distanceTo(l.pos) > 14) {
       const near = l.squads.filter((o) => o !== g).map((o) => l.members(o)[0]).filter(Boolean).sort((a, b) => a.pos.distanceTo(l.pos) - b.pos.distanceTo(l.pos))[0];
-      if (near) this.utter(line, g.callsign.toUpperCase(), near, caller.pitch, true);
+      if (near) this.utter(line, near, caller.pitch, true);
     }
     return dur;
   }
