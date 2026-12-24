@@ -122,6 +122,7 @@ export class Level {
     // collision broadphase: static shapes in a grid, moving ones (lifts, doors) checked every time
     this.dynamic = this.colliders.filter((c) => c.dyn);
     this.grid = new ColliderGrid(this.colliders.filter((c) => !c.dyn));
+    this.water = B.water || null; // a pool to swim in
     this.movers = B.movers || [];
     this.interactables = B.interactables || [];
     this.zones = B.zones || [];
@@ -666,6 +667,7 @@ export class Level {
     if (this.state === 'intro') this.updateIntro(dt);
     else if (this.thanks?.cut) this.updateThanks(dt);
     else { this.updateCamera(dt); this.offsetView(1); }
+    if (this.water) { this.water.body(this.pos, this.state === 'play' ? this.wet || 0 : 0); this.water.update(dt, this.camera.position); }
     this.updateBolts(dt);
     this.coins.update(this.time, dt, this.state === 'play' ? this.pos.clone().setY(this.pos.y + 0.45) : null, () => this.game.collectCoin());
     this.potions.update(this.time, dt, this.state === 'play' ? this.pos.clone().setY(this.pos.y + 0.45) : null, () => this.collectPotion());
@@ -736,6 +738,12 @@ export class Level {
     // and deep snow is heavy going, until there is a path through it
     want.multiplyScalar(1 / (1 + 2 * this.wading));
 
+    // in the pool: how much of Fergs is under water, from 0 to 1
+    const wasWet = this.wet || 0, surf = this.water ? this.water.level(this.pos) : -Infinity;
+    const wet = this.wet = THREE.MathUtils.clamp((surf - this.pos.y) / P.height, 0, 1), swims = wet > 0.45 && !this.onGround;
+    want.multiplyScalar(1 - 0.45 * wet);
+    if (wet > 0.05 && wasWet <= 0.05 && this.velY < -1.5) this.water.splash(this.pos.x, this.pos.z, Math.min(1, -this.velY / 9));
+
     // ride along with a moving platform (lift cab) Fergs is standing on
     const st = this.standOn;
     if (st && this.onGround && st.dy !== undefined) {
@@ -743,7 +751,7 @@ export class Level {
     }
 
     const onIce = this.def.ice ? this.def.ice(this.pos.x, this.pos.z, this.pos.y) : false;
-    const accel = onIce ? 1.6 : this.onGround ? 14 : 5;
+    const accel = onIce ? 1.6 : swims ? 3.5 : this.onGround ? 14 : 5;
     this.vel.x += (want.x - this.vel.x) * Math.min(1, accel * dt);
     this.vel.z += (want.z - this.vel.z) * Math.min(1, accel * dt);
 
@@ -786,24 +794,27 @@ export class Level {
     this.pos.z = THREE.MathUtils.clamp(this.pos.z, b[1] + 0.5, b[3] - 0.5);
 
     // vertical
-    if ((k.justPressed('Space')) && this.onGround) {
+    if ((k.justPressed('Space')) && (this.onGround || swims)) {
       this.velY = P.jump;
       this.onGround = false;
       audio.jump();
+      if (wet > 0.2) this.water.splash(this.pos.x, this.pos.z, 0.35);
     }
-    this.velY -= P.gravity * dt;
+    // water carries him, with his head out, unless he dives (sneaks); and it slows him down
+    this.velY += P.gravity * ((this.sneaking ? 0.85 : 1.6) * wet - 1) * dt;
+    this.velY *= Math.exp(-3.6 * wet * dt);
     const support = this.supportAt(this.pos.x, this.pos.z, this.pos.y);
     let ny = this.pos.y + this.velY * dt;
     const wasGround = this.onGround;
-    if (ny <= support || (this.onGround && this.velY <= 0 && this.pos.y - support <= P.stepUp)) { // stays on its feet going down steps
+    if (ny <= support || (this.onGround && this.velY <= 0 && wet < 0.5 && this.pos.y - support <= P.stepUp)) { // stays on its feet going down steps
       ny = support;
       this.velY = 0;
       this.onGround = true;
-      if (!wasGround) this.landedNow = true;
+      if (!wasGround && wet < 0.2) this.landedNow = true;
       if (!wasGround && this.fallFrom - ny > 7 && this.hurtTimer <= 0) this.pendingHurt = 'ouch';
     } else this.onGround = false;
     this.standOn = this.onGround ? this.supportC : null;
-    if (this.onGround || this.fallFrom === undefined) this.fallFrom = ny;
+    if (this.onGround || wet > 0.2 || this.fallFrom === undefined) this.fallFrom = ny;
     else this.fallFrom = Math.max(this.fallFrom, ny);
     // bump head on ceilings
     if (this.velY > 0) {
@@ -859,8 +870,11 @@ export class Level {
     this.fergs.position.y += this.stepOff + this.sunk;
     this.fergs.rotation.y = this.yaw;
     const sp = Math.hypot(this.vel.x, this.vel.z);
-    animateFergs(this.fergs, this.time, sp / P.walk * (this.onGround ? 1 : 0.2));
-    const squash = this.sneaking ? 0.78 : 1;
+    if (swims) animateFergs(this.fergs, this.time * 0.65, 0.35 + sp / P.walk);
+    else animateFergs(this.fergs, this.time, sp / P.walk * (this.onGround ? 1 : 0.2));
+    this.fergs.rotation.x += ((swims ? 0.2 + 0.7 * Math.min(1, sp / 1.6) : 0) - this.fergs.rotation.x) * Math.min(1, dt * 7); // he swims leaning forward
+    if (wet > 0.05 && sp > 0.5) { this.strokeT = (this.strokeT || 0) - dt; if (this.strokeT <= 0) { this.strokeT = 0.55; this.water.splash(this.pos.x + this.vel.x * 0.12, this.pos.z + this.vel.z * 0.12, 0.06); } }
+    const squash = this.sneaking && !swims ? 0.78 : 1;
     this.fergs.scale.set(1, THREE.MathUtils.lerp(this.fergs.scale.y, squash, dt * 10), 1);
     this.fergs.position.y += this.onGround ? Math.abs(Math.sin(this.time * 11)) * 0.05 * Math.min(1, sp / 2) : 0;
     this.fergs.visible = this.hurtTimer <= 0 || Math.floor(this.time * 15) % 2 === 0;
@@ -929,7 +943,7 @@ export class Level {
 
   // Footsteps follow the waddle: one per half cycle of the leg swing.
   updateSteps(sp) {
-    const surf = (this.onGround && (sp > 0.6 || this.landedNow)) ? this.surfaceHere() : null;
+    const surf = (this.onGround && !(this.wet > 0.05) && (sp > 0.6 || this.landedNow)) ? this.surfaceHere() : null;
     if (this.landedNow) {
       this.landedNow = false;
       if (surf) audio.land(surf);
@@ -1564,6 +1578,7 @@ export class Level {
     this.bolts.update(dt, (b, len) => {
       // jolly bolts bend towards the bear they were aimed at
       if (b.target?.hp > 0) b.dir.lerp(_dir.set(b.target.pos.x, b.target.pos.y + 0.95, b.target.pos.z).sub(b.pos).normalize(), Math.min(1, dt * 30)).normalize();
+      this.water?.shot(b.pos, b.dir, len);
       const free = this.reachOf(b.pos, b.dir, len), hit = this.reachC;
       if (b.kind === 'grinch') {
         const at = this.state === 'play' && strike(b.pos, b.dir, free, this.pos, P.height * (this.sneaking ? 0.78 : 1), 0.36);

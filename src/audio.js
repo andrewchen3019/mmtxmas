@@ -328,6 +328,8 @@ export const audio = {
   },
   jump() { play('cloth', { vol: 0.22, rate: 1.25 }); if (Math.random() < 0.45) play('croak', { vol: 0.1, rate: 1.35, len: 0.2 }); },
   land(surf, vol = 1) { this.footstep(surf, 1.25 * vol, { rate: 0.92 }); play('thump', { vol: 0.2 * vol, rate: 0.85, cut: 600 }); },
+  // something lands in the pool, or a stroke of a swimmer; power 0 to 1
+  splash(at, power = 0.5) { play('splatter', { at, vol: 0.14 + power * 0.55, rate: 1.45 - power * 0.4, cut: 1800 + power * 3200, vary: 0.15, ref: 2.2, far: 40, wet: 1.6 }); },
   rustle(vol = 1) { play('rustle', { vol: 0.3 * vol, vary: 0.12 }); },
 
   // -------------------------------------------------------------- doors and lifts

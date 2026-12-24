@@ -5,7 +5,8 @@
 // (walk around the core past the pool, library or gym) -> penthouse lift -> penthouse hall.
 import * as THREE from 'three';
 import { mat, glow } from '../models.js';
-import { car, bench, facadeTextures, M } from './common.js';
+import { car, carFleet, CAR_KINDS } from './cars.js';
+import { bench, facadeTextures, M } from './common.js';
 import { surface } from '../materials.js';
 import { buildTower, yOf, SKY, PH } from './vhouse.js';
 import { wedge, block, bent, chandelier } from './vancouver/site.js';
@@ -172,7 +173,7 @@ export default {
     for (const z of [-24, -44, -64, -84]) { B.lamp(A0 - 2.4, z, 5, '#ffd27a', 0.15, 12); B.lamp(A1 + 2.4, z + 8, 5, '#ffd27a', 0.15, 12); }
     for (const z of [-14, -30, -46, -62, -88]) { B.lamp(-17.4, z, 5, '#ffd8a0', 0, 12); B.lamp(-29.6, z + 7, 5, '#ffd8a0', 0.15, 12); }
     for (const [x, z, r] of [[-40, 2.2, Math.PI / 2], [-2, 9.8, -Math.PI / 2], [28, 2.2, Math.PI / 2], [A0 + 2.2, -20, 0], [A1 - 2.2, -36, Math.PI], [40, 9.8, -Math.PI / 2], [-20.4, -58, 0]]) taxi(B, x, z, r);
-    for (const [x, z, r, c] of [[-6, 2.2, Math.PI / 2, '#1d2a44'], [14, 9.8, -Math.PI / 2, '#8a1c1c'], [A0 + 2.2, -60, 0, '#d8d8d8'], [-20.4, -20, 0, '#30343a'], [-20.4, -38, 0, '#7a1f22'], [-26.6, -28, Math.PI, '#c9ccd0'], [-26.6, -49, Math.PI, '#22344f'], [-26.6, -84, Math.PI, '#1b1c1e']]) car(B, x, z, r, c);
+    for (const [i, [x, z, r, c]] of [[-6, 2.2, Math.PI / 2, '#1d2a44'], [14, 9.8, -Math.PI / 2, '#8a1c1c'], [A0 + 2.2, -60, 0, '#d8d8d8'], [-20.4, -20, 0, '#30343a'], [-20.4, -38, 0, '#7a1f22'], [-26.6, -28, Math.PI, '#c9ccd0'], [-26.6, -49, Math.PI, '#22344f'], [-26.6, -84, Math.PI, '#1b1c1e']].entries()) car(B, x, z, r, c, CAR_KINDS[(i + 1) % 3]);
     trafficLights(B, A0 - 1, -1); trafficLights(B, A1 + 1, 13, Math.PI); trafficLights(B, HOWE_X[1] + 1, -1);
     streetSign(B, HOWE_X[1] + 1, -1, 'HOWL ST');
     subway(B, 38, 14); newsstand(B, 2, 14.2);
@@ -229,7 +230,7 @@ export default {
         { every: [16, 45], run: () => audio.play('horn', { at: audio.around(70, 150, 5), vol: 0.5, ref: 26, far: 1e4, walls: 1, wet: 2.4, outside: true }) },
         { every: [60, 150], first: 20, run: () => { const from = audio.around(180, 260, 5), to = audio.around(180, 260, 5); audio.play('siren', { at: from, path: to, vol: 0.5, ref: 45, far: 1e4, walls: 1, wet: 2.4, attack: 1.5, outside: true }); } },
       ],
-      sounds: ['car', 'horn', 'siren', 'lift_open', 'lift_close', 'compressor', 'wind_hollow'],
+      sounds: ['car', 'horn', 'siren', 'splatter', 'lift_open', 'lift_close', 'compressor', 'wind_hollow'],
     };
   },
   sound(lvl) {
@@ -472,30 +473,17 @@ function steam(B, x, z) {
 // headlights and tail lights streaming along the highway deck
 function traffic(B) {
   const grp = new THREE.Group();
-  const bodyG = new THREE.BoxGeometry(1.8, 1.3, 4.3);
-  const bodies = ['#c62828', '#1565c0', '#e0e0e0', '#2a2a2a', '#f2b705', '#2e7d32'].map((c) => new THREE.MeshPhysicalMaterial({ color: c, metalness: 0.6, roughness: 0.35, clearcoat: 1 }));
-  const head = glow('#fff6e0', 8), tail = glow('#ff2010', 6);
-  const cars = [];
-  for (let i = 0; i < 18; i++) {
-    const c = new THREE.Group();
-    const b = new THREE.Mesh(bodyG, bodies[i % bodies.length]); b.position.y = 0.85; c.add(b);
-    for (const s of [-0.6, 0.6]) {
-      const h = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.16, 0.05), head); h.position.set(s, 0.75, 2.17); c.add(h);
-      const t = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.16, 0.05), tail); t.position.set(s, 0.85, -2.17); c.add(t);
-    }
-    const dir = i % 2 ? 1 : -1;
-    c.userData = { s: (i / 18) * 240 - 70, dir, lane: dir * (1.6 + (i % 4 < 2 ? 0 : 2.8)), v: 14 + (i % 5) * 2.5 };
-    grp.add(c); cars.push(c);
-  }
   B.scene.add(grp);
+  const colours = ['#c62828', '#1565c0', '#e0e0e0', '#2a2a2a', '#f2b705', '#2e7d32'], at = new THREE.Vector3();
+  const cars = Array.from({ length: 18 }, (_, i) => { const dir = i % 2 ? 1 : -1; return { color: colours[i % 6], kind: i % 6 === 4 ? 'sedan' : CAR_KINDS[(i * 7 >> 1) % 3], s: (i / 18) * 240 - 70, dir, lane: dir * (1.6 + (i % 4 < 2 ? 0 : 2.8)), v: 14 + (i % 5) * 2.5 }; });
+  const fleet = carFleet(grp, cars);
   grp.userData.update = (t, dt) => {
-    for (const c of cars) {
-      const u = c.userData;
+    cars.forEach((u, i) => {
       u.s += u.dir * u.v * dt;
       if (u.s > 170) u.s -= 240; if (u.s < -70) u.s += 240;
-      c.position.set(V0.x + VD.x * u.s + VN.x * u.lane, 10.2, V0.y + VD.y * u.s + VN.y * u.lane);
-      c.rotation.y = Math.atan2(VD.x * u.dir, VD.y * u.dir);
-    }
+      fleet.place(i, at.set(V0.x + VD.x * u.s + VN.x * u.lane, 10.2, V0.y + VD.y * u.s + VN.y * u.lane), Math.atan2(VD.x * u.dir, VD.y * u.dir));
+    });
+    fleet.done();
   };
   return grp;
 }

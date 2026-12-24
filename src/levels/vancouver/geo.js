@@ -72,10 +72,11 @@ export function subtract(R, H) {
 }
 
 // ---------------------------------------------------------------- materials
-function canvasTex(w, h, draw, srgb = true) {
+function canvasTex(w, h, draw, srgb = true, size = 0) { // `size`: metres it covers
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  if (size) t.repeat.set(1 / size, 1 / size);
   return t;
 }
 const cache = {};
@@ -114,8 +115,21 @@ export const railGlass = () => once('rglass', () => new THREE.MeshStandardMateri
   color: '#8fb4b8', transparent: true, opacity: 0.2, roughness: 0.05, metalness: 0.5, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.6,
 }));
 export const clearGlass = () => once('cglass', () => new THREE.MeshPhysicalMaterial({
-  color: '#9fb8c0', transparent: true, opacity: 0.12, roughness: 0.03, metalness: 0.2, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.2,
+  color: '#bcd6de', map: paneTex(), emissive: '#a9cbd6', emissiveMap: paneTex(), emissiveIntensity: 0.1, transparent: true, roughness: 0.04, metalness: 0.1, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.6,
 }));
+// What tells a pane from an opening: a cool tint, slanting streaks of sheen, frost creeping up from the sill and
+// the band of small etched dots that real floor-to-ceiling windows have. 2.65 m square, the height of a storey
+const paneTex = () => once('pane', () => canvasTex(1024, 1024, (g, S) => {
+  const m = S / 2.65;
+  g.fillStyle = 'rgba(190,220,230,0.15)'; g.fillRect(0, 0, S, S);
+  g.save(); g.transform(1, 0, -0.5, 1, 0, 0);
+  for (const [x, w, a] of [[0.1, 0.16, 0.1], [0.32, 0.05, 0.08], [0.62, 0.24, 0.07], [0.93, 0.07, 0.09]]) for (const k of [0, 1]) { const q = g.createLinearGradient((x + k) * S, 0, (x + k + w) * S, 0); q.addColorStop(0, 'rgba(255,255,255,0)'); q.addColorStop(0.5, `rgba(255,255,255,${a})`); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect((x + k) * S, 0, w * S, S); }
+  g.restore();
+  const f = g.createLinearGradient(0, S, 0, S - 0.42 * m); f.addColorStop(0, 'rgba(235,246,252,0.5)'); f.addColorStop(0.4, 'rgba(235,246,252,0.14)'); f.addColorStop(1, 'rgba(235,246,252,0)'); g.fillStyle = f; g.fillRect(0, S - 0.42 * m, S, 0.42 * m);
+  for (let k = 0; k < 900; k++) { const h = hash(k, 2) ** 2.4 * 0.4 * m, r = 1 + hash(k, 3) * 5; g.fillStyle = `rgba(240,249,255,${0.05 + hash(k, 4) * 0.12})`; g.beginPath(); g.arc(hash(k, 1) * S, S - h, r, 0, 7); g.fill(); }
+  g.fillStyle = 'rgba(240,248,252,0.42)';
+  for (const h of [0.86, 0.93, 1.5, 1.57]) for (let k = 0; k < 32; k++) { g.beginPath(); g.arc((k + (h === 0.93 || h === 1.57 ? 0.75 : 0.25)) * S / 32, S - h * m, 0.013 * m, 0, 7); g.fill(); }
+}, true, 2.65));
 
 // board-marked architectural concrete: large pours, tie holes and soft staining
 export const concrete = (color = '#8d8d8a', o = {}) => once('conc' + color + JSON.stringify(o), () => {

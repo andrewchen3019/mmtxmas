@@ -8,7 +8,8 @@ import { mat, glow } from '../models.js';
 import { surface } from '../materials.js';
 import { addElevator } from './elevator.js';
 import { wreath, presentPile, M } from './common.js';
-import { Batch, concrete, copper, travertine, terrazzo, walnut, frameMetal, railMetal, cladding, clearGlass, hash } from './vancouver/geo.js';
+import { Batch, concrete, copper, travertine, terrazzo, walnut, frameMetal, railMetal, cladding, clearGlass, hash, subtract } from './vancouver/geo.js';
+import { Pool } from './water.js';
 import { Kit, blackM, stoneTop, linen } from './vancouver/kit.js';
 import { buildShell, yOf, inner, outer, TW, TD, BAYS, BAY, BAL, VS, CEIL, FH, LOBBY, TOP } from './vancouver/shell.js';
 
@@ -18,6 +19,8 @@ export const SKY = 20, PH = 49; // the amenity floor (lift transfer) and the pen
 // the concrete core: two banks either side of a lift corridor
 const CORE = { u0: 8.1, u1: 17.1, v0: 20.5, v1: 33.3, c0: 11.6, c1: 13.8 };
 const LH = 1.2 + 0.12 + 0.25, LA = { u: CORE.c1 + LH, v: 31.6 }, LB = { u: CORE.c1 + LH, v: 22.2 };
+// the water of the pool on floor 20: its surface `h` above the floor, `deep` metres of it, sunk through the slab
+const POOL = { u0: 3.95, u1: 6.85, v0: 14.95, v1: 31.85, h: 0.4, deep: 1.35 };
 const E0 = 1.3; // the ground floor is set back under the balconies
 const lobbyE = (r) => (r < 3 ? 0 : outer(2, r) - E0);
 
@@ -25,6 +28,7 @@ export function buildTower(B, TX, TZ) {
   const holes = [
     { u0: LA.u - LH, v0: LA.v - LH, u1: LA.u + LH, v1: LA.v + LH, n0: 2, n1: SKY },
     { u0: LB.u - LH, v0: LB.v - LH, u1: LB.u + LH, v1: LB.v + LH, n0: SKY + 1, n1: PH },
+    { ...POOL, n0: SKY, n1: SKY },
   ];
   buildShell(B, TX, TZ, { holes, walk: [SKY, PH] });
   const G = new Batch(TX, TZ);
@@ -179,7 +183,7 @@ function amenities(K, { perimeter, core, con }) {
   for (let r = 0; r < BAYS; r++) {
     const a = r * BAY, b = Math.min(VS, a + BAY);
     // pool hall in stone, everything else in oak
-    for (const [p, q, pool] of [[BAL, u0, a >= 13 && b <= 35], [u0, e(r), false]]) if (q > p) K.floor(pool ? stone : oak, p, a, Math.min(q, e(r)), b, pool ? 'tile' : 'wood');
+    for (const [p, q, pool] of [[BAL, u0, a >= 13 && b <= 35], [u0, e(r), false]]) if (q > p) for (const [p1, a1, q1, b1] of subtract([p, a, Math.min(q, e(r)), b], [POOL.u0, POOL.v0, POOL.u1, POOL.v1])) K.floor(pool ? stone : oak, p1, a1, q1, b1, pool ? 'tile' : 'wood');
   }
   K.floor(M.fabric('#4a4c50'), c0, v0, c1, v1, 'carpet', 0.02);
   // a fire door halfway along the corridor: the two lifts are reached from opposite ends
@@ -192,14 +196,30 @@ function amenities(K, { perimeter, core, con }) {
   for (const v of [23, 30.5]) K.light(12.7, v, 2.2, '#ffd9ae', 4, 7);
 
   // ---------------- west: a lane pool between timber-slatted walls and the balcony glass
-  const P = { u0: 3.6, u1: 7.2, v0: 14.6, v1: 32.2 }, rim = concrete('#8f8d88'), tile = mat('#1f6f8c', { roughness: 0.3 });
-  K.box(rim, P.u0, P.v0, 0, P.u1, P.v0 + 0.35, 0.5, { surf: 'tile' }); K.box(rim, P.u0, P.v1 - 0.35, 0, P.u1, P.v1, 0.5, { surf: 'tile' });
-  K.box(rim, P.u0, P.v0 + 0.35, 0, P.u0 + 0.35, P.v1 - 0.35, 0.5, { surf: 'tile' }); K.box(rim, P.u1 - 0.35, P.v0 + 0.35, 0, P.u1, P.v1 - 0.35, 0.5, { surf: 'tile' });
-  K.box(tile, P.u0 + 0.35, P.v0 + 0.35, 0, P.u1 - 0.35, P.v1 - 0.35, 0.16, { surf: 'tile' });
-  const wn = new THREE.TextureLoader().load(import.meta.env.BASE_URL + 'textures/water_n.jpg'); wn.wrapS = wn.wrapT = THREE.RepeatWrapping; wn.repeat.set(2, 9);
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(P.u1 - P.u0 - 0.7, P.v1 - P.v0 - 0.7), new THREE.MeshPhysicalMaterial({ color: '#2fa9c8', roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.82, normalMap: wn, normalScale: new THREE.Vector2(0.35, 0.35), emissive: '#0f7f9c', emissiveIntensity: 0.75 }));
-  water.rotation.x = -Math.PI / 2; water.position.set(K.X((P.u0 + P.u1) / 2), K.y + 0.4, K.Z((P.v0 + P.v1) / 2)); water.userData.update = (t) => { wn.offset.set(Math.sin(t * 0.13) * 0.1, t * 0.012); };
-  B.scene.add(water); B.animated.push(water);
+  const P = POOL, rim = concrete('#8f8d88'), TOP_ = 0.5, UNDER = P.h - P.deep; // heights over the floor
+  for (const [a, b, c, d] of [[P.u0 - 0.35, P.v0 - 0.35, P.u1 + 0.35, P.v0], [P.u0 - 0.35, P.v1, P.u1 + 0.35, P.v1 + 0.35], [P.u0 - 0.35, P.v0, P.u0, P.v1], [P.u1, P.v0, P.u1 + 0.35, P.v1]]) {
+    K.box(rim, a, b, 0, c, d, TOP_, { solid: false }); K.block(a, b, UNDER - 0.2, c, d, TOP_, false, 'tile');
+  }
+  K.block(P.u0, P.v0, UNDER - 0.2, P.u1, P.v1, UNDER, false, 'tile');
+  const pool = B.water = new Pool({ x0: K.X(P.u0), x1: K.X(P.u1), z0: K.Z(P.v1), z1: K.Z(P.v0), y: K.y + P.h, depth: P.deep });
+  // the basin is tiled: small blue mosaic, a dark lane down the middle, and steps to climb out at one end
+  const mosaic = (lane) => {
+    const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+    for (let a = 0; a < 8; a++) for (let b = 0; b < 8; b++) { const q = hash(a, b, lane ? 9 : 4); g.fillStyle = lane ? `hsl(208, 55%, ${16 + q * 8}%)` : `hsl(${190 + q * 8}, ${34 + q * 16}%, ${66 + q * 12}%)`; g.fillRect(a * 32 + 1, b * 32 + 1, 30, 30); }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    return pool.submerge(new THREE.MeshStandardMaterial({ map: t, roughness: 0.35 }));
+  };
+  const tiles = mosaic(false), lane = mosaic(true), T = 0.8, inner_ = new Batch(K.TX, K.TZ), y0 = K.y + UNDER, y1 = K.y + TOP_ - 0.005, mid = (P.u0 + P.u1) / 2;
+  inner_.wall(tiles, P.u1, P.v0 + 0.002, P.u0, P.v0 + 0.002, y0, y1); inner_.wall(tiles, P.u0, P.v1 - 0.002, P.u1, P.v1 - 0.002, y0, y1);
+  inner_.wall(tiles, P.u0 + 0.002, P.v0, P.u0 + 0.002, P.v1, y0, y1); inner_.wall(tiles, P.u1 - 0.002, P.v1, P.u1 - 0.002, P.v0, y0, y1);
+  inner_.box(tiles, P.u0, P.v0, y0 - 0.02, P.u1, P.v1, y0, { skip: 'nsewb' }); inner_.box(lane, mid - 0.15, P.v0 + 1.9, y0, mid + 0.15, P.v1 - 0.9, y0 + 0.004, { skip: 'nsewb' });
+  for (let k = 0; k < 3; k++) { // each is 35 to 40 cm: low enough for a frog
+    const h = UNDER + 0.36 * (k + 1), v = P.v0 + 0.42 * (3 - k);
+    inner_.box(tiles, P.u0, P.v0, K.y + UNDER, P.u1, v, K.y + h, { skip: 'ewb' }); K.block(P.u0, P.v0, UNDER, P.u1, v, h, false, 'tile');
+  }
+  const basin = { scene: pool.group }; inner_.flush(basin);
+  pool.group.traverse((o) => { if (o.isMesh && (o.material === tiles || o.material === lane)) { o.material.map.repeat.set(1 / T, 1 / T); o.castShadow = false; } });
+  B.scene.add(pool.group); B.animated.push(pool.group);
   for (const v of [18, 23.5, 29]) K.light(5.4, v, 0.9, '#6fdcff', 5, 7);
   K.slatWallV(u0, v0, v1, H, -1, walnut('#d8b088')); K.slats(BAL, 13.2, u0 - 0.06, 33.3, H, 'v', walnut('#d8b088'));
   K.wallU(con, 33.3, BAL, u0, H, [[2, 3.4]], 0.2); K.wallU(con, 13.2, BAL, u0, H, [[2, 3.4]], 0.2);
