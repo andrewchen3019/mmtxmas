@@ -253,7 +253,9 @@ function amenities(K, { perimeter, core, con }) {
   K.rug(2.6, 1.6, 6.8, 5.6, '#6a4636'); K.modular(2.9, 2, ['l', 'l', 'l'], '#9a5b3c'); K.coffee(5, 3.5, 0.8, 1.2); K.modular(5.9, 2.4, ['r', 'r'], '#4d5250');
   // golf simulator bay in the widest corner
   { B.golf = new Golf(B, { screen: { x: K.X(15.4), y: K.y + 1.3, z: K.Z(20.44), w: 3.8, h: 2.1 }, floor: K.y }); // a game: see golf.js
-    K.box(blackM(), 13.4, 20.46, 0.1, 17.1, 20.5, 2.5, { solid: false }); K.box(linen('#2f6a38'), 14.1, 16.8, 0.012, 16.7, 19.5, 0.04, { solid: false }); K.light(15.4, 19.4, 1.4, '#bfe0c8', 3, 5); }
+    K.box(blackM(), 13.4, 20.46, 0.1, 17.1, 20.5, 2.5, { solid: false });
+    K.box(con, 17.09, 20.51, 0, 17.56, 20.65, H, { occ: true }); // no gap beside it to shoot through from the gym
+    K.box(linen('#2f6a38'), 14.1, 16.8, 0.012, 16.7, 19.5, 0.04, { solid: false }); K.light(15.4, 19.4, 1.4, '#bfe0c8', 3, 5); }
   for (const [u, v] of [[11.4, 9.5], [2.4, 34], [26.8, 35.2], [19.6, 22], [17.6, 33.2]]) K.plant(u, v, 0.5);
 }
 

@@ -18,7 +18,7 @@ import { BearTalk } from './bearTalk.js';
 import { JOLLY, HEALTH, Coins, potionLook, Bolts, makeJollyBlaster, strike } from './jolly.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
-const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
+const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), tmp3 = new THREE.Vector3();
 
 // Set to false to test the scenes without bear security guards.
 const BEARS_ENABLED = true;
@@ -1441,15 +1441,41 @@ export class Level {
     // swing the Grinch gun forward to aim, and light up when hit
     b.aimK += ((b.state === 'chase' ? 1 : 0) - b.aimK) * Math.min(1, dt * 8);
     m.userData.gun.rotation.y = THREE.MathUtils.lerp(-0.45, -Math.PI / 2, b.aimK);
+    if (m.visible) this.keepClear(b, m, dt);
     b.flash = Math.max(0, b.flash - dt * 4);
     m.scale.set(1 + b.flash * 0.12, 1 - b.flash * 0.1, 1 + b.flash * 0.12);
+  }
+
+  // Nothing of a bear goes through a wall or a shut door. Its body circle is slimmer than the bear, so near
+  // one the model stands back a little, and the long gun is tipped up as far as it takes to fit.
+  keepClear(b, m, dt) {
+    const gun = m.userData.gun, y = b.pos.y + 1, sy = Math.sin(b.yaw), cy = Math.cos(b.yaw);
+    const free = (ox, oz, dx, dz, max) => this.reachOf(tmp.set(ox, y, oz), tmp3.set(dx, 0, dz), max);
+    const f = 0.56 - free(b.pos.x, b.pos.z, sy, cy, 0.56), bk = 0.42 - free(b.pos.x, b.pos.z, -sy, -cy, 0.42);
+    const l = 0.54 - free(b.pos.x, b.pos.z, cy, -sy, 0.54), r = 0.54 - free(b.pos.x, b.pos.z, -cy, sy, 0.54);
+    const along = bk > 0 && f > 0 ? (bk - f) / 2 : bk - f, across = l > 0 && r > 0 ? (r - l) / 2 : r - l;
+    m.position.x += sy * along + cy * across; m.position.z += cy * along - sy * across;
+    // the gun turns about a point in front of its chest: how far is it clear to the muzzle, and to the butt?
+    const hold = Math.max(0.05, Math.min(0.42, Math.min(free(b.pos.x, b.pos.z, sy, cy, 0.62), free(m.position.x, m.position.z, sy, cy, 0.62)) - 0.12)); // hugged to its chest in the tightest corners
+    gun.position.z += (hold - gun.position.z) * (hold < gun.position.z ? 1 : Math.min(1, dt * 6));
+    const a = b.yaw + gun.rotation.y + Math.PI / 2, gx = Math.sin(a), gz = Math.cos(a), z = gun.position.z, px = m.position.x + sy * z + cy * 0.02, pz = m.position.z + cy * z - sy * 0.02;
+    let k = 1;
+    for (const o of [-0.09, 0, 0.09]) { // along the middle and both sides
+      const x0 = px + gz * o, z0 = pz - gx * o, end = (want, len) => { const d = free(x0, z0, gx * Math.sign(want), gz * Math.sign(want), Math.abs(want)); return d < Math.abs(want) - 1e-3 ? (Math.min(d, d > 0.3 ? d : 0.12) - 0.1) / len : 1; };
+      k = Math.min(k, end(1.02, 0.92), end(-0.66, 0.56));
+    }
+    const up = Math.acos(THREE.MathUtils.clamp(k, 0, 1));
+    b.gunUp = Math.max(up, (b.gunUp || 0) - dt * 4); // up at once, down again smoothly
+    gun.rotation.z = b.gunUp;
   }
 
   // ------------------------------------------------------------ Grinch guns
   // Bursts of three, a little wide of the mark the further away they are
   shootAt(b, at) {
     if (b.fire > 0 || b.aimK < 0.8) return;
-    const from = b.pos.clone().add(new THREE.Vector3(Math.sin(b.yaw) * 0.45, 1.0, Math.cos(b.yaw) * 0.45));
+    const out = new THREE.Vector3(Math.sin(b.yaw), 0, Math.cos(b.yaw)), from = b.pos.clone().setY(b.pos.y + 1);
+    if (this.reachOf(from, out, 0.5) < 0.5) return; // up against a wall or a shut door
+    from.addScaledVector(out, 0.45);
     const dir = at.clone().sub(from), len = dir.length(), off = Math.atan2(dir.x, dir.z) - b.yaw;
     if (Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) > 0.4 && len > 1.5) return;
     if (!b.burst) b.burst = BEAR.burst;
