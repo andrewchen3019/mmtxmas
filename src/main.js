@@ -249,7 +249,7 @@ async function boot() {
   game.overworld.update(0.016);
   ui.overlay("Mini Fergs' Christmas Adventure", `
     <p>It's Christmas Eve in <b>Animal Land</b>, and Mini Fergs the frog has a sleigh full of presents!</p>
-    <p>Fly the Mew Mew sleigh high above the snowy countryside, mind the mountains (a crash is deadly!), and swoop down close to a glowing red beacon until the <b>LAND</b> button appears.
+    <p>Fly the Mew Mew sleigh high above the snowy countryside, mind the mountains (a crash is deadly!), and swoop down towards a glowing red beacon until the <b>LAND</b> button appears.
     At each place, sneak past the <b>bear security guards</b>, reach the <b>Christmas tree</b>, where the one who lives there is waiting, and leave a present under it.</p>
     <p>🪙 Collect <b>Jolly coins</b> in the sky and on foot to raise your <b>jollyness</b>, which your Jolly Blaster
     uses as ammunition. The bears' Grinch guns drain your ❤️ <b>health</b>: pick up 🧪 potions, because at 0 you have to restart the scene!</p>

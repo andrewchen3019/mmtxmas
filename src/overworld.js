@@ -22,8 +22,8 @@ const S = WORLD.size;              // world tile size in metres
 const HN = 1024;                   // water mask resolution
 const CRUISE = 2300;               // default altitude (m), about 7,500 ft
 const FT = 3.28084;
-const LAND_DIST = 1000;            // a delivery can be started from this close to its beacon (m, over the ground)...
-const LAND_ALT = 1600 / FT;        // ...and this low above it (just over the tallest towers of the city)
+const LAND_DIST = 2000;            // a delivery can be started from this close to its beacon (m, over the ground)...
+const LAND_ALT = 4000 / FT;        // ...and this low above it
 const CLIMB = 140;                 // fastest climb and descent (m/s)
 
 export const DESTINATIONS = [
