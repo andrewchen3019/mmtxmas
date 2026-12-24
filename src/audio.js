@@ -13,7 +13,7 @@ let ctx = null;
 let master = null, world = null, music = null, sfx = null, out = null, outTone = null, roomBus = null, send = null, wets = null;
 let muted = false, unlocked = false;
 const MASTER = 0.72;
-const VOICE = 1.5; // the bears' voices, over the noise of a fight
+const VOICE = 3.0; // the bears' voices, over the noise of a fight
 const MAX_VOICES = 28; // one-shots at once; the quiet ones are dropped first
 
 const SPEECH = true; // false: lines of the intro without a recording are only shown as subtitles
