@@ -125,9 +125,9 @@ export const ui = {
     if (first) setTimeout(() => first.focus(), 30);
   },
   // The home screen; null takes it away
-  home(onStart, onHoops) {
+  home(onStart) {
     $('home').classList.toggle('hidden', !onStart);
-    $('home-start').onclick = onStart; $('home-hoops').onclick = onHoops || null;
+    $('home-start').onclick = onStart;
     if (onStart) $('home-start').focus({ preventScroll: true });
   },
   // The title and buttons over the ending; null takes them away

@@ -201,12 +201,12 @@ export function car(B, x, z, rotY = 0, color = '#c62828', kind = 'sedan') {
 
 // Many moving cars with their lamps lit, a few draw calls for all of them. `list`: [{color, kind}];
 // place(i, position, turn) moves car i, and `done()` hands the lot over once a frame
-export function carFleet(scene, list, parked = false) { // parked: their lamps are off
+export function carFleet(scene, list) {
   const sets = CAR_KINDS.map((kind) => {
     const mine = list.map((c, i) => (c.kind === kind ? i : -1)).filter((i) => i >= 0);
     if (!mine.length) return null;
     const meshes = Object.entries(model(kind, true).geos).map(([name, geo]) => {
-      const m = new THREE.InstancedMesh(geo, name === 'paint' ? paint('#ffffff') : name === 'head' && !parked ? glow('#fff6e0', 8) : name === 'tail' && !parked ? glow('#ff2010', 6) : look()[name], mine.length);
+      const m = new THREE.InstancedMesh(geo, name === 'paint' ? paint('#ffffff') : name === 'head' ? glow('#fff6e0', 8) : name === 'tail' ? glow('#ff2010', 6) : look()[name], mine.length);
       if (name === 'paint') mine.forEach((i, k) => m.setColorAt(k, new THREE.Color(list[i].color)));
       m.frustumCulled = false; // they are all over the place
       scene.add(m);

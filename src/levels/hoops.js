@@ -151,6 +151,7 @@ export class Hoops {
   update(dt, lvl) {
     const c = lvl.camera.position, near = c.x < -425 && c.x > -590 && c.z > 30 && c.z < 135 && c.y < 60; this.arena.inner.visible = this.group.visible = near; if (!near) { this.far(lvl.camera, false); return; }
     this.far(lvl.camera, lvl.def.indoor(c.x, c.z, c.y) && c.x < this.home.x + 26); // from the seats there is nothing to see of the rest of the campus
+    this.arena.crowd.visible = c.x < this.home.x + 52; // the doors are on the east side
     this.t += dt; this.joy = Math.max(0, this.joy - dt * 0.45); const in_ = lvl.def.indoor(lvl.pos.x, lvl.pos.z, lvl.pos.y); if (in_) this.arena.cheer(this.t, Math.min(1, this.joy));
     this.swish = Math.max(0, this.swish - dt * 2.4); this.arena.nets[0].scale.set(1 - Math.sin(this.swish * 9) * 0.12 * this.swish, 1 + Math.sin(this.swish * 12) * 0.28 * this.swish, 1 - Math.sin(this.swish * 9) * 0.12 * this.swish);
     if (this.bear) { const d = c.distanceTo(this.bear.position); this.bear.visible = d < 45; thinPlush(this.bear, d); if (!this.lvl) { const a = Math.atan2(lvl.pos.x - this.home.x, lvl.pos.z - this.home.z) - Math.PI / 2, q = Math.atan2(Math.sin(a), Math.cos(a)); animateResident(this.bear, this.t, dt, { look: d < 16 && Math.abs(q) < 2 ? q : 0 }); this.bear.userData.model.rotation.z = 0; } }

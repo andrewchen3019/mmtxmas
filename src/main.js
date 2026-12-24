@@ -49,10 +49,10 @@ const game = {
     this.paused = false;
     ui.showHUD(false);
     ui.hideOverlay();
-    ui.home(() => this.startAdventure(), () => this.playBasketball());
+    ui.home(() => this.startAdventure());
   },
 
-  // For testing: straight onto the court with Duke Bear (the button on the home screen, or ?play=basketball)
+  // For testing: straight onto the court with Duke Bear (?play=basketball in the address)
   async playBasketball() {
     if (this.entering) return;
     audio.unlock();

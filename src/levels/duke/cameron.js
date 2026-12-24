@@ -10,7 +10,7 @@ import data from './athletics.json';
 import { surface } from '../../materials.js';
 import { mergeStatic } from '../../merge.js';
 import { glow } from '../../models.js';
-import { carFleet, CAR_KINDS } from '../cars.js';
+import { crazies } from './crazies.js';
 import { G, Batch, frame, pickGlass, glassMat, archWall, archBand, mullioned, traceried, crenels, wallLantern } from './gothic.js';
 
 export const CX = -509.75, CZ = 81.5;              // the middle of the court
@@ -26,9 +26,14 @@ const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 const std = new Map();
 // paint under the arena's lamps: it gives back a little light of its own, as everything in there does
 const lit = (color, e = 0.16, roughness = 0.7, o = {}) => { const k = color + e + roughness; if (!std.has(k)) std.set(k, new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: e, roughness, ...o })); return std.get(k); };
-const BLUE = '#0a2a7c', CREAM = '#d9cda8', OAK = '#b9793a', BRASS = '#d8a83c';
-const wood = () => surface('planks', { color: new THREE.Color(3.2, 2.3, 1.1), scale: 0.7, emissive: '#5a3a18', emissiveIntensity: 0.22 });
-const maple = () => surface('planks', { color: new THREE.Color(4.4, 3.3, 1.75), scale: 0.6, roughness: 0.45, emissive: '#6a4a20', emissiveIntensity: 0.25 });
+const BLUE = '#0a2a7c', BRASS = '#d8a83c';
+const wood = () => surface('oakgrain', { color: new THREE.Color(1.5, 1.02, 0.5), roughness: 0.5, emissive: '#5a3a18', emissiveIntensity: 0.06 });
+const bench = () => surface('oakgrain', { color: new THREE.Color(1.15, 0.9, 0.56), roughness: 0.6, emissive: '#5a3a18', emissiveIntensity: 0.04 });
+// long narrow strips of maple, the same all over the floor
+const strips = (g, w, h, k) => { g.fillStyle = '#d6b27a'; g.fillRect(0, 0, w, h); for (let y = 0, j = 0; y < h; y += k / 12, j++) for (let x = -((j * 97) % (k * 2.2)); x < w; x += k * 2.2) { const q = Math.sin(x * 12.9 + j * 78.2) * 43758.5; g.fillStyle = `rgba(${q - Math.floor(q) > 0.5 ? '255,232,185' : '130,85,35'},${0.03 + 0.1 * Math.abs(q % 1)})`; g.fillRect(x, y, k * 2.18, k / 13.6); } };
+const maple = () => { const t = canvas(1024, 512, (g) => strips(g, 1024, 512, 60)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(60 / 1024, 60 / 512); return new THREE.MeshStandardMaterial({ map: t, roughness: 0.3, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.07 }); };
+// the lamps hang over the court: how much of their light gets this far
+const glowAt = (x, y, z) => { const d = Math.hypot(Math.max(0, Math.abs(x - CX) - 12), Math.max(0, Math.abs(z - CZ) - 6)); return Math.max(0.2, 1.05 - d * 0.042 - Math.max(0, y - 2) * 0.035); };
 
 function canvas(w, h, draw) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'));
@@ -46,8 +51,8 @@ export function buildCameron(B, T, up) {
   mergeStatic(inner, keep); inner.add(box.scene);
   B.scene.add(inner); B.animated.push(inner); // `animated`: left alone by the level's own merging
   B.arena = { inner, up, ...B._arena };
-  const lights = [[-24, 0], [-8, -9], [-8, 9], [10, -9], [10, 9], [25, 0]].map(([x, z]) => [CX + x, 9.2, CZ + z, 38, 46]);
-  for (const [x, y, z, i, d] of [...lights, [X1 - 3, 2.5, CZ, 9, 12]]) { const l = new THREE.PointLight('#fff0d4', i, d, 1.15); l.position.set(x, y + up, z); B.scene.add(l); }
+  const lights = [[-15, 0], [-7, -5], [-7, 5], [7, -5], [7, 5], [15, 0]].map(([x, z]) => [CX + x, 9, CZ + z, 58, 44]);
+  for (const [x, y, z, i, d] of [...lights, [X1 - 3, 2.5, CZ, 9, 12]]) { const l = new THREE.PointLight('#fff3df', i, d, 1.6); l.position.set(x, y + up, z); B.scene.add(l); }
 }
 
 // ================================================================ the building from outside
@@ -148,10 +153,10 @@ const wallAt = (T, m, p, q, y0, y1) => { const pts = [[p[0], y0, p[1]], [q[0], y
 const TUN = 2.2, LOB = 9.5, LX = 33.3; // half the width of the way in, of the lobby, and where the lobby starts
 
 function bowl(B, T, S) {
-  const conc = lit('#8f8a7c', 0.13, 0.9), blue = lit(BLUE, 0.3, 0.6), oak = wood(), up = [0, 1, 0], seats = [];
+  const conc = lit('#7d786b', 0.05, 0.9), blue = lit(BLUE, 0.16, 0.6), oak = wood(), plank = bench(), pale = lit('#c9c0a6', 0.07, 0.8), up = [0, 1, 0], seats = [];
   // ------------------------------------ the floor and the court painted on it
-  const F = ring(0); for (let i = 1; i < 7; i++) face(T, maple(), [F[0], F[i], F[i + 1]].map(([x, z]) => [x, 0.03, z]), up);
-  const cw = 34, ch = 19.6, court = new THREE.Mesh(new THREE.PlaneGeometry(cw, ch).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: courtArt(cw, ch), roughness: 0.5, emissive: '#ffffff', emissiveIntensity: 0.16 }));
+  const F = ring(0); const mp = maple(); for (let i = 1; i < 7; i++) face(T, mp, [F[0], F[i], F[i + 1]].map(([x, z]) => [x, 0.03, z]), up, [F[0], F[i], F[i + 1]]);
+  const cw = 34, ch = 19.6, court = new THREE.Mesh(new THREE.PlaneGeometry(cw, ch).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: courtArt(cw, ch), roughness: 0.3, emissive: '#ffffff', emissiveIntensity: 0.07 }));
   court.material.emissiveMap = court.material.map; court.position.set(CX, 0.045, CZ); court.receiveShadow = true; court.userData.keep = true; S.add(court);
   // ------------------------------------ the upper stand
   for (let k = 0; k < ROWS; k++) {
@@ -163,12 +168,13 @@ function bowl(B, T, S) {
       const L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, nx = -uz, nz = ux, flip = (CX - a[0]) * nx + (CZ - a[1]) * nz < 0 ? -1 : 1, turn = Math.atan2(nx * flip, nz * flip), pitch = j % 4 === 0 ? 9 : 7.5;
       for (let s = 0.4; s < L - 0.3; s += 0.56) {
         const x = a[0] + ux * s, z = a[1] + uz * s, at = j % 2 ? s - L / 2 : j % 4 === 0 ? x - CX : z - CZ; if (Math.abs(at - Math.round(at / pitch) * pitch) < 0.62) continue;
-        seats.push([x - nx * flip * 0.42, y, z - nz * flip * 0.42, turn]);
+        seats.push([x - nx * flip * 0.42, y, z - nz * flip * 0.42, turn, j]);
       }
     }
   }
   const top = ring(ROWS * RAKE), yt = FOOT + (ROWS - 1) * RISE, A = 39.5, Bz = 26.9, W = [[-A + 4, Bz], [A - 4, Bz], [A, Bz - 4], [A, -Bz + 4], [A - 4, -Bz], [-A + 4, -Bz], [-A, -Bz + 4], [-A, Bz - 4]].map(([x, z]) => [CX + x, CZ + z]);
-  const wall = lit('#b9ad8c', 0.12, 0.9);
+  const wall = lit('#9c8f6c', 0.035, 0.9);
+  aisles(T, pale, S);
   for (let j = 0; j < 8; j++) {
     const n = (j + 1) % 8; face(T, conc, [top[j], top[n], W[n], W[j]].map(([x, z]) => [x, yt, z]), up);
     if (j === 2 || j === 6) { const x = W[j][0], q = Math.sign(CX - x), g = (z) => (Math.abs(z) < 17 ? 13.7 - Math.abs(z) * 0.112 : 11.2 - (Math.abs(z) - 17) * 0.11); for (let z = -23; z < 23; z += 2) face(T, wall, [[x, yt - 0.5, CZ + z], [x, yt - 0.5, CZ + z + 2], [x, g(z + 2), CZ + z + 2], [x, g(z), CZ + z]], [q, 0, 0]); }
@@ -204,27 +210,38 @@ function bowl(B, T, S) {
   for (const q of [-1, 1]) {
     rows(6, (r, y) => {
       const z = CZ + q * (11.2 + r * 0.8), z1 = CZ + q * (r === 5 ? 18 : 12 + r * 0.8);
-      face(T, oak, [[CX - 18, y, z], [CX + 18, y, z], [CX + 18, y, z1], [CX - 18, y, z1]], up); face(T, oak, [[CX - 18, y - 0.4, z], [CX + 18, y - 0.4, z], [CX + 18, y, z], [CX - 18, y, z]], [0, 0, -q]);
+      face(T, plank, [[CX - 18, y, z], [CX + 18, y, z], [CX + 18, y, z1], [CX - 18, y, z1]], up); face(T, plank, [[CX - 18, y - 0.4, z], [CX + 18, y - 0.4, z], [CX + 18, y, z], [CX - 18, y, z]], [0, 0, -q]);
       for (const e of [-1, 1]) face(T, blue, [[CX + e * 18, 0, z], [CX + e * 18, y, z], [CX + e * 18, y, z1], [CX + e * 18, 0, z1]], [e, 0, 0]);
       B.block(CX - 18, 0, Math.min(z, CZ + q * 18), CX + 18, y, Math.max(z, CZ + q * 18), true, 'wood');
     });
   }
   rows(4, (r, y) => { // and a few rows behind the west basket
     const x = CX - 20.2 - r * 0.8, x1 = x - 0.8;
-    face(T, oak, [[x, y, CZ - 7], [x, y, CZ + 7], [x1, y, CZ + 7], [x1, y, CZ - 7]], up); face(T, oak, [[x, y - 0.4, CZ - 7], [x, y - 0.4, CZ + 7], [x, y, CZ + 7], [x, y, CZ - 7]], [1, 0, 0]);
+    face(T, plank, [[x, y, CZ - 7], [x, y, CZ + 7], [x1, y, CZ + 7], [x1, y, CZ - 7]], up); face(T, plank, [[x, y - 0.4, CZ - 7], [x, y - 0.4, CZ + 7], [x, y, CZ + 7], [x, y, CZ - 7]], [1, 0, 0]);
     for (const e of [-1, 1]) face(T, blue, [[x, 0, CZ + e * 7], [x, y, CZ + e * 7], [x1, y, CZ + e * 7], [x1, 0, CZ + e * 7]], [0, 0, e]);
     if (r === 3) face(T, blue, [[x1, 0, CZ - 7], [x1, 0, CZ + 7], [x1, y, CZ + 7], [x1, y, CZ - 7]], [-1, 0, 0]);
     B.block(CX - 23.4, 0, CZ - 7, x, y, CZ + 7, true, 'wood');
   });
+  for (const q of [-1, 1]) rows(4, (r, y) => { // and either side of the way in
+    const x = CX + 20.4 + r * 0.8, x1 = x + 0.8, a = CZ + q * 3.4, b = CZ + q * 12.4;
+    face(T, plank, [[x, y, a], [x, y, b], [x1, y, b], [x1, y, a]], up); face(T, plank, [[x, y - 0.4, a], [x, y - 0.4, b], [x, y, b], [x, y, a]], [-1, 0, 0]);
+    for (const [e, n] of [[a, -q], [b, q]]) face(T, blue, [[x, 0, e], [x, y, e], [x1, y, e], [x1, 0, e]], [0, 0, n]); if (r === 3) face(T, blue, [[x1, 0, a], [x1, 0, b], [x1, y, b], [x1, y, a]], [1, 0, 0]);
+    B.block(x, 0, Math.min(a, b), CX + 23.6, y, Math.max(a, b), true, 'wood');
+  });
   // ------------------------------------ the scorers' table and the team benches
   const add = (w, h, d, x, y, z, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(CX + x, y, CZ + z); o.castShadow = o.receiveShadow = true; S.add(o); };
-  const panel = print(canvas(1024, 72, (g) => { g.fillStyle = BLUE; g.fillRect(0, 0, 1024, 72); g.fillStyle = '#fff'; g.font = '800 46px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('DUKE   \u2022   MERRY CHRISTMAS   \u2022   DUKE', 512, 38); }), 0.75);
+  const panel = print(canvas(1024, 72, (g) => { g.fillStyle = BLUE; g.fillRect(0, 0, 1024, 72); g.fillStyle = '#fff'; g.font = '800 46px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('DUKE   \u2022   MERRY CHRISTMAS   \u2022   DUKE', 512, 38); }), 1.1);
   add(9, 0.72, 0.6, 0, 0.36, 10.1, blue); add(9.2, 0.05, 0.72, 0, 0.745, 10.1, oak); B.block(CX - 4.6, 0, CZ + 9.75, CX + 4.6, 0.77, CZ + 10.46, false, 'wood');
   const led = new THREE.Mesh(new THREE.PlaneGeometry(8.9, 0.62), panel); led.position.set(CX, 0.38, CZ + 9.79); led.rotation.y = Math.PI; S.add(led);
   for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { const x = s * (5.2 + i * 0.62 + (i > 4 ? 1.95 : 0)); // with a way through to the stairs
     add(0.52, 0.07, 0.5, x, 0.45, 10.1, blue); add(0.52, 0.5, 0.06, x, 0.72, 10.36, blue); add(0.05, 0.42, 0.42, x, 0.21, 10.1, lit('#30343a', 0.1)); }
   for (const [a, b] of [[4.9, 8], [9.95, 12.4]]) for (const s of [-1, 1]) B.block(CX + Math.min(s * a, s * b), 0, CZ + 9.85, CX + Math.max(s * a, s * b), 0.95, CZ + 10.4, false, 'wood');
-  fans(B, S);
+  // lit boards in front of the students across the court, and tables for the press
+  const far = print(canvas(2048, 72, (g) => { g.fillStyle = '#0b1f5c'; g.fillRect(0, 0, 2048, 72); ['GO DUKE', 'MERRY CHRISTMAS', 'CAMERON INDOOR', 'LET\u2019S GO DUKE'].forEach((t, i) => { g.fillStyle = ['#1238a0', '#8c1420', '#e9edf6', '#1238a0'][i]; g.fillRect(i * 512 + 4, 4, 504, 64); g.fillStyle = i === 2 ? BLUE : '#fff'; g.font = '800 44px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, i * 512 + 256, 38); }); }), 1.1);
+  add(20, 0.72, 0.5, 0, 0.36, -10.35, lit('#15181e', 0.05)); add(20.1, 0.04, 0.6, 0, 0.74, -10.35, oak); B.block(CX - 10, 0, CZ - 10.65, CX + 10, 0.77, CZ - 10.05, false, 'wood');
+  const wide = new THREE.Mesh(new THREE.PlaneGeometry(19.9, 0.62), far); wide.position.set(CX, 0.38, CZ - 10.09); S.add(wide);
+  for (let i = 0; i < 12; i++) { const x = -9 + i * 1.64; add(0.34, 0.22, 0.02, x, 0.88, -10.4, lit('#1a1d22', 0.05)); add(0.3, 0.18, 0.004, x, 0.88, -10.415, glow('#9fc4ff', 0.9)); }
+  house(B, S, seats);
 }
 
 // painted seats, all of them one draw
@@ -233,22 +250,33 @@ function chairs(S, at) {
   const g = mergeGeometries([part(0.46, 0.05, 0.36, 0.4, 0.05), part(0.46, 0.42, 0.045, 0.62, -0.16, -0.12)]), I = new THREE.InstancedMesh(g, lit('#1238a0', 0.28, 0.45), at.length), o = new THREE.Object3D();
   at.forEach(([x, y, z, r], i) => { o.position.set(x, y, z); o.rotation.y = r; o.updateMatrix(); I.setMatrixAt(i, o.matrix); }); I.receiveShadow = true; I.computeBoundingSphere(); S.add(I);
 }
-// The Cameron Crazies: animals in Duke blue and white, up on their feet. arena.cheer(t, joy) lets them jump
-function fans(B, S) {
-  const at = [], o = new THREE.Object3D(), c = new THREE.Color();
-  for (const q of [-1, 1]) for (let r = 0; r < 6; r++) for (let x = -17.4; x < 17.5; x += 0.78) if (Math.abs(Math.abs(x) - 9) > 0.95 && rnd() < 0.62) at.push([CX + x + (rnd() - 0.5) * 0.25, 0.4 * (r + 1), CZ + q * (11.75 + r * 0.8), q > 0 ? Math.PI : 0, 0.82 + rnd() * 0.3, rnd() * 6.28]);
-  const ball = (r, x, y, z, sx = 1, sy = 1, sz = 1, d = 9) => new THREE.SphereGeometry(r, d, Math.max(5, d - 2)).scale(sx, sy, sz).translate(x, y, z);
-  const shirt = mergeGeometries([ball(0.25, 0, 0.32, 0, 1, 1.15, 0.85), ball(0.09, -0.27, 0.56, 0.06, 0.8, 1.9, 0.8, 6), ball(0.09, 0.27, 0.56, 0.06, 0.8, 1.9, 0.8, 6)]);
-  const fur = mergeGeometries([ball(0.21, 0, 0.77, 0), ball(0.07, -0.16, 0.94, 0, 1, 1, 0.6, 6), ball(0.07, 0.16, 0.94, 0, 1, 1, 0.6, 6), ball(0.09, 0, 0.71, 0.17, 1.1, 0.8, 0.8, 7), ball(0.07, -0.28, 0.76, 0.08, 1, 1, 1, 6), ball(0.07, 0.28, 0.76, 0.08, 1, 1, 1, 6), ball(0.1, -0.12, 0.05, 0.05, 1, 0.6, 1.3, 6), ball(0.1, 0.12, 0.05, 0.05, 1, 0.6, 1.3, 6)]);
-  const dark = mergeGeometries([ball(0.03, -0.08, 0.82, 0.185, 1, 1, 1, 5), ball(0.03, 0.08, 0.82, 0.185, 1, 1, 1, 5), ball(0.032, 0, 0.74, 0.25, 1.2, 0.8, 0.7, 5)]);
-  const m = (e) => new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, emissive: '#30363f', emissiveIntensity: e });
-  const parts = [[shirt, m(0.5), ['#0f38ac', '#0f38ac', '#1a4ad0', '#f2f4f8']], [fur, m(0.4), ['#8a5a34', '#c89058', '#6b8f3c', '#d8d2c6', '#5f6470', '#e0a860']], [dark, lit('#15120f', 0.05, 0.3), null]].map(([g, mt, cols]) => { const I = new THREE.InstancedMesh(g, mt, at.length); if (cols) at.forEach((_, i) => I.setColorAt(i, c.set(cols[Math.floor(rnd() * cols.length)]))); S.add(I); return I; });
-  const cheer = (t, joy) => {
-    at.forEach(([x, y, z, r, s, f], i) => { const b = Math.max(0, Math.sin(t * (6.5 + (f % 1)) + f)) * (0.03 + joy * 0.32); o.position.set(x, y + b, z); o.rotation.set(0, r + Math.sin(t * 1.3 + f) * 0.12, Math.sin(t * 3 + f) * (0.02 + joy * 0.09)); o.scale.setScalar(s); o.updateMatrix(); for (const I of parts) I.setMatrixAt(i, o.matrix); });
-    for (const I of parts) I.instanceMatrix.needsUpdate = true;
-  };
-  cheer(0, 0); for (const I of parts) { I.computeBoundingSphere(); I.boundingSphere.radius += 1; }
-  B._arena = { ...B._arena, cheer };
+// The Cameron Crazies on the bleachers, up on their feet, and a full house behind them
+function house(B, S, seats) {
+  const near = [], far = [], put = (x, y, z, r, part) => near.push([x, y, z, r + (rnd() - 0.5) * 0.5, 0.92 + rnd() * 0.3, glowAt(x, y, z), part]);
+  for (const q of [-1, 1]) for (let r = 0; r < 6; r++) for (let x = -17.6; x < 17.7; x += 0.6) if (Math.abs(Math.abs(x) - 9) > 0.95 && rnd() < 0.94) put(CX + x + (rnd() - 0.5) * 0.16, 0.4 * (r + 1), CZ + q * (11.72 + r * 0.8), q > 0 ? Math.PI : 0, q * 10 + Math.sign(x));
+  for (let r = 0; r < 4; r++) {
+    for (let z = -6.6; z < 6.7; z += 0.6) if (rnd() < 0.94) put(CX - 20.7 - r * 0.8, 0.4 * (r + 1), CZ + z, Math.PI / 2, 40);
+    for (const q of [-1, 1]) for (let z = 3.8; z < 12.2; z += 0.6) if (rnd() < 0.94) put(CX + 20.9 + r * 0.8, 0.4 * (r + 1), CZ + q * z, -Math.PI / 2, 50 + q);
+  }
+  for (const [x, y, z, r, j] of seats) if (rnd() < 0.9) far.push([x, y + 0.12, z, r + (rnd() - 0.5) * 0.4, 0.86 + rnd() * 0.22, glowAt(x, y, z), j % 4 === 0 ? j * 10 + (x > CX ? 1 : 0) : j]);
+  B._arena = { ...B._arena, ...crazies(S, near, far, rnd) };
+}
+// the stairs up through the stands: half steps, handrails, and pale concrete walls round the ways out
+function aisles(T, pale, S) {
+  const rail = [], step = [], dark = [], tint = lit('#b8a888', 0.06, 0.5, { metalness: 0.3 }), M = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
+  const box = (list, w, h, d, x, y, z, rot, tilt = 0) => list.push(new THREE.BoxGeometry(w, h, d).rotateX(tilt).applyMatrix4(M.compose(new THREE.Vector3(x, y, z), q.setFromAxisAngle(Y, rot), new THREE.Vector3(1, 1, 1))));
+  const I = ring(0); for (let j = 0; j < 8; j++) {
+    const a = I[j], b = I[(j + 1) % 8], L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L; let nx = -uz, nz = ux; if ((CX - a[0]) * nx + (CZ - a[1]) * nz > 0) { nx = -nx; nz = -nz; } // away from the court
+    const rot = Math.atan2(nx, nz), pitch = j % 4 === 0 ? 9 : 7.5, at = [a, b].map((p) => (j % 2 ? 0 : j % 4 === 0 ? p[0] - CX : p[1] - CZ)), n0 = Math.ceil(Math.min(...at) / pitch), n1 = Math.floor(Math.max(...at) / pitch);
+    for (let n = n0; n <= n1; n++) {
+      const c = j % 2 ? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] : j % 4 === 0 ? [CX + n * pitch, a[1]] : [a[0], CZ + n * pitch], P = (d, s = 0) => [c[0] + nx * d + ux * s, c[1] + nz * d + uz * s], out = n % 2 !== 0 && j !== 2;
+      for (let k = 1; k < ROWS; k++) { const [x, z] = P(k * RAKE - 0.18); box(step, 1.0, RISE / 2, 0.36, x, FOOT + (k - 0.75) * RISE, z, rot); const [e, g] = P(k * RAKE + 0.03); box(dark, 1.0, 0.012, 0.05, e, FOOT + k * RISE + 0.006, g, rot); }
+      const len = Math.hypot(RAKE, RISE) * (ROWS - 2.6), tilt = -Math.atan2(RISE, RAKE), [x, z] = P(RAKE * (ROWS / 2 + 0.2)); box(rail, 0.045, 0.045, len, x, FOOT + RISE * (ROWS / 2 - 0.3) + 0.9, z, rot, tilt);
+      for (let k = 1.4; k < ROWS - 0.5; k += 1.8) { const [u, v] = P(k * RAKE), y = FOOT + Math.floor(k) * RISE; box(rail, 0.04, 0.95, 0.04, u, y + 0.47, v, rot); }
+      if (out) for (const s of [-0.68, 0.68]) { const [u, v] = P(RAKE * 8.5, s); box(step, 0.12, 0.95, RAKE * 3.6, u, FOOT + 8 * RISE + 0.32, v, rot, tilt); }
+    }
+  }
+  for (const [l, m] of [[rail, tint], [step, pale], [dark, lit('#d8b83a', 0.12, 0.7)]]) if (l.length) S.add(new THREE.Mesh(mergeGeometries(l), m));
 }
 
 // the maple, its blue border and lanes, and the white lines
@@ -256,14 +284,13 @@ function courtArt(w, h) {
   const k = 60;
   return canvas(w * k, h * k, (g) => {
     const X = (x) => (x + w / 2) * k, Z = (z) => (z + h / 2) * k, HL = 14.325, HW = 7.62;
-    g.fillStyle = '#dcae68'; g.fillRect(0, 0, w * k, h * k);
-    for (let y = 0, j = 0; y < h * k; y += 5, j++) for (let x = -((j * 97) % 130); x < w * k; x += 130) { const q = Math.sin(x * 12.9 + j * 78.2) * 43758.5; g.fillStyle = `rgba(${q - Math.floor(q) > 0.5 ? '255,225,160' : '120,70,20'},${0.04 + 0.13 * Math.abs(q % 1)})`; g.fillRect(x, y, 129, 4.4); }
+    strips(g, w * k, h * k, k);
     const blue = '#0b2f8f', line = '#ffffff'; g.lineWidth = 0.05 * k * 1.3;
     // the border
     g.fillStyle = blue; g.beginPath(); g.rect(X(-HL - 1.75), Z(-HW - 1.25), (HL + 1.75) * 2 * k, (HW + 1.25) * 2 * k); g.rect(X(-HL), Z(-HW), HL * 2 * k, HW * 2 * k); g.fill('evenodd');
     // the lanes and the middle
     for (const s of [-1, 1]) g.fillRect(X(s < 0 ? -HL : HL - 5.8), Z(-1.83), 5.8 * k, 3.66 * k);
-    g.beginPath(); g.arc(X(0), Z(0), 1.83 * k, 0, 7); g.fill();
+    g.beginPath(); g.arc(X(0), Z(0), 1.83 * k, 0, 7); g.arc(X(0), Z(0), 1.42 * k, 7, 0, true); g.fill('evenodd');
     g.strokeStyle = line; g.strokeRect(X(-HL), Z(-HW), HL * 2 * k, HW * 2 * k); g.beginPath(); g.moveTo(X(0), Z(-HW)); g.lineTo(X(0), Z(HW)); g.stroke(); g.beginPath(); g.arc(X(0), Z(0), 1.83 * k, 0, 7); g.stroke();
     for (const s of [-1, 1]) {
       const bx = s * (HL - 1.575); g.strokeRect(X(s < 0 ? -HL : HL - 5.8), Z(-1.83), 5.8 * k, 3.66 * k);
@@ -274,14 +301,14 @@ function courtArt(w, h) {
       // the name along the baseline, read from the court
       g.save(); g.translate(X(s * (HL + 0.9)), Z(0)); g.rotate(s < 0 ? -Math.PI / 2 : Math.PI / 2); g.fillStyle = '#fff'; g.font = `900 ${1.25 * k}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.letterSpacing = '58px'; g.fillText('DUKE', 24, 4); g.restore(); g.fillStyle = blue;
     }
-    g.fillStyle = '#fff'; g.font = `900 ${2.5 * k}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('D', X(0), Z(0) + 8);
+    g.fillStyle = blue; g.font = `900 ${2.3 * k}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('D', X(0), Z(0) + 8);
     for (const s of [-1, 1]) { g.save(); g.translate(X(s * 5.2), Z(4.9)); g.fillStyle = '#1a1a1a'; g.font = `800 ${0.42 * k}px Arial, sans-serif`; g.fillText('COACH', 0, -30); g.font = `900 ${0.8 * k}px Georgia, serif`; g.fillText('K', 0, 6); g.font = `800 ${0.42 * k}px Arial, sans-serif`; g.fillText('COURT', 0, 42); g.restore(); }
   });
 }
 
 // ================================================================ under the east stand: the way in and the lobby
 function lobby(B, T, S) {
-  const cream = lit('#cfc3a2', 0.2, 0.9), blue = lit(BLUE, 0.35, 0.6), oak = wood(), a = CX + 29.3, l = CX + LX, e = CX + 39.5, tile = lit('#a49c8a', 0.16, 0.45);
+  const cream = lit('#cfc3a2', 0.12, 0.9), blue = lit(BLUE, 0.22, 0.6), oak = wood(), a = CX + 29.3, l = CX + LX, e = CX + 39.5, tile = lit('#a49c8a', 0.16, 0.45);
   const flat = (m, x0, z0, x1, z1, y, n) => face(T, m, [[x0, y, CZ + z0], [x1, y, CZ + z0], [x1, y, CZ + z1], [x0, y, CZ + z1]], [0, n, 0]);
   const wz = (m, x0, x1, z, y0, y1, n) => face(T, m, [[x0, y0, CZ + z], [x1, y0, CZ + z], [x1, y1, CZ + z], [x0, y1, CZ + z]], [0, 0, n]), wx = (m, x, z0, z1, y0, y1, n) => face(T, m, [[x, y0, CZ + z0], [x, y0, CZ + z1], [x, y1, CZ + z1], [x, y1, CZ + z0]], [n, 0, 0]);
   flat(tile, a, -TUN, l, TUN, 0.03, 1); flat(tile, l, -LOB, X1, LOB, 0.03, 1); flat(cream, a, -TUN, l, TUN, 2.5, -1); flat(cream, l, -LOB, e, LOB, 3.15, -1);
@@ -305,9 +332,11 @@ function lobby(B, T, S) {
 }
 
 // ================================================================ up under the roof
+// the underside of the roof: ribbed steel deck, its seams running across
+function ribbed() { const t = canvas(256, 256, (g) => { g.fillStyle = '#857a5a'; g.fillRect(0, 0, 256, 256); for (let y = 0; y < 256; y += 32) { g.fillStyle = 'rgba(20,16,8,0.5)'; g.fillRect(0, y, 256, 8); g.fillStyle = 'rgba(255,240,200,0.16)'; g.fillRect(0, y + 9, 256, 4); } g.fillStyle = 'rgba(20,16,8,0.4)'; g.fillRect(0, 0, 3, 256); for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(30,22,10,${rnd() * 0.12})`; g.fillRect(rnd() * 256, rnd() * 256, 30 + rnd() * 70, 3 + rnd() * 14); } }); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.25, 0.8); return new THREE.MeshStandardMaterial({ map: t, roughness: 0.9, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.035 }); }
 function steel(B, T, S) {
-  const cream = lit(CREAM, 0.2, 0.8), deck = lit('#c9bd98', 0.13, 0.95), arch = (z) => 8.2 + 4.3 * (1 - (z / 26.9) ** 2) ** 0.6, sky = (z) => (z < 17 ? 13.7 - z * 0.112 : 11.2 - (z - 17) * 0.11), x0 = CX - 39.5, x1 = CX + 39.5;
-  for (const q of [-1, 1]) for (const [a, ya, b, yb] of [[0, 13.7, 17, 11.8], [17, 11.8, 17, 11.2], [17, 11.2, 26.9, 10.1]]) face(T, deck, [[x0, ya, CZ + q * a], [x1, ya, CZ + q * a], [x1, yb, CZ + q * b], [x0, yb, CZ + q * b]], a === b ? [0, 0, -q] : [0, -1, 0]);
+  const cream = lit('#a89c78', 0.05, 0.75), deck = ribbed(), arch = (z) => 8.2 + 4.3 * (1 - (z / 26.9) ** 2) ** 0.6, sky = (z) => (z < 17 ? 13.7 - z * 0.112 : 11.2 - (z - 17) * 0.11), x0 = CX - 39.5, x1 = CX + 39.5;
+  for (const q of [-1, 1]) for (const [a, ya, b, yb] of [[0, 13.7, 17, 11.8], [17, 11.8, 17, 11.2], [17, 11.2, 26.9, 10.1]]) face(T, deck, [[x0, ya, CZ + q * a], [x1, ya, CZ + q * a], [x1, yb, CZ + q * b], [x0, yb, CZ + q * b]], a === b ? [0, 0, -q] : [0, -1, 0], [[0, a], [79, a], [79, b], [0, b]]);
   const bar = (p, r, w, m = cream) => { const P = new THREE.Vector3(...p), R = new THREE.Vector3(...r), o = new THREE.Mesh(new THREE.BoxGeometry(w, w, P.distanceTo(R)), m); o.position.copy(P).add(R).multiplyScalar(0.5); o.lookAt(o.position.clone().add(R.sub(P))); S.add(o); return o; };
   for (let i = 0; i < 10; i++) { // the great curved girders
     const x = CX - 36 + i * 8, n = 9;
@@ -317,32 +346,44 @@ function steel(B, T, S) {
       face(T, cream, [[x - 0.2, ya, CZ + q * a], [x + 0.2, ya, CZ + q * a], [x + 0.2, yb, CZ + q * b], [x - 0.2, yb, CZ + q * b]], [0, -1, 0]);
     }
   }
-  for (const z of [3.5, 8, 12.5, 16.6, 21]) for (const q of [-1, 1]) bar([x0, sky(z) - 0.22, CZ + q * z], [x1, sky(z) - 0.22, CZ + q * z], 0.16);
-  // rows of lamps on their cords
-  const shade = lit('#d8dce0', 0.2, 0.4), bulb = glow('#fff4dc', 5);
-  for (let i = 0; i < 9; i++) for (const z of [-20, -12, -4, 4, 12, 20]) {
-    const x = CX - 32 + i * 8, y = Math.abs(z) > 17 ? 9.4 : 10.3, at = (g, m, yy) => { const o = new THREE.Mesh(g, m); o.position.set(x, yy, CZ + z); S.add(o); };
-    at(new THREE.CylinderGeometry(0.1, 0.34, 0.3, 10, 1), shade, y); at(new THREE.CircleGeometry(0.29, 12).rotateX(Math.PI / 2), bulb, y - 0.152); at(new THREE.CylinderGeometry(0.012, 0.012, 1.6, 4), shade, y + 0.9);
-  }
-  // ------------------------------------ banners in two long rows
-  const years = ['1991', '1992', '2001', '2010', '2015'], N = 16, tex = canvas(2048, 256, (g) => {
+  // purlins on little brackets, wind bracing, sprinkler pipes and a round duct down each side
+  for (const z of [2, 4.6, 7.2, 9.8, 12.4, 15, 19.4, 22, 24.6]) for (const q of [-1, 1]) { bar([x0, sky(z) - 0.16, CZ + q * z], [x1, sky(z) - 0.16, CZ + q * z], 0.13); }
+  for (let i = 0; i < 9; i++) for (const q of [-1, 1]) { const x = CX - 36 + i * 8; for (const [a, b] of [[2, 9.8], [9.8, 16.6]]) if (i % 2 === (a > 5 ? 1 : 0)) { bar([x + 0.2, sky(a) - 0.35, CZ + q * a], [x + 7.8, sky(b) - 0.35, CZ + q * b], 0.055); bar([x + 0.2, sky(b) - 0.35, CZ + q * b], [x + 7.8, sky(a) - 0.35, CZ + q * a], 0.055); } bar([x, arch(9.8) + 0.1, CZ + q * 9.8], [x + 2, sky(9.8) - 0.2, CZ + q * 9.8], 0.07); bar([x + 8, arch(9.8) + 0.1, CZ + q * 9.8], [x + 6, sky(9.8) - 0.2, CZ + q * 9.8], 0.07); }
+  for (const q of [-1, 1]) { const tube = (r, y, z, m) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 77, 14).rotateZ(Math.PI / 2), m); o.position.set(CX, y, CZ + q * z); S.add(o); }; tube(0.045, 10.6, 6, lit('#7a2a22', 0.05, 0.5)); tube(0.3, 10.25, 18.6, lit('#8d8468', 0.05, 0.6)); tube(0.05, 10.5, 14, cream); }
+  // the lamps: big glass bells, brightest over the court, and their glare
+  const shade = lit('#b9bcbc', 0.05, 0.35, { metalness: 0.5 }), bell = new THREE.CylinderGeometry(0.1, 0.27, 0.36, 14, 1, true), glare = new THREE.SpriteMaterial({ map: canvas(64, 64, (g) => { const h = g.createRadialGradient(32, 32, 0, 32, 32, 32); h.addColorStop(0, 'rgba(255,248,230,0.85)'); h.addColorStop(0.18, 'rgba(255,240,210,0.28)'); h.addColorStop(1, 'rgba(255,230,190,0)'); g.fillStyle = h; g.fillRect(0, 0, 64, 64); }), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.7 });
+  const lamp = (x, y, z, hot) => { const at = (g, m, yy) => { const o = new THREE.Mesh(g, m); o.position.set(CX + x, yy, CZ + z); S.add(o); }; at(new THREE.CylinderGeometry(0.09, 0.11, 0.3, 10), shade, y + 0.32); at(bell, glow(hot ? '#fff6e2' : '#ffe6b8', hot ? 5 : 1.6), y); at(new THREE.CylinderGeometry(0.012, 0.012, sky(Math.abs(z)) - y - 0.45, 4), shade, (y + 0.45 + sky(Math.abs(z))) / 2); if (hot) { const s = new THREE.Sprite(glare); s.position.set(CX + x, y - 0.05, CZ + z); s.scale.setScalar(2.1); s.userData.keep = true; S.add(s); } };
+  for (let i = 0; i < 7; i++) for (const z of [-8.4, -4.2, 4.2, 8.4]) lamp(-18 + i * 6, 9.7 + (i % 2) * 0.35, z, true);
+  for (let i = 0; i < 9; i++) for (const z of [-21, -14.5, 14.5, 21]) lamp(-32 + i * 8, Math.abs(z) > 17 ? 9.5 : 10.2, z, false);
+  // ------------------------------------ banners: pale ones in staggered ranks over the court, blue ones between the girders
+  const years = ['1991', '1992', '2001', '2010', '2015'], N = 16, tex = canvas(2048, 320, (g) => {
     for (let i = 0; i < N; i++) {
-      const x = i * 128, white = i < 5, col = white ? BLUE : '#fff'; g.fillStyle = white ? '#f4f4f0' : BLUE; g.fillRect(x, 0, 128, 256); g.strokeStyle = col; g.lineWidth = 5; g.strokeRect(x + 7, 7, 114, 242); g.fillStyle = col; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const x = i * 128, navy = i > 10, ink = navy ? '#e8ecf4' : '#16204a'; g.fillStyle = navy ? '#12308c' : '#d9dbd6'; g.fillRect(x, 0, 128, 320); const f = g.createLinearGradient(x, 0, x + 128, 0); for (let k = 0; k < 6; k++) f.addColorStop(k / 5, k % 2 ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.06)'); g.fillStyle = f; g.fillRect(x, 0, 128, 320);
+      g.fillStyle = '#15171c'; g.fillRect(x, 0, 128, 9); g.fillRect(x, 304, 128, 16); g.strokeStyle = ink; g.lineWidth = 2.5; g.strokeRect(x + 7, 15, 114, 283); g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle';
       const say = (s, y, px, f = 'Arial, sans-serif') => { g.font = `800 ${px}px ${f}`; g.fillText(s, x + 64, y); };
-      if (white) { say('NATIONAL', 34, 19); say('CHAMPIONS', 58, 17); say('1', 126, 92, 'Georgia, serif'); say(years[i], 212, 40); } else if (i < 11) { say('DUKE', 44, 32, 'Georgia, serif'); say(['10', '32', '44', '22', '4', '31'][i - 5], 146, 78); } else { say('FINAL', 48, 32); say('FOUR', 84, 32); say('D', 154, 72, 'Georgia, serif'); say(['1963', '1978', '1986', '1999', '2022'][i - 11], 222, 32); }
+      if (i < 5) { say('NATIONAL', 42, 18); say('CHAMPIONS', 64, 16); say('1', 154, 116, 'Georgia, serif'); say(years[i], 262, 42); } else if (i < 11) { say('DUKE', 46, 30, 'Georgia, serif'); say(['10', '32', '44', '22', '4', '31'][i - 5], 160, 88); say('RETIRED', 262, 20); } else { say('FINAL', 48, 30); say('FOUR', 80, 30); say('D', 164, 90, 'Georgia, serif'); say(['1978', '1986', '1988', '1999', '2022'][i - 11], 262, 40); }
     }
-  }), cloth = print(tex, 0.32, { side: THREE.FrontSide });
-  for (const [z, n0] of [[-7.4, 0], [7.4, 8]]) for (let i = 0; i < 16; i++) for (const s of [-1, 1]) {
-    const g = new THREE.PlaneGeometry(1.15, 2.1), u = g.attributes.uv, c = (i + n0) % N; for (let j = 0; j < 4; j++) u.setX(j, (c + u.getX(j)) / N);
-    const o = new THREE.Mesh(g, cloth); o.position.set(CX - 26.5 + i * 3.5 + (i % 2 ? 0 : 0.3), 10.3, CZ + z + s * 0.01); o.rotation.y = s > 0 ? 0 : Math.PI; S.add(o); if (s > 0) bar([o.position.x - 0.65, 11.38, CZ + z], [o.position.x + 0.65, 11.38, CZ + z], 0.05);
-  }
+  }), cloth = print(tex, 0.09, { roughness: 0.85 }), wire = lit('#2a2c30', 0.03);
+  const hang = (c, x, y, z, turn, w = 0.86, h = 2.15) => { for (const s of [0, Math.PI]) { const g = new THREE.PlaneGeometry(w, h, 6, 1), u = g.attributes.uv, p = g.attributes.position; for (let j = 0; j < u.count; j++) { u.setX(j, (c + u.getX(j)) / N); p.setZ(j, Math.sin((s ? -1 : 1) * p.getX(j) * 9 + c) * 0.03 * (s ? -1 : 1) + 0.004); } g.computeVertexNormals(); const o = new THREE.Mesh(g, cloth); o.position.set(CX + x, y, CZ + z); o.rotation.y = turn + s; S.add(o); }
+    const dx = Math.cos(turn) * w / 2, dz = -Math.sin(turn) * w / 2, t = y + h / 2; bar([CX + x - dx, t, CZ + z - dz], [CX + x + dx, t, CZ + z + dz], 0.035, wire); for (const q of [-1, 1]) bar([CX + x + q * dx, t, CZ + z + q * dz], [CX + x + q * dx, sky(Math.abs(z)) - 0.2, CZ + z + q * dz], 0.012, wire); };
+  let n = 0; for (let i = 0; i < 11; i++) for (const z of [-6.3, -3.4, 3.4, 6.3]) { const x = -17.5 + i * 3.5; if (Math.abs(Math.abs(x) - 16) < 3.4 && Math.abs(z) < 4) { continue; } hang((n * 7 + 1) % 11, x + (Math.abs(z) > 5 ? 1.2 : 0), 11.15 - ((n * 5) % 4) * 0.22, z, Math.PI / 2); n++; }
+  for (let i = 0; i < 9; i++) for (const q of [-1, 1]) for (const e of [-1.9, 0, 1.9]) hang(11 + ((i * 3 + e + 5 + q | 0) % 5 + 5) % 5, -32 + i * 8 + e, 9.65, q * 16.4, q > 0 ? Math.PI : 0, 0.8, 1.7);
+  // tall windows in tan arches high in the end walls, a flag, red exit signs and loudspeakers
+  for (const s of [-1, 1]) { const x = CX + s * 39.42; for (const z of [-14, -9.5, 9.5, 14]) { const o = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.9, 1.5), lit('#6f6448', 0.03, 0.9)), p = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.6, 1.2), lit('#1a2740', 0.12, 0.2)); o.position.set(x, 9.3, CZ + z); p.position.set(x, 9.3, CZ + z); S.add(o, p); for (const d of [-0.2, 0.2]) bar([x - s * 0.07, 8.5, CZ + z + d], [x - s * 0.07, 10.1, CZ + z + d], 0.04); } }
+  const exit = print(canvas(128, 56, (g) => { g.fillStyle = '#1a0505'; g.fillRect(0, 0, 128, 56); g.fillStyle = '#ff4030'; g.font = '800 40px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('EXIT', 64, 30); }), 1.6);
+  for (const s of [-1, 1]) for (const z of [-19, 19]) { const o = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.33), exit); o.position.set(CX + s * 39.38, 8.9, CZ + z); o.rotation.y = -s * Math.PI / 2; S.add(o); }
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(3, 1.7), print(canvas(380, 200, (g) => { for (let i = 0; i < 13; i++) { g.fillStyle = i % 2 ? '#e8e8e8' : '#a82032'; g.fillRect(0, i * 200 / 13, 380, 16); } g.fillStyle = '#26305c'; g.fillRect(0, 0, 152, 108); g.fillStyle = '#fff'; for (let r = 0; r < 9; r++) for (let c = r % 2; c < 11; c += 2) { g.beginPath(); g.arc(12.7 * (c + 1), 10.8 * (r + 1), 3.4, 0, 7); g.fill(); } }), 0.12)); flag.position.set(CX - 39.3, 10.4, CZ); flag.rotation.y = Math.PI / 2; S.add(flag);
+  for (const s of [-1, 1]) for (const z of [-2.2, 2.2]) for (let k = 0; k < 3; k++) { const o = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.42, 0.6), lit('#1c1e22', 0.03)); o.position.set(CX + s * (4.2 + k * 0.1), 11.6 - k * 0.45, CZ + z); o.rotation.z = -s * k * 0.12; S.add(o); }
   // ------------------------------------ the board over the middle: hoops.js draws on it
   const c = document.createElement('canvas'); c.width = 512; c.height = 384; const board = new THREE.CanvasTexture(c); board.colorSpace = THREE.SRGBColorSpace;
   const cube = new THREE.Mesh(new THREE.BoxGeometry(3.3, 2.45, 3.3), new THREE.MeshBasicMaterial({ map: board, color: '#d8d8d8' })); cube.position.set(CX, 7.9, CZ); cube.userData.keep = true; S.add(cube);
-  for (const y of [6.62, 9.18]) { const o = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.14, 3.5), lit(BLUE, 0.4, 0.5)); o.position.set(CX, y, CZ); S.add(o); }
+  { const band = print(canvas(512, 64, (g) => { g.fillStyle = '#f0e2bc'; g.fillRect(0, 0, 512, 64); g.fillStyle = BLUE; g.font = '800 38px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('CAMERON INDOOR STADIUM', 256, 34); }), 0.75), dark = lit('#14181f', 0.05, 0.5);
+    for (const [y, h] of [[6.5, 0.3], [9.33, 0.4]]) { const o = new THREE.Mesh(new THREE.BoxGeometry(3.56, h, 3.56), dark); o.position.set(CX, y, CZ); S.add(o); for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(new THREE.PlaneGeometry(3.4, h * 0.86), band); p.position.set(CX + Math.sin(i * Math.PI / 2) * 1.79, y, CZ + Math.cos(i * Math.PI / 2) * 1.79); p.rotation.y = i * Math.PI / 2; S.add(p); } }
+    for (const a of [-1, 1]) for (const b of [-1, 1]) { const o = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.6, 0.16), dark); o.position.set(CX + a * 1.68, 7.9, CZ + b * 1.68); S.add(o); }
+    const under = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 3.3).rotateX(Math.PI / 2), print(canvas(256, 256, (g) => { g.fillStyle = '#0f2f94'; g.fillRect(0, 0, 256, 256); g.strokeStyle = '#d8b24a'; g.lineWidth = 8; g.strokeRect(8, 8, 240, 240); g.fillStyle = '#fff'; g.font = '900 170px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('D', 128, 138); }), 0.3)); under.position.set(CX, 6.34, CZ); S.add(under); }
   for (const a of [-1, 1]) for (const b of [-1, 1]) bar([CX + a * 1.3, 9.2, CZ + b * 1.3], [CX + a * 1.3, 12.9, CZ + b * 1.3], 0.04);
   // ------------------------------------ the baskets, held from the roof by long white struts
-  const white = lit('#eceae0', 0.2, 0.5), red = lit('#e0401c', 0.35, 0.4), pane = new THREE.MeshPhysicalMaterial({ color: '#dfeef8', transparent: true, opacity: 0.16, roughness: 0.05, depthWrite: false });
+  const white = lit('#cfc6a6', 0.08, 0.5), red = lit('#e0401c', 0.3, 0.4), pane = new THREE.MeshPhysicalMaterial({ color: '#dfeef8', transparent: true, opacity: 0.16, roughness: 0.05, depthWrite: false });
   const mesh = canvas(128, 64, (g) => { g.strokeStyle = '#fff'; g.lineWidth = 3.4; for (let i = -4; i < 12; i++) { g.beginPath(); g.moveTo(i * 16, 0); g.lineTo(i * 16 + 32, 64); g.moveTo(i * 16 + 32, 0); g.lineTo(i * 16, 64); g.stroke(); } }); mesh.wrapS = THREE.RepeatWrapping; mesh.repeat.x = 1.5;
   const nets = [];
   for (const s of [-1, 1]) { // s: which end; the basket faces the middle
@@ -353,6 +394,9 @@ function steel(B, T, S) {
     for (const y of [2.9, 3.96]) add(new THREE.BoxGeometry(0.05, 0.05, 1.86), white, bx, y, 0); for (const z of [-0.92, 0.92]) add(new THREE.BoxGeometry(0.05, 1.1, 0.05), white, bx, 3.43, z);
     for (const y of [3.13, 3.58]) add(new THREE.BoxGeometry(0.012, 0.045, 0.61), white, bx - s * 0.022, y, 0); for (const z of [-0.3, 0.3]) add(new THREE.BoxGeometry(0.012, 0.49, 0.045), white, bx - s * 0.022, 3.355, z);
     add(new THREE.BoxGeometry(0.1, 0.12, 1.86), lit(BLUE, 0.35), bx, 2.84, 0);
+    // the red light round the glass, and the shot clock on top
+    for (const y of [2.93, 3.93]) add(new THREE.BoxGeometry(0.02, 0.022, 1.8), glow('#ff3a58', 1.5), bx - s * 0.03, y, 0); for (const z of [-0.89, 0.89]) add(new THREE.BoxGeometry(0.02, 1, 0.022), glow('#ff3a58', 1.5), bx - s * 0.03, 3.43, z);
+    add(new THREE.BoxGeometry(0.2, 0.46, 0.8), lit('#14161a', 0.04), bx + s * 0.1, 4.28, 0); { const o = add(new THREE.PlaneGeometry(0.74, 0.4), print(canvas(148, 80, (g) => { g.fillStyle = '#050505'; g.fillRect(0, 0, 148, 80); g.fillStyle = '#ff9a20'; g.font = '800 34px monospace'; g.textAlign = 'center'; g.fillText('12:25', 74, 34); g.fillStyle = '#ff3020'; g.fillText('30', 74, 70); }), 1.8), bx - s * 0.006, 4.28, 0); o.rotation.y = -s * Math.PI / 2; }
     const back = bx + s * 0.35; add(new THREE.BoxGeometry(0.4, 0.5, 0.5), white, bx + s * 0.22, 3.4, 0);
     for (const z of [-1, 1]) { bar([back, 3.4, CZ + z * 0.25], [rx - s * 5.5, 11.4, CZ + z * 2.6], 0.1, white); bar([back, 3.6, CZ + z * 0.25], [rx + s * 1.5, 11.6, CZ + z * 2.2], 0.09, white); for (let k = 1; k < 5; k++) { const f = k / 5; bar([back + (rx - s * 5.5 - back) * f, 3.4 + 8 * f, CZ + z * (0.25 + 2.35 * f)], [back + (rx + s * 1.5 - back) * (f - 0.1), 3.6 + 8 * (f - 0.1), CZ + z * (0.25 + 1.95 * (f - 0.1))], 0.045, white); } }
     for (let k = 1; k < 5; k++) { const f = k / 5; bar([back + (rx - s * 5.5 - back) * f, 3.4 + 8 * f, CZ - (0.25 + 2.35 * f)], [back + (rx - s * 5.5 - back) * f, 3.4 + 8 * f, CZ + (0.25 + 2.35 * f)], 0.05, white); }
@@ -368,10 +412,7 @@ export function buildKville(B, T, up, tar) {
   // low brick walls with stone caps
   const low = (x0, z0, x1, z1, h = 0.8) => { T.box(brick, x0, 0, z0, x1, h, z1); T.box(cap, x0 - 0.06, h, z0 - 0.06, x1 + 0.06, h + 0.12, z1 + 0.06); B.block(x0, 0, z0, x1, h + 0.12, z1, false, 'stone'); };
   low(-441, 60, -440.5, 113.5); low(-441, 113, -428, 113.5); low(-466, 71, -444.5, 71.5); low(-440.6, 122.5, -440.1, 146); low(-440.6, 150, -440.1, 180);
-  // the parking lot at midnight
-  const list = [], at = [], cols = ['#c9ccd0', '#22262b', '#f0f0ee', '#7a1f22', '#1c3f7a', '#5a6068', '#2c4a36'];
-  for (const [z, turn] of [[125.2, 0], [134, Math.PI], [139.5, 0], [156, Math.PI], [161.5, 0], [175.5, Math.PI]]) for (let x = -424; x < -354; x += 2.75) if (rnd() < 0.4) { list.push({ color: cols[Math.floor(rnd() * cols.length)], kind: CAR_KINDS[Math.floor(rnd() * CAR_KINDS.length)] }); at.push([x, z + 2.4, turn]); }
-  const g = new THREE.Group(), fleet = carFleet(g, list, true); at.forEach(([x, z, r], i) => { fleet.place(i, new THREE.Vector3(x, up + 0.02, z), r); B.block(x - 0.95, 0, z - 2.3, x + 0.95, 1.5, z + 2.3, true, 'metal'); }); fleet.done(); B.scene.add(g); B.animated.push(g);
+  // the parking lot, empty over Christmas
   const white = lit('#c8ccd0', 0.05, 0.9); for (const z of [127.6, 136.4, 141.9, 158.4, 163.9, 177.9]) for (let x = -425.4; x < -352; x += 2.75) flat(white, x - 0.05, z - 2.4, x + 0.05, z + 2.4, 0.026);
 }
 // the tents of K-ville, in rows on the lawn, with snow on them

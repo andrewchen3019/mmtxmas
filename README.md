@@ -131,14 +131,14 @@ Christmas tree is. Press **Start sneaking** when you're ready.
    far end of the corridor. Every door is shut until Fergs opens it (`E`). Craven follows its floor plans (`tools/gen_craven.py` turns the plan PDF into
    `src/levels/duke/craven.json`); the first two floors of houses E and F can be explored. The corridor and room F209 are
    deliberately roomier than the plans (see the top of `craven.js`), so Fergs and the camera have space.
-   Across Towerview Road, past the tents of Krzyzewskiville, stands **Cameron Indoor Stadium** (`cameron.js`): surveyed
+   Across Towerview Road, past the tents of Krzyzewskiville, stands **Cameron Indoor Stadium** (`cameron.js`), with Card Gymnasium and Wilson Recreation Center (`wilson.js`) next door: surveyed
    footprint, with heights and the inside estimated from photographs. Press `E` next to Duke Bear on the court for a
    game to 11: hold `Space` to shoot and let go in the green, jump with `Space` to block, steal with `E`, stop with `Q`.
    With the ball, `E` is a dribble move: a crossover, a spin with `W`, a step-back with `S`, behind the back when standing
    still. A tap of `Space` is a pump fake; near the rim he dunks or lays it up. A green ring shows where a rebound comes
    down, and after taking Duke Bear's miss the ball has to go back out past the arc.
    The first win of a visit earns three health potions.
-   For testing, **Test basketball** on the home screen (or `?play=basketball` in the address) goes straight to the court.
+   For testing, `?play=basketball` at the end of the address goes straight to the court.
 3. **Big Lion's Volcano Observatory.** Climb the volcano, whose summit stands above a moonlit sea of cloud. The
    observatory is a concrete drum under a steel dome with its shutter open: inside are a one-metre reflector on a
    fork mount, the volcanologists' control desk, drum seismographs that are still drawing, and instrument racks. Around it stand

@@ -14,6 +14,7 @@ import { buildCampus, paved, inBuilding, nearDoor, groundHeight, UP, STEPS_Z } f
 import { FLOOR, treeRoom } from './duke/craven.js';
 import { LOW_X, LOW_Z, TREES, inHall } from './duke/westunion.js';
 import { inCameron, onCourt, tents, WOODS, CZ } from './duke/cameron.js';
+import { wilsonPlants } from './duke/wilson.js';
 import { Hoops } from './hoops.js';
 import campusData from './duke/campus.json';
 
@@ -210,7 +211,9 @@ function furniture(B) {
   // shrubs under the windows of house F and either side of the arch beside it
   for (const [x, z, r] of [[-216.2, 209.2, 0.7], [-217.9, 209.3, 0.85], [-219.6, 209.2, 0.8], [-221, 209.4, 0.6], [-236.4, 210.9, 0.75], [-240.7, 211, 0.75], [-240.6, 201.6, 0.8], [-240.7, 196.3, 0.8]]) B.bush(x, z, r, null, '#2e5e34', false);
   // the way to Cameron: K-ville's tents, lamps along the walk and round the plaza, trees in their beds
-  tents(B, UP);
+  tents(B, UP); wilsonPlants(B, UP);
+  for (const [x, z] of [[-464.8, 188], [-464.8, 206], [-464.8, 224], [-464.8, 244], [-464.8, 264]]) B.lamp(x, z, 3.8, '#ffe0a0', null, 8);
+  for (const z of [174.6, 190.5, 199.6, 211.8, 246.6, 257, 270]) oak(B, z > 201 && z < 236 ? -475.2 : z < 178 ? -468.7 : -468.9, z, 4.6 + rnd(), Math.floor(rnd() * 1e6) + 1, false);
   for (const [x, z] of [[-350, 123.2], [-372, 123.2], [-394, 123.2], [-416, 123.2], [-438.6, 117.2], [-466.6, 121.8], [-446.5, 74.5], [-446.5, 100], [-466.6, 150], [-441.6, 178]]) B.lamp(x, z, 3.8, '#ffe0a0', null, 8);
   for (const z of [92, 101, 110]) for (const x of [-461, -449]) oak(B, x, z, 6.5 + rnd(), Math.floor(rnd() * 1e6) + 1, false);
   wreath(B, -465.52, UP + 4.52, CZ + 7.2, Math.PI / 2); wreath(B, -465.52, UP + 4.52, CZ - 7.2, Math.PI / 2);

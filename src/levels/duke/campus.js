@@ -15,6 +15,7 @@ import { buildCraven, outline as CRAVEN, GATE, DOORS as CRAVEN_DOORS, UP } from 
 import { buildWestUnion, trimWays, lowGround, onPlaza, PLAZA, ROAD } from './westunion.js';
 import { buildCircle } from './circle.js';
 import { buildCameron, buildKville, athletics } from './cameron.js';
+import { buildWilson, wilsonGrounds } from './wilson.js';
 
 // Davison Building closes the east quad. It is missing from the footprint data, so its outline is
 // placed from satellite imagery and its tower front from street-level panoramas.
@@ -130,7 +131,6 @@ const SPEC = {
   'Bryan Center Parking Garage': { eave: 10, style: 'concrete' },
   'Rubenstein Hall': { eave: 11, style: 'brick' },
   'Card Gymnasium': { eave: 8.5, style: 'big', pitch: 0.62, wings: [[-501.2, 135.5, -471.4, 177.4, 'z']] },
-  'Wilson Recreation Center': { eave: 9.5, style: 'glass', blocks: [[-560, 196, -530, 230, 13], [-520, 243, -478, 270, 13.5]], towers: [[-492.3, 177.2, -480.2, 187.8, 16, {}]] },
   'Krzyzewski Center': { eave: 10, style: 'glass', blocks: [[-528, -8, -482, 22, 13.5]] },
   'Schwartz-Butters Athletic Center': { eave: 9, style: 'big', towers: [[-460, 42.2, -440, 59.8, 19, {}]] },
   'Sheffield Tennis Center': { eave: 9, style: 'concrete' },
@@ -159,7 +159,7 @@ SPEC.res2 = SPEC.res1; // the two gates split the long range in two
 export function buildCampus(B) {
   const T = new Batch();
   T.B = B; B._T = T;
-  for (const b of data.buildings) if (b.name !== 'craven' && b.name !== 'Cameron Indoor Stadium' && !b.name.includes('West Union')) building(B, T, b, SPEC[b.name] || {});
+  for (const b of data.buildings) if (b.name !== 'craven' && b.name !== 'Cameron Indoor Stadium' && b.name !== 'Wilson Recreation Center' && !b.name.includes('West Union')) building(B, T, b, SPEC[b.name] || {});
   buildCraven(B, T);
   lifted(B, T, UP, () => { crowellTwinGate(B, T); crowellClockTower(B, T); archBlock(B, T, ARCHES[1]); });
   linkPassage(B, T);
@@ -168,7 +168,7 @@ export function buildCampus(B) {
   buildWestUnion(B, T);
   bryanFront(B, T);
   grounds(B, T);
-  lifted(B, T, UP, () => { buildCameron(B, T, UP); buildKville(B, T, UP, surface('asphalt', { color: new THREE.Color(2.3, 2.3, 2.35), snow: 0.18, sparkle: 0.2 })); });
+  lifted(B, T, UP, () => { buildCameron(B, T, UP); buildWilson(B, T, UP); wilsonGrounds(B, T); buildKville(B, T, UP, surface('asphalt', { color: new THREE.Color(2.3, 2.3, 2.35), snow: 0.18, sparkle: 0.2 })); });
   for (const o of B._lift) o.position.y += UP;
   buildCircle(B, T, paved);
   T.emit(B);
@@ -562,7 +562,7 @@ function crowellClockTower(B, T) {
   faces.forEach((F, i) => {
     const L = F.L, m = L / 2, gate = i < 2, u = gate ? (F.rz > 0 ? zc - z0 : z1 - zc) : m, glass = () => pickGlass('rect', rnd, 0.7);
     if (gate) archWall(T, F, s, 0, L, H, [[u, w, h]]); else F.quad(T, s, 0, L, 0, H);
-    for (const y of [0.55, 10.8, 17.2, 22.2]) F.box(T, t, 0, L, y, y + 0.22, 0, 0.18);
+    for (const y of [0.55, 10.8, 17.2, 22.2]) for (const [a, b] of gate && y < h ? [[0, u - w / 2 - 0.35], [u + w / 2 + 0.35, L]] : [[0, L]]) F.box(T, t, a, b, y, y + 0.22, 0, 0.18); // the lowest stops either side of the arch
     if (gate) {
       archBand(T, F, t, u, 0, w, h, 0.2, -0.5, 0.1); archBand(T, F, t, u, 0, w + 0.4, h + 0.23, 0.22, 0, 0.26);
       // ogee crest with carved shields either side
