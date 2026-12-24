@@ -1,5 +1,7 @@
-// What the game does to the recordings of the intro. The files in src/voices stay as they were recorded:
+// What the game does to the recordings of the intro and of the bear soldiers. The files in src/voices stay as they were recorded:
 // each one is worked over once, when it is loaded.
+import { LINES } from './bearLines.js';
+
 const LOUD = 0.17; // how loud every line ends up (RMS of the parts where somebody speaks)
 
 const FX = {
@@ -16,6 +18,11 @@ const FX = {
       filter(c, 'lowpass', 3600), filter(c, 'lowpass', 3600), squeeze(c), drive(c, 2.6), filter(c, 'lowpass', 4200),
     ],
   },
+};
+// The bear soldiers: less boom and more bite. The highs carry the words, and tell the ear where they come from
+const SOLDIER = {
+  deeper: 1,
+  chain: (c) => [filter(c, 'highpass', 130), filter(c, 'lowshelf', 300, -7), filter(c, 'peaking', 2600, 7, 0.7), filter(c, 'highshelf', 4500, 5), squeeze(c)],
 };
 
 function filter(c, type, freq, db = 0, q = 0.7) { const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.gain.value = db; f.Q.value = q; return f; }
@@ -61,7 +68,7 @@ function shorten(x, rate, k) {
 
 // The recording `id` as it is to be heard. Voices without an effect come back untouched.
 export async function voiceFx(id, buffer) {
-  const fx = FX[id.replace(/-\d+$/, '')], Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const who = id.replace(/-\d+$/, ''), fx = FX[who] || (LINES[who] && SOLDIER), Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   if (!fx || !Offline) return buffer;
   const rate = buffer.sampleRate, x = new Float32Array(buffer.length);
   for (let c = 0; c < buffer.numberOfChannels; c++) buffer.getChannelData(c).forEach((v, i) => { x[i] += v / buffer.numberOfChannels; });

@@ -43,6 +43,7 @@ placeholder, which can stay or go. Then restart \`npm run dev\` or build again.
 
 Record the plain voice, with little silence at either end. The game makes it quieter with distance, muffles it
 through walls, moves it left or right, varies the pitch a little from bear to bear and adds the walkie-talkie sound.
+It also brings every line to the same loudness and makes it a little brighter (\`SOLDIER\` in \`src/voiceFx.js\`).
 
 The lines are in \`src/bearLines.js\`. After changing them, run \`node tools/voice_placeholders.mjs\` to update this
 folder.

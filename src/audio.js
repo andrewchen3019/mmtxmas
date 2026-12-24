@@ -13,6 +13,7 @@ let ctx = null;
 let master = null, world = null, music = null, sfx = null, out = null, outTone = null, roomBus = null, send = null, wets = null;
 let muted = false, unlocked = false;
 const MASTER = 0.72;
+const VOICE = 1.5; // the bears' voices, over the noise of a fight
 const MAX_VOICES = 28; // one-shots at once; the quiet ones are dropped first
 
 const SPEECH = true; // false: lines of the intro without a recording are only shown as subtitles
@@ -81,7 +82,10 @@ function load(names) {
 function keepOnly(names) { const keep = new Set([...CORE, ...names]); for (const n of Object.keys(asked)) if (!keep.has(n)) { delete asked[n]; delete bank[n]; } }
 
 // ------------------------------------------------------------------ hearing
-const ear = { x: 0, y: 0, z: 0 };
+const ear = { x: 0, y: 0, z: 0 }, facing = { x: 0, z: -1 };
+const talking = new Set(); // the bears that are speaking now: their voices move with them
+// how far to the right of the listener a place is: -1 (left) to 1
+const rightOf = (p) => { const x = p.x - ear.x, z = p.z - ear.z; return (x * -facing.z + z * facing.x) / ((Math.hypot(x, z) + 0.4) * (Math.hypot(facing.x, facing.z) || 1)); };
 const distance = (p) => Math.hypot(p.x - ear.x, p.y - ear.y, p.z - ear.z);
 function placeAt(node, p, t = 0) {
   if (node.positionX) {
@@ -271,6 +275,8 @@ export const audio = {
       ease(l.positionX, p.x, t); ease(l.positionY, p.y, t); ease(l.positionZ, p.z, t);
       ease(l.forwardX, forward.x, t); ease(l.forwardY, forward.y, t); ease(l.forwardZ, forward.z, t);
     } else { l.setPosition(p.x, p.y, p.z); l.setOrientation(forward.x, forward.y, forward.z, 0, 1, 0); }
+    facing.x = forward.x; facing.z = forward.z;
+    for (const v of talking) v.aim(0.05);
   },
   // Start a scene's soundscape, fading out the last one:
   //   key       whose it is; starting the same one again does nothing
@@ -427,15 +433,20 @@ export const audio = {
   },
   hush() { if (this.line && !this.line.over) this.line.stop(); this.line = null; },
   voiceLength(id) { return clips[id]?.duration || 0; }, // 0: not recorded yet
-  // Play a recording from `at`: `gain` and `cutoff` say what distance and walls leave of it. Over the
-  // radio it is squeezed and hissy.
+  // Play a recording from where `at()` is while it lasts: `gain` and `cutoff` say what distance and walls leave
+  // of it. Over the radio it is squeezed and hissy.
   bearVoice(id, { gain: vol, at, cutoff, pitch, radio }) {
     if (!clips[id] || !ensure() || muted || voices >= 4) return;
     voices++;
     const t0 = ctx.currentTime + 0.02, src = ctx.createBufferSource();
     src.buffer = clips[id];
     src.playbackRate.value = 1 + (pitch - 1) * 0.35; // each bear a little different
-    const place = spot(at, { ref: 1, rolloff: 0, walls: 0, wet: 1 }), into = gain(vol * (radio ? 0.7 : 1));
+    const place = spot(at(), { ref: 1, rolloff: 0, walls: 0, wet: 0.6 }), into = gain(vol * VOICE * (radio ? 0.7 : 1));
+    // the head's own cues are faint in a deep voice, so the far ear also hears less of it
+    const side = ctx.createStereoPanner?.(), v = { aim(t) { const p = at(); placeAt(place.pan, p, t); if (side) { if (t) ease(side.pan, rightOf(p) * 0.6, t); else side.pan.value = rightOf(p) * 0.6; } } };
+    if (side) { place.pan.disconnect(); place.pan.connect(side).connect(sfx); }
+    v.aim(0);
+    talking.add(v);
     into.connect(filt('lowpass', cutoff)).connect(place.in);
     if (radio) {
       const sh = ctx.createWaveShaper(), n = Math.ceil(ctx.sampleRate * (src.buffer.duration / src.playbackRate.value + 0.2)), hiss = ctx.createBuffer(1, n, ctx.sampleRate), x = hiss.getChannelData(0);
@@ -445,6 +456,6 @@ export const audio = {
       const h = ctx.createBufferSource(); h.buffer = hiss; h.connect(filt('bandpass', 3000)).connect(into); h.start(t0);
     } else src.connect(into);
     src.start(t0 + (radio ? 0.15 : 0));
-    src.onended = () => { voices--; setTimeout(() => place.free(), 300); };
+    src.onended = () => { voices--; talking.delete(v); setTimeout(() => { place.free(); side?.disconnect(); }, 300); };
   },
 };
