@@ -274,7 +274,7 @@ export class Level {
     this.dynamic.push({ min: new THREE.Vector3(t.x - 0.4, ty, t.z - 0.4), max: new THREE.Vector3(t.x + 0.4, ty + 2.4, t.z + 0.4), cyl: { x: t.x, z: t.z, r: 0.4 }, occlude: false, tree: true });
     this.thanks = null;
     this.tracks?.clear();
-    this.standOn = null;
+    this.standOn = null; this.drift = new THREE.Vector3();
     for (const m of this.movers) m.reset?.(this);
     this.carry.visible = !this.exploring;
     if (this.underTree) { this.scene.remove(this.underTree); this.underTree = null; }
@@ -757,7 +757,9 @@ export class Level {
     const st = this.standOn;
     if (st && this.onGround && st.dy !== undefined) {
       this.pos.x += st.dx || 0; this.pos.y += st.dy || 0; this.pos.z += st.dz || 0;
-    }
+      if (dt > 0) this.drift.set((st.dx || 0) / dt, 0, (st.dz || 0) / dt);
+    } else if (this.onGround) this.drift.set(0, 0, 0);
+    else this.pos.addScaledVector(this.drift, dt); // a jump keeps the speed of what he jumped from
 
     const onIce = this.def.ice ? this.def.ice(this.pos.x, this.pos.z, this.pos.y) : false;
     const accel = onIce ? 1.6 : swims ? 3.5 : this.onGround ? 14 : 5;
@@ -869,7 +871,7 @@ export class Level {
       this.pos.copy(this.respawn);
       this.fallFrom = this.pos.y;
       this.vel.set(0, 0, 0);
-      this.velY = 0; this.stepOff = 0;
+      this.velY = 0; this.stepOff = 0; this.drift.set(0, 0, 0);
       this.hurtTimer = 1.2;
       this.camCur = null;
     }

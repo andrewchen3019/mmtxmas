@@ -682,14 +682,6 @@ export function rockGeometry(variant = 0) {
   return g;
 }
 
-// A boulder with its top worn flat enough to stand on
-export function steppingStoneGeometry(variant = 0) {
-  const g = rockGeometry(variant).clone(), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) if (p.getY(i) > 0.3) p.setY(i, 0.3 + (p.getY(i) - 0.3) * 0.12);
-  g.computeVertexNormals();
-  return g;
-}
-
 // Soft, billowy smoke sprite texture (procedural)
 let smokeTex = null;
 export function smokeTexture() {
