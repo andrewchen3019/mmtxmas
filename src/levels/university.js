@@ -13,6 +13,8 @@ import { G } from './duke/gothic.js';
 import { buildCampus, paved, inBuilding, nearDoor, groundHeight, UP, STEPS_Z } from './duke/campus.js';
 import { FLOOR, treeRoom } from './duke/craven.js';
 import { LOW_X, LOW_Z, TREES, inHall } from './duke/westunion.js';
+import { inCameron, onCourt, tents, WOODS, CZ } from './duke/cameron.js';
+import { Hoops } from './hoops.js';
 import campusData from './duke/campus.json';
 
 const trimM = () => G.trim();
@@ -69,9 +71,10 @@ export default {
     <p>Snow is settling on the Duke stone of <b>Duke University</b>'s West Campus. The Chapel tower glows over the quad.</p>
     <p>The tree is in a <b>dorm room on the second floor of House F in the Craven quad</b>, at the far west end of the residential quad.
     Climb the steps to the raised lawn below the clock tower, find the gothic doorway marked <b>F</b> on the left and take the stairs at the far end of the corridor.
-    The doors are all shut: open them with <kbd>E</kbd> and check the rooms. <b>Duke Bear</b> is waiting next to the tree.</p>`,
+    The doors are all shut: open them with <kbd>E</kbd> and check the rooms. <b>Duke Bear</b> is waiting next to the tree.</p>
+    <p><b>Cameron Indoor Stadium</b> is on the far side of Towerview Road, past the tents of Krzyzewskiville. Duke Bear is always up for a game of basketball there: first to 11 wins, and beating him earns health potions.</p>`,
   spawn: [-14, 204, -Math.PI / 2],
-  bounds: [-345, -130, 262, 322],
+  bounds: [-592, -130, 262, 322],
   establish: { from: [16, 62, 330], via: [-30, 48, 262], to: [-22, 5, 214], look: [0, 26, 60], lookTo: [-90, 6, 186], dur: 10 },
   build() {
     const B = new Builder();
@@ -88,8 +91,8 @@ export default {
     furniture(B);
 
     // invisible campus limits
-    B.block(-356, 0, -142, -346, 40, 334); B.block(262, 0, -142, 272, 40, 334);
-    B.block(-356, 0, -142, 272, 40, -132); B.block(-356, 0, 322, 272, 40, 334);
+    B.block(-603, 0, -142, -592, 40, 334); B.block(262, 0, -142, 272, 40, 334);
+    B.block(-603, 0, -142, 272, 40, -132); B.block(-603, 0, 322, 272, 40, 334);
 
     // ---------------------------------------------- the tree: room F209
     B.tree(-230.25, treeRoom[2] + 0.72, 0, FLOOR[2], 2.3);
@@ -100,15 +103,19 @@ export default {
     B.patrol([[-111, 104, 1], [-111, 139, 1]]);               // the plaza beside the Brodhead Center
     B.patrol([[-228, 192, 1], [-202, 192, 1]]);               // the raised lawn outside houses E and F
     B.patrol([[-229, 215.9, 1.5], [-210, 215.9, 1.5]], FLOOR[2]); // House F, second-floor corridor
+    B.patrol([[-452, 119, 1], [-452, 90, 1]]);                // the plaza between K-ville and Cameron Indoor
     B.coinFloor(-214, 215.9, FLOOR[1], 2);
     B.coinFloor(-214, 215.9, FLOOR[2], 3, 24);
+    B.hoops = new Hoops(B, UP); // one-on-one against Duke Bear
     return B;
   },
-  indoor(x, z, y) { return inHall(x, z, y) || x > -235.6 && x < -183.3 && ((z > 210.6 && z < 220.1) || (z > 205.4 && z < 210.6 && x > -194.5 && x < -186.3) || (z >= 220.1 && z < 224.3 && x > -208 && x < -197)) && y < UP + 11 ? 1 : 0; },
-  groundSurface(x, z) { return paved(x, z) || 'snow'; },
+  // the arena's lamps light nothing outside it, nor the lanterns outside anything in it
+  lightCost(l, p) { return inCameron(l.x, l.z) === inCameron(p.x, p.z) ? 0 : Infinity; },
+  indoor(x, z, y) { return inCameron(x, z) || inHall(x, z, y) || x > -235.6 && x < -183.3 && ((z > 210.6 && z < 220.1) || (z > 205.4 && z < 210.6 && x > -194.5 && x < -186.3) || (z >= 220.1 && z < 224.3 && x > -208 && x < -197)) && y < UP + 11 ? 1 : 0; },
+  groundSurface(x, z) { return inCameron(x, z, 1) ? (onCourt(x, z) ? 'wood' : 'tile') : paved(x, z) || 'snow'; },
   room(x, z, y) {
     if (!this.indoor(x, z, y)) return 'quad';
-    return inHall(x, z, y) ? 'hall' : z < 210.6 || z > 220.1 ? 'stairwell' : Math.abs(z - 215.9) < 1.15 ? 'corridor' : 'dorm';
+    return inCameron(x, z) || inHall(x, z, y) ? 'hall' : z < 210.6 || z > 220.1 ? 'stairwell' : Math.abs(z - 215.9) < 1.15 ? 'corridor' : 'dorm';
   },
   // a snowy campus after midnight: wind in the oaks, owls, the Chapel's bell ringing the quarter
   soundscape() {
@@ -163,7 +170,7 @@ function furniture(B) {
   for (const [x, z] of [[-222, 164], [-146, 162], [-150, 206], [-110, 207], [34, 140], [70, 163], [112, 162], [160, 160], [75, 210], [160, 215]]) if (free(x, z, 2)) magnolia(B, x, z, 6 + rnd() * 2.5);
   // Duke Forest and the wooded edges, thickest north of the Chapel
   for (let i = 0; i < 420 && B._wood !== 170; i++) {
-    const x = -400 + rnd() * 720, z = -190 + rnd() * 580, out = x < -345 || x > 262 || z < -130 || z > 322;
+    const x = -400 + rnd() * 720, z = -190 + rnd() * 580, out = x < -592 || x > 262 || z < -130 || z > 322;
     const wood = (z < -45 && x > -75 && x < 80) || (x < -165 && z < 25 && x > -345) || (z > 280 && x > -45);
     if (!(out || wood) || !free(x, z, 4)) continue;
     B._wood = (B._wood || 0) + 1;
@@ -202,6 +209,11 @@ function furniture(B) {
   plankBench(B, -202.4, 209.1, 0, '#8a7358'); plankBench(B, -227.3, 209.1, 0, '#b03448'); plankBench(B, -240.7, 204.6, Math.PI / 2, '#6a48a0', true);
   // shrubs under the windows of house F and either side of the arch beside it
   for (const [x, z, r] of [[-216.2, 209.2, 0.7], [-217.9, 209.3, 0.85], [-219.6, 209.2, 0.8], [-221, 209.4, 0.6], [-236.4, 210.9, 0.75], [-240.7, 211, 0.75], [-240.6, 201.6, 0.8], [-240.7, 196.3, 0.8]]) B.bush(x, z, r, null, '#2e5e34', false);
+  // the way to Cameron: K-ville's tents, lamps along the walk and round the plaza, trees in their beds
+  tents(B, UP);
+  for (const [x, z] of [[-350, 123.2], [-372, 123.2], [-394, 123.2], [-416, 123.2], [-438.6, 117.2], [-466.6, 121.8], [-446.5, 74.5], [-446.5, 100], [-466.6, 150], [-441.6, 178]]) B.lamp(x, z, 3.8, '#ffe0a0', null, 8);
+  for (const z of [92, 101, 110]) for (const x of [-461, -449]) oak(B, x, z, 6.5 + rnd(), Math.floor(rnd() * 1e6) + 1, false);
+  wreath(B, -465.52, UP + 4.52, CZ + 7.2, Math.PI / 2); wreath(B, -465.52, UP + 4.52, CZ - 7.2, Math.PI / 2);
   // the Chapel tower is floodlit from the lawn
   for (const x of [-20, 21]) {
     const f = new THREE.SpotLight('#ffe2b4', 620, 0, 0.42, 0.7, 1.25);
@@ -220,13 +232,16 @@ function furniture(B) {
 function treeBelt(B) {
   let seed = 31;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const [x0, z0, x1, z1] = [-345, -130, 262, 322], cells = new Map(), spots = [];
+  const [x0, z0, x1, z1] = [-592, -130, 262, 322], cells = new Map(), spots = [];
   const put = (x, z, h) => { if (Math.abs(x + 1.5) < 8 && z > 270 && z < 388) return; if (!inBuilding(x, z, 3)) spots.push([x + rnd() * 3 - 1.5, z + rnd() * 3 - 1.5, h * (0.82 + rnd() * 0.4)]); };
   for (let row = 0; row < 4; row++) {
     const d = 5 + row * 8, gap = 7.5, o = (row % 2) * gap / 2;
     for (let x = x0 - d + o; x < x1 + d; x += gap) { put(x, z1 + d, 27 + row * 2.5); if (row < 3) put(x, z0 - d, 18 + row * 2); }
     if (row < 3) for (let z = z0 - d + o; z < z1 + d; z += gap) { put(x0 - d, z, 18 + row * 2); put(x1 + d, z, 18 + row * 2); }
   }
+  // the woods beside Towerview Road and Cameron: these can be walked through
+  const open = (x, z) => [-2, 0, 2].every((a) => [-2, 0, 2].every((b) => !paved(x + a, z + b)));
+  for (const [a, b, c, d] of WOODS) for (let i = 0, n = (c - a) * (d - b) / 62; i < n; i++) { const x = a + rnd() * (c - a), z = b + rnd() * (d - b); if (inBuilding(x, z, 4) || !open(x, z) || x > -330.5) continue; spots.push([x, z, 15 + rnd() * 9]); B.cyl(x, z, 0.45, UP, UP + 9, true); }
   // Chapel Drive runs on between trees until they close over it
   for (let z = 352; z < 440; z += 7) for (const x of [-22, -14, 11, 19]) put(x, z, 28);
   for (let row = 0; row < 3; row++) for (let x = -40; x < 40; x += 6) put(x + row * 2, 392 + row * 9, 33);
@@ -247,7 +262,7 @@ function treeBelt(B) {
 function campusGround(B) {
   // every edge where the ground steps or bends lies on a grid line; each cell takes its height just inside its corners
   const p = [], idx = [], uniq = (a) => [...new Set(a.map((v) => +v.toFixed(3)))].sort((q, r) => q - r), e = 0.001;
-  const X = uniq([-560, -185.4, 560, ...LOW_X, ...Array.from({ length: 27 }, (_, i) => -236 + i)]), Z = uniq([-460, 148.5, 218, 640, ...LOW_Z]);
+  const X = uniq([-900, -185.4, 560, ...LOW_X, ...Array.from({ length: 27 }, (_, i) => -236 + i)]), Z = uniq([-460, 148.5, 218, 640, ...LOW_Z]);
   for (let i = 0; i < X.length - 1; i++) for (let j = 0; j < Z.length - 1; j++) {
     const n = p.length / 3, [x0, x1, z0, z1] = [X[i], X[i + 1], Z[j], Z[j + 1]];
     for (const [x, z, a, b] of [[x0, z0, e, e], [x0, z1, e, -e], [x1, z1, -e, -e], [x1, z0, -e, e]]) p.push(x, groundHeight(x + a, z + b), z);

@@ -353,6 +353,13 @@ export const audio = {
   putt(power) { play('click', { vol: 0.35 + power * 0.4, rate: 0.8 }); play('clink', { vol: 0.1 + power * 0.12, rate: 1.5 }); },
   knock(power) { play('click', { vol: 0.12 + power * 0.3, rate: 0.62, vary: 0.1 }); },
   holed(good) { [0, 0.09, 0.16].forEach((t, i) => play('click', { vol: 0.4 - i * 0.1, rate: 0.6, delay: t })); (good ? [784, 1046.5, 1318.5, 1568] : [784, 1046.5]).forEach((f, i) => glock(f, 0.25 + i * 0.1, 0.3)); },
+  // basketball: the ball on the maple, on the iron and on the glass, through the net; the crowd and the buzzer
+  dribble(at, power) { play('thump', { at, vol: 0.25 + power * 0.5, rate: 1.7, cut: 1500, ref: 4, far: 60, wet: 1.4, vary: 0.05 }); play('step_wood', { at, vol: 0.12 + power * 0.25, rate: 0.75, ref: 4, far: 60 }); },
+  rim(at, power) { play('step_metal', { at, vol: 0.3 + power * 0.6, rate: 0.8, ref: 5, far: 60, vary: 0.06 }); play('clink', { at, vol: 0.06 + power * 0.12, rate: 0.55, ref: 5, far: 60 }); },
+  backboard(at, power) { play('thump', { at, vol: 0.3 + power * 0.5, rate: 1.25, cut: 2400, ref: 5, far: 60 }); },
+  swish(at) { play('cloth', { at, vol: 0.9, rate: 1.5, ref: 5, far: 60, wet: 1.2 }); },
+  crowd(at, joy) { for (let i = 0; i < 7; i++) play('roar', { at: { x: at.x - 14 + i * 4, y: at.y + 2, z: at.z + (i % 2 ? 13 : -13) }, vol: 0.16 + joy * 0.14, rate: 1.35 + i * 0.09, cut: 2600, ref: 8, far: 80, vary: 0.1, delay: i * 0.035, walls: 0 }); [784, 988, 1175].forEach((f, i) => glock(f, 0.1 + i * 0.09, 0.22 * joy)); },
+  buzzer() { play('horn', { vol: 0.35, rate: 0.7 }); },
   click() { play('click', { vol: 0.4 }); },
 
   // -------------------------------------------------------------- things to find

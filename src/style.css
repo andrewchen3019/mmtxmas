@@ -220,3 +220,21 @@ kbd {
 #speech[data-who="biglion"], #speech[data-who="mewmew"] { border-color: #e8a02a; }
 #speech-name { display: block; font-size: 13px; letter-spacing: 2px; text-transform: uppercase; color: #ffd76a; }
 #speech[data-who="gogo"] #speech-name { color: #8dff7a; }
+
+/* basketball at Cameron Indoor */
+#hoops { display: none; }
+#hoops.on { display: block; }
+#hoops .score { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 7px 18px; border-radius: 14px; background: rgba(8, 24, 80, 0.86); border: 2px solid #fff; font-weight: 800; white-space: nowrap; }
+#hoops .score b { font-size: 30px; color: #ffd76a; min-width: 36px; text-align: center; }
+#hoops .score i { font-style: normal; font-size: 16px; min-width: 30px; text-align: center; background: #000; border-radius: 6px; padding: 3px 5px; color: #ff6a5a; }
+#hoops .score i:empty { visibility: hidden; }
+#hoops .score .f { color: #9dff9f; } #hoops .score .d { color: #a8c6ff; }
+#hoops .say { white-space: pre-line; position: absolute; top: 88px; left: 50%; transform: translateX(-50%); width: max-content; max-width: 86vw; text-align: center; font-size: 27px; font-weight: 900; text-shadow: 0 2px 6px #000, 0 0 14px #000; opacity: 0; }
+#hoops .say.on { opacity: 1; animation: hoops-say 0.25s ease-out; }
+#hoops .say.good { color: #a5ffab; } #hoops .say.bad { color: #ffb3a8; }
+@keyframes hoops-say { from { transform: translateX(-50%) scale(1.5); opacity: 0; } }
+#hoops .meter { position: absolute; top: 140px; left: 50%; width: min(300px, 60vw); height: 20px; transform: translateX(-50%); border: 3px solid #fff; border-radius: 12px; background: linear-gradient(90deg, #31415f, #b8452f); overflow: hidden; visibility: hidden; }
+#hoops .meter.on { visibility: visible; }
+#hoops .meter u { position: absolute; top: 0; bottom: 0; background: #3fe05a; }
+#hoops .meter s { position: absolute; top: -2px; bottom: -2px; width: 5px; margin-left: -2px; background: #fff; box-shadow: 0 0 5px #000; }
+@media (max-width: 760px) { #hoops .score { top: 76px; } #hoops .say { top: 140px; } #hoops .meter { top: 240px; } }

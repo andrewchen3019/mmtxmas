@@ -131,6 +131,10 @@ Christmas tree is. Press **Start sneaking** when you're ready.
    far end of the corridor. Every door is shut until Fergs opens it (`E`). Craven follows its floor plans (`tools/gen_craven.py` turns the plan PDF into
    `src/levels/duke/craven.json`); the first two floors of houses E and F can be explored. The corridor and room F209 are
    deliberately roomier than the plans (see the top of `craven.js`), so Fergs and the camera have space.
+   Across Towerview Road, past the tents of Krzyzewskiville, stands **Cameron Indoor Stadium** (`cameron.js`): surveyed
+   footprint, with heights and the inside estimated from photographs. Press `E` next to Duke Bear on the court for a
+   game to 11: hold `Space` to shoot and let go in the green, jump with `Space` to block, steal with `E`, stop with `Q`.
+   The first win of a visit earns three health potions.
 3. **Big Lion's Volcano Observatory.** Climb the volcano, whose summit stands above a moonlit sea of cloud. The
    observatory is a concrete drum under a steel dome with its shutter open: inside are a one-metre reflector on a
    fork mount, the volcanologists' control desk, drum seismographs that are still drawing, and instrument racks. Around it stand
@@ -219,6 +223,7 @@ src/levels/golf.js  The mini golf game on the simulator in the Sky Lobby: five h
 src/levels/skyline.js  The city round Mew Mew Tower: street grid, traffic, buildings and their roofs, harbour, mountains
 src/levels/observatory.js  The volcano observatory: drum, dome, telescope, control room, huts, mast and stations
 src/levels/volcanoscape.js  Round the volcano: broken rock, smoke and steam, lower flanks, sea of cloud, distant peaks
+src/levels/hoops.js  One-on-one basketball with Duke Bear in Cameron Indoor (rules, ball and Duke Bear's play: hoopsMatch.js)
 src/levels/duke/    West Campus: gothic building kit, buildings and Chapel, West Union and its plaza, traffic circle, surveyed footprints
 src/levels/balintore/  Pika's Castle: geometry kit, exterior, interior, furniture and painted textures
 src/models.js       Procedural models (bear guards, Santa hats, Christmas trees, presents) and the GLB loading
@@ -251,7 +256,7 @@ tools/gen_world.py  Generates the overworld map: colour, night lights, normals a
 set is *Ice002* from ambientCG (CC0). The water normals, lava, cloud and moon textures come from the
 three.js examples (MIT).
 
-**Map credits.** Building footprints and paths in `src/levels/duke/campus.json` come from Overture
+**Map credits.** `src/levels/duke/athletics.json` (the campus west of Towerview Road) is © OpenStreetMap contributors, ODbL. Building footprints and paths in `src/levels/duke/campus.json` come from Overture
 Maps, © OpenStreetMap contributors, Overture Maps Foundation, available under the ODbL.
 The Davison Building outline is approximate: it was placed by eye from satellite imagery. Google
 Street View was used only as visual reference; no Google imagery is included in this project.

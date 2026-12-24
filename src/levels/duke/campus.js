@@ -14,10 +14,14 @@ import {
 import { buildCraven, outline as CRAVEN, GATE, DOORS as CRAVEN_DOORS, UP } from './craven.js';
 import { buildWestUnion, trimWays, lowGround, onPlaza, PLAZA, ROAD } from './westunion.js';
 import { buildCircle } from './circle.js';
+import { buildCameron, buildKville, athletics } from './cameron.js';
 
 // Davison Building closes the east quad. It is missing from the footprint data, so its outline is
 // placed from satellite imagery and its tower front from street-level panoramas.
 data.buildings.push({ name: 'Davison Building', holes: [], pts: [[243.4, 150], [243.4, 159], [246, 159], [246, 180], [244, 180], [244, 189.6], [246, 189.6], [246, 213], [243.4, 213], [243.4, 222], [259, 222], [259, 150]] });
+
+// the athletic campus on the far side of Towerview Road
+data.buildings.push(...athletics.buildings);
 
 // The west end stands on a terrace: the lawn below the clock tower and everything beyond it is a
 // flight of steps higher than the rest of the quad. A retaining wall holds its east edge, with
@@ -57,7 +61,7 @@ const ARCHES = [GATE, [-192.12, 164.54, -185.16, 168.84, 166.4]]; // x0, z0, x1,
     const p = w[1], S = (q) => near(q, -185.7, 205.5), N = (q) => near(q, -184.7, 162.5), gate = p.some((q) => near(q, -238.2, 184.6));
     w[1] = p.flatMap((q) => (S(q) ? (gate ? [[-193.5, 203.4], [-185.6, 203.4]] : [[-181, 203.4]]) : N(q) ? (gate ? [[-185.6, 166.4], [-194, 166.4]] : [[-181, 166.4]]) : [q]));
   }
-  data.ways = trimWays(data.ways);
+  data.ways = [...trimWays(data.ways), ...athletics.ways];
 }
 
 let seed = 5;
@@ -125,6 +129,12 @@ const SPEC = {
   'Oit/Telecommunications Building': { eave: 8, style: 'brick' },
   'Bryan Center Parking Garage': { eave: 10, style: 'concrete' },
   'Rubenstein Hall': { eave: 11, style: 'brick' },
+  'Card Gymnasium': { eave: 8.5, style: 'big', pitch: 0.62, wings: [[-501.2, 135.5, -471.4, 177.4, 'z']] },
+  'Wilson Recreation Center': { eave: 9.5, style: 'glass', blocks: [[-560, 196, -530, 230, 13], [-520, 243, -478, 270, 13.5]], towers: [[-492.3, 177.2, -480.2, 187.8, 16, {}]] },
+  'Krzyzewski Center': { eave: 10, style: 'glass', blocks: [[-528, -8, -482, 22, 13.5]] },
+  'Schwartz-Butters Athletic Center': { eave: 9, style: 'big', towers: [[-460, 42.2, -440, 59.8, 19, {}]] },
+  'Sheffield Tennis Center': { eave: 9, style: 'concrete' },
+  'Intramural Building': { eave: 8, style: 'brick' },
 };
 
 // the arch through the low link between House F and Crowell, and Crowell's own door beside it
@@ -149,7 +159,7 @@ SPEC.res2 = SPEC.res1; // the two gates split the long range in two
 export function buildCampus(B) {
   const T = new Batch();
   T.B = B; B._T = T;
-  for (const b of data.buildings) if (b.name !== 'craven' && !b.name.includes('West Union')) building(B, T, b, SPEC[b.name] || {});
+  for (const b of data.buildings) if (b.name !== 'craven' && b.name !== 'Cameron Indoor Stadium' && !b.name.includes('West Union')) building(B, T, b, SPEC[b.name] || {});
   buildCraven(B, T);
   lifted(B, T, UP, () => { crowellTwinGate(B, T); crowellClockTower(B, T); archBlock(B, T, ARCHES[1]); });
   linkPassage(B, T);
@@ -158,6 +168,8 @@ export function buildCampus(B) {
   buildWestUnion(B, T);
   bryanFront(B, T);
   grounds(B, T);
+  lifted(B, T, UP, () => { buildCameron(B, T, UP); buildKville(B, T, UP, surface('asphalt', { color: new THREE.Color(2.3, 2.3, 2.35), snow: 0.18, sparkle: 0.2 })); });
+  for (const o of B._lift) o.position.y += UP;
   buildCircle(B, T, paved);
   T.emit(B);
   return T;
@@ -224,7 +236,7 @@ function building(B, T, b, sp) {
 
   for (const w of wings) {
     const top = eave + baseAt((w[0] + w[2]) / 2, (w[1] + w[3]) / 2);
-    const R = gable(T, w, top, { dir: w[4], rnd, pitch: 1.05, attic: w[0] !== -244 });
+    const R = gable(T, w, top, { dir: w[4], rnd, pitch: sp.pitch ?? 1.05, attic: w[0] !== -244 });
     // stone wall-dormers and chimneys wherever the long side is an outside wall
     for (const F of [R.S, R.N]) {
       const n = w[0] === -244 ? 0 : Math.floor(R.len / 7.2); // the link has its own gable
