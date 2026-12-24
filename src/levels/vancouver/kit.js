@@ -308,15 +308,16 @@ export class Kit {
     for (const [a, b] of [[0.2, 0.2], [0.8, 0.75]]) this.light(u0 + (u1 - u0) * a, v0 + (v1 - v0) * b, 1.75, '#ffe6c0', 9, 7);
   }
   bookcaseU(v, u0, u1, H, s = -1) {
-    const w = walnut(), d = 0.34, f = (dd) => [Math.min(v, v + s * dd), Math.max(v, v + s * dd)];
+    const w = walnut(), d = 0.34, f = (dd, from = 0) => [Math.min(v + s * from, v + s * dd), Math.max(v + s * from, v + s * dd)];
+    const [d0, d1] = f(d, 0.03); // all that stands in it starts in front of the back panel, or it would show through
     this.block(u0, f(d)[0], 0, u1, f(d)[1], H, true, 'wood'); this.G.box(w, u0, f(0.03)[0], this.y, u1, f(0.03)[1], this.y + H);
     const nb = Math.max(1, Math.round((u1 - u0) / 0.9)), sh = 6;
-    for (let k = 0; k <= nb; k++) { const a = u0 + k * (u1 - u0 - 0.03) / nb; this.G.box(w, a, f(d)[0], this.y, a + 0.03, f(d)[1], this.y + H); }
-    for (let j = 0; j <= sh; j++) { const h = j * (H - 0.04) / sh; this.G.box(w, u0, f(d)[0], this.y + h, u1, f(d)[1], this.y + h + 0.035); }
+    for (let k = 0; k <= nb; k++) { const a = u0 + k * (u1 - u0 - 0.03) / nb; this.G.box(w, a, d0, this.y, a + 0.03, d1, this.y + H); }
+    for (let j = 0; j <= sh; j++) { const h = j * (H - 0.04) / sh; this.G.box(w, u0 + 0.03, d0, this.y + h, u1 - 0.03, d1, this.y + h + 0.035, { skip: 'ew' }); }
     const cols = ['#7a2f28', '#2f4a5a', '#c9b894', '#3c3a36', '#5e6e54', '#a8763c', '#e2dccf'].map((c) => mat(c, { roughness: 0.75 }));
     for (let k = 0; k < nb; k++) for (let j = 0; j < sh; j++) {
       const a = u0 + k * (u1 - u0) / nb + 0.05, e = u0 + (k + 1) * (u1 - u0) / nb - 0.05, h = this.y + j * (H - 0.04) / sh + 0.036; let x = a; const fill = 0.35 + 0.6 * hash(k, j, v);
-      while (x < a + (e - a) * fill) { const t = 0.022 + hash(x * 31, j) * 0.03, hh = 0.2 + hash(x * 17, k) * 0.11; const [p, q] = f(0.2 + hash(x * 7, j) * 0.06); this.G.box(cols[Math.floor(hash(x * 13, j, k) * 7)], x, p, h, x + t, q, h + hh, { skip: 'b' }); x += t + 0.002; }
+      while (x < a + (e - a) * fill) { const t = 0.022 + hash(x * 31, j) * 0.03, hh = 0.2 + hash(x * 17, k) * 0.11; const [p, q] = f(0.2 + hash(x * 7, j) * 0.06, 0.035); this.G.box(cols[Math.floor(hash(x * 13, j, k) * 7)], x, p, h, x + t, q, h + hh, { skip: 'b' }); x += t + 0.002; }
     }
   }
   plant(u, v, r = 0.45) { this.mesh(new THREE.CylinderGeometry(0.3, 0.22, 0.45, 24), concrete('#5c5b59'), u, v, 0.225); for (let k = 0; k < 2; k++) this.mesh(fern(k + Math.floor(u)), fernM(k + Math.floor(v)), u, v, 0.42, { ry: k + u, s: [r * 1.7, r * (2.1 + k * 0.7), r * 1.7] }); this.B.cyl(this.X(u), this.Z(v), 0.32, this.y, this.y + 1.1, false, 'leaves'); }
