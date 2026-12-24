@@ -238,3 +238,12 @@ kbd {
 #hoops .meter u { position: absolute; top: 0; bottom: 0; background: #3fe05a; }
 #hoops .meter s { position: absolute; top: -2px; bottom: -2px; width: 5px; margin-left: -2px; background: #fff; box-shadow: 0 0 5px #000; }
 @media (max-width: 760px) { #hoops .score { top: 76px; } #hoops .say { top: 140px; } #hoops .meter { top: 240px; } }
+
+/* ---- pool in the Sky Lobby ---- */
+#pool { display: none; } #pool.on { display: block; }
+#pool .rackbar { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 16px; padding: 8px 18px; border-radius: 14px; background: rgba(10, 34, 26, 0.88); border: 2px solid #d8b566; color: #fff; font-weight: 700; white-space: nowrap; }
+#pool .balls { display: flex; gap: 5px; } #pool .balls i { width: 19px; height: 19px; border-radius: 50%; box-shadow: inset -3px -3px 5px rgba(0, 0, 0, 0.45), inset 2px 2px 3px rgba(255, 255, 255, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.35); } #pool .balls i.in { opacity: 0.18; }
+#pool .say { white-space: pre-line; position: absolute; top: 76px; left: 50%; transform: translateX(-50%); width: max-content; max-width: 86vw; text-align: center; font-size: 27px; font-weight: 900; color: #fff; text-shadow: 0 2px 6px #000, 0 0 14px #000; opacity: 0; transition: opacity 0.25s; } #pool .say.on { opacity: 1; } #pool .say.good { color: #a5ffab; } #pool .say.bad { color: #ffb3a8; }
+#pool .meter { position: absolute; bottom: 60px; left: 50%; width: min(320px, 60vw); height: 20px; transform: translateX(-50%); border: 3px solid #fff; border-radius: 12px; background: rgba(0, 0, 0, 0.55); overflow: hidden; visibility: hidden; } #pool .meter.on { visibility: visible; } #pool .meter u { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #4fd06a, #ffd24a, #ff4a3a); background-size: min(320px, 60vw) 100%; }
+#pool .spin { position: absolute; bottom: 48px; right: calc(50% + min(190px, 34vw)); width: 46px; height: 46px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #d8d2c0); box-shadow: 0 2px 8px #000; visibility: hidden; } #pool .spin.on { visibility: visible; } #pool .spin s { position: absolute; left: 50%; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: #c81e1e; }
+@media (max-width: 760px) { #pool .rackbar { top: 76px; } #pool .say { top: 134px; font-size: 21px; } }

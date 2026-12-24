@@ -11,6 +11,8 @@ import { wreath, presentPile, M } from './common.js';
 import { Batch, concrete, copper, travertine, terrazzo, walnut, frameMetal, railMetal, cladding, clearGlass, hash, subtract } from './vancouver/geo.js';
 import { Pool } from './water.js';
 import { Golf } from './golf.js';
+import { Billiards } from './billiards.js';
+import { treadmill, spinBike, powerRack, dumbbells, storage, heavyBag, gymFloor, gymLights } from './vancouver/gym.js';
 import { Kit, blackM, stoneTop, linen } from './vancouver/kit.js';
 import { buildShell, yOf, inner, outer, TW, TD, BAYS, BAY, BAL, VS, CEIL, FH, LOBBY, TOP } from './vancouver/shell.js';
 
@@ -233,23 +235,14 @@ function amenities(K, { perimeter, core, con }) {
   K.island(19.4, 36.1, 25.6, 37, H, { stools: 6, side: -1 });
   B.decoTree(K.X(10.4), K.Z(38), 2.3, K.y); B.cyl(K.X(10.4), K.Z(38), 0.5, K.y, K.y + 2, false, 'leaves'); presentPile(B, K.X(11.6), K.Z(38.3), 2, K.y);
   // ---------------- east: gym on rubber tiles against the stepped glass
-  const rub = mat('#2a2b2e', { roughness: 0.95 });
-  K.G.box(rub, u1, 23, K.y + 0.012, Math.min(e(7), e(6)), 32, K.y + 0.03, { skip: 'b' });
-  for (const v of [26.9, 28.5, 30.1]) { // treadmills facing the view, clear of the terrace door
-    K.box(mat('#17181a', { roughness: 0.6 }), 18.6, v, 0.03, 20.5, v + 0.8, 0.2, { surf: 'metal' }); for (const o of [0.02, 0.72]) K.box(frameMetal(), 20.3, v + o, 0.2, 20.38, v + o + 0.06, 1.25, { solid: false });
-    K.box(blackM(), 20.2, v, 1.2, 20.45, v + 0.8, 1.3, { solid: false }); K.box(glow('#6fc4ff', 1.4), 20.18, v + 0.2, 1.31, 20.22, v + 0.6, 1.5, { solid: false });
-  }
-  K.box(blackM(), 17.15, 24, 0.3, 17.5, 28, 0.36, { surf: 'metal' }); K.box(blackM(), 17.15, 24, 0.75, 17.5, 28, 0.81, { surf: 'metal' });
-  for (let k = 0; k < 12; k++) for (const h of [0.45, 0.9]) { K.mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.13, 6), mat('#101112', { roughness: 0.7 }), 17.24, 24.2 + k * 0.31, h, { rz: Math.PI / 2 }); K.mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.13, 6), mat('#101112', { roughness: 0.7 }), 17.44, 24.2 + k * 0.31, h, { rz: Math.PI / 2 }); }
+  K.G.box(gymFloor(), u1, 23, K.y + 0.012, Math.min(e(7), e(6)), 32, K.y + 0.03, { skip: 'b' });
+  treadmill(K, 19.6, 26.85); treadmill(K, 19.6, 27.95); spinBike(K, 20.0, 29.1); spinBike(K, 20.0, 30.0); spinBike(K, 20.0, 30.9); // facing the view, clear of the terrace door
+  dumbbells(K, u1 + 0.3, 24.7, 2.5); storage(K, u1 + 0.28, 27.2, 1.6); powerRack(K, u1 + 0.82, 29.75); heavyBag(K, 19.9, 23.6, H); gymLights(K, [18.4, 19.9], 24, 31.4, H); K.light(18.6, 25.6, 2.2, '#eef3ff', 6, 7); K.light(18.6, 29.6, 2.2, '#eef3ff', 6, 7);
   K.downlights(17.4, 23, 22, 32, H, 2, 3, 6, 9, '#ffeed6');
   // ---------------- north: library and games room round a billiard table, narrowing to the tip
   K.slats(BAL, 0.2, e(0), 13.1, H, 'v'); for (let r = 1; r < 4; r++) K.slats(e(r - 1), r * BAY, e(r), 13.1, H, 'v');
   K.bookcaseU(13.1, 8.2, 13.2, H, -1);
-  const felt = linen('#1f5a3c'), tw = walnut();
-  K.box(tw, 6.4, 7.2, 0.62, 9.2, 8.7, 0.88, { surf: 'wood' }); K.box(felt, 6.52, 7.32, 0.88, 9.08, 8.58, 0.885, { solid: false }); for (const [a, b] of [[6.5, 7.3], [9.0, 7.3], [6.5, 8.5], [9.0, 8.5]]) K.box(tw, a, b, 0, a + 0.12, b + 0.12, 0.62, { solid: false });
-  K.block(6.4, 7.2, 0, 9.2, 8.7, 0.88, false, 'wood');
-  for (let k = 0; k < 9; k++) K.mesh(new THREE.SphereGeometry(0.03, 12, 8), new THREE.MeshPhysicalMaterial({ color: ['#e8c020', '#2040a0', '#c02020', '#e8e4d8', '#602080', '#e07020', '#106030', '#801818', '#111111'][k], roughness: 0.1, clearcoat: 1 }), 6.9 + hash(k, 1) * 1.9, 7.5 + hash(k, 2) * 0.9, 0.915);
-  for (const u of [7.1, 7.8, 8.5]) { K.mesh(new THREE.ConeGeometry(0.17, 0.2, 20, 1, true), mat('#141414', { side: THREE.DoubleSide }), u, 7.95, 1.75, { shadow: false }); K.mesh(new THREE.SphereGeometry(0.06, 10, 8), glow('#ffe0a8', 6), u, 7.95, 1.7, { shadow: false }); K.mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.8, 4), blackM(), u, 7.95, 2.2, { shadow: false }); }
+  B.billiards = new Billiards(B, { x: K.X(7.8), y: K.y, z: K.Z(7.95) }); // a game: see billiards.js
   K.light(7.8, 7.95, 1.6, '#ffdca4', 6, 8); K.light(5, 3, 2, '#ffcf98', 4, 7); K.light(11.5, 11.5, 2, '#ffcf98', 4, 8); K.light(14, 17, 2, '#ffcf98', 6, 10);
   K.rug(2.6, 1.6, 6.8, 5.6, '#6a4636'); K.modular(2.9, 2, ['l', 'l', 'l'], '#9a5b3c'); K.coffee(5, 3.5, 0.8, 1.2); K.modular(5.9, 2.4, ['r', 'r'], '#4d5250');
   // golf simulator bay in the widest corner

@@ -114,7 +114,7 @@ Christmas tree is. Press **Start sneaking** when you're ready.
    triangle at the ground, squeezed between a bridge and the street, that grows floor by floor into a full
    rectangle at the top. Shifting boxes on the west side, stepped terraces on the east and a white screen on the
    south, all with copper soffits; wedge-shaped podium buildings, and a spinning chandelier under the bridge.
-   Walk up Howl Street to the front door, take the low-rise elevator to floor 20 (pool, library, gym and
+   Walk up Howl Street to the front door, take the low-rise elevator to floor 20 (swimming pool, library, a pool table to play on, gym and
    bar), walk around the core to the penthouse elevator and ride it to floor 49: the tree is in the
    bedroom of penthouse 4904, at the south end of the hall. The code is in `src/levels/vhouse.js` and `src/levels/vancouver/`.
 2. **Duke University.** The West Campus at 1:1 scale on its surveyed plan: the Chapel
@@ -223,6 +223,7 @@ src/voiceFx.js      Makes Gogo's voice deeper and puts Brown Bear on a microphon
 src/voices/         Recordings of the bears' lines (silent placeholders for now; see its README)
 src/builder.js      Helpers that levels use to lay out walls, bushes, lamps, terrain, patrols, the tree and who waits by it
 src/levels/         The four scenes (city, university, volcano, mountain) and shared props
+src/levels/billiards.js  Pool on the table in the Sky Lobby (the balls: billiardBalls.js), also for potions
 src/levels/golf.js  The mini golf game on the simulator in the Sky Lobby: five holes that pay out health potions
 src/levels/skyline.js  The city round Mew Mew Tower: street grid, traffic, buildings and their roofs, harbour, mountains
 src/levels/observatory.js  The volcano observatory: drum, dome, telescope, control room, huts, mast and stations
