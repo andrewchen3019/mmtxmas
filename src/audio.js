@@ -349,6 +349,10 @@ export const audio = {
     }
   },
   ding(at) { const o = { at, ref: 2.5, cut: 5200 }; glock(1318, 0, 0.3, o); glock(1046, 0.38, 0.3, o); },
+  // mini golf: the putt, a knock against the kerb, the ball in the cup
+  putt(power) { play('click', { vol: 0.35 + power * 0.4, rate: 0.8 }); play('clink', { vol: 0.1 + power * 0.12, rate: 1.5 }); },
+  knock(power) { play('click', { vol: 0.12 + power * 0.3, rate: 0.62, vary: 0.1 }); },
+  holed(good) { [0, 0.09, 0.16].forEach((t, i) => play('click', { vol: 0.4 - i * 0.1, rate: 0.6, delay: t })); (good ? [784, 1046.5, 1318.5, 1568] : [784, 1046.5]).forEach((f, i) => glock(f, 0.25 + i * 0.1, 0.3)); },
   click() { play('click', { vol: 0.4 }); },
 
   // -------------------------------------------------------------- things to find

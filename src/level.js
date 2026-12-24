@@ -124,6 +124,7 @@ export class Level {
     this.dynamic = this.colliders.filter((c) => c.dyn);
     this.grid = new ColliderGrid(this.colliders.filter((c) => !c.dyn));
     this.water = B.water || null; // a pool to swim in
+    this.golf = B.golf || null; // the simulator in the Sky Lobby
     this.movers = B.movers || [];
     this.interactables = B.interactables || [];
     this.zones = B.zones || [];
@@ -242,6 +243,7 @@ export class Level {
     this.camDist = 4.2;
     this.camCur = null;
     this.time = 0;
+    this.golf?.reset();
     this.state = 'play';
     this.burn.stop();
     this.fergs.rotation.x = 0;
@@ -619,6 +621,7 @@ export class Level {
     this.time = 0;
   }
   exit() {
+    this.golf?.dispose();
     if (this.thanks) { audio.hush(); ui.speech(null); ui.cinema(false); }
     this.pipeline?.destroy();
     this.pipeline = null;
@@ -661,14 +664,17 @@ export class Level {
     } else {
       if (this.state === 'burning') this.updateBurning(dt);
       if (this.state === 'fallen') this.updateFallen(dt);
+      if (this.state === 'golf') this.golf.play(dt);
       // idle anims during overlays
       for (const b of this.bears) if (b.hp > 0) this.animateBear(b, 0, dt); else this.animateDown(b, dt);
     }
     this.updateResident(dt);
     if (this.state === 'intro') this.updateIntro(dt);
+    else if (this.state === 'golf') this.golf.view(this.camera);
     else if (this.thanks?.cut) this.updateThanks(dt);
     else { this.updateCamera(dt); this.offsetView(1); }
     if (this.water) { this.water.body(this.pos, this.state === 'play' ? this.wet || 0 : 0); this.water.update(dt, this.camera.position); }
+    this.golf?.update(dt, this);
     this.updateBolts(dt);
     this.coins.update(this.time, dt, this.state === 'play' ? this.pos.clone().setY(this.pos.y + 0.45) : null, () => this.game.collectCoin());
     this.potions.update(this.time, dt, this.state === 'play' ? this.pos.clone().setY(this.pos.y + 0.45) : null, () => this.collectPotion());

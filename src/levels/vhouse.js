@@ -10,6 +10,7 @@ import { addElevator } from './elevator.js';
 import { wreath, presentPile, M } from './common.js';
 import { Batch, concrete, copper, travertine, terrazzo, walnut, frameMetal, railMetal, cladding, clearGlass, hash, subtract } from './vancouver/geo.js';
 import { Pool } from './water.js';
+import { Golf } from './golf.js';
 import { Kit, blackM, stoneTop, linen } from './vancouver/kit.js';
 import { buildShell, yOf, inner, outer, TW, TD, BAYS, BAY, BAL, VS, CEIL, FH, LOBBY, TOP } from './vancouver/shell.js';
 
@@ -251,8 +252,8 @@ function amenities(K, { perimeter, core, con }) {
   K.light(7.8, 7.95, 1.6, '#ffdca4', 6, 8); K.light(5, 3, 2, '#ffcf98', 4, 7); K.light(11.5, 11.5, 2, '#ffcf98', 4, 8); K.light(14, 17, 2, '#ffcf98', 6, 10);
   K.rug(2.6, 1.6, 6.8, 5.6, '#6a4636'); K.modular(2.9, 2, ['l', 'l', 'l'], '#9a5b3c'); K.coffee(5, 3.5, 0.8, 1.2); K.modular(5.9, 2.4, ['r', 'r'], '#4d5250');
   // golf simulator bay in the widest corner
-  { const cv = document.createElement('canvas'); cv.width = 512; cv.height = 300; const g = cv.getContext('2d'); const s = g.createLinearGradient(0, 0, 0, 150); s.addColorStop(0, '#5aa0dc'); s.addColorStop(1, '#d6e8f0'); g.fillStyle = s; g.fillRect(0, 0, 512, 150); g.fillStyle = '#4a6a7a'; g.beginPath(); g.moveTo(0, 150); for (let i = 0; i <= 16; i++) g.lineTo(i * 32, 120 - hash(i, 3) * 46); g.lineTo(512, 150); g.fill(); g.fillStyle = '#3f8a3a'; g.fillRect(0, 148, 512, 152); g.fillStyle = '#62ac50'; g.beginPath(); g.ellipse(270, 190, 90, 18, 0, 0, 7); g.fill(); g.fillStyle = '#e4d6a4'; g.beginPath(); g.ellipse(150, 200, 40, 9, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(284, 130, 2, 58); g.fillStyle = '#e02020'; g.fillRect(286, 130, 18, 11);
-    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; K.mesh(new THREE.PlaneGeometry(3.8, 2.1), new THREE.MeshBasicMaterial({ map: t }), 15.4, 20.44, 1.3, { shadow: false }); K.box(blackM(), 13.4, 20.46, 0.1, 17.1, 20.5, 2.5, { solid: false }); K.box(linen('#2f6a38'), 14.4, 16.4, 0.012, 16.4, 18.4, 0.04, { solid: false }); K.light(15.4, 19.4, 1.4, '#bfe0c8', 3, 5); }
+  { B.golf = new Golf(B, { screen: { x: K.X(15.4), y: K.y + 1.3, z: K.Z(20.44), w: 3.8, h: 2.1 }, floor: K.y }); // a game: see golf.js
+    K.box(blackM(), 13.4, 20.46, 0.1, 17.1, 20.5, 2.5, { solid: false }); K.box(linen('#2f6a38'), 14.1, 16.8, 0.012, 16.7, 19.5, 0.04, { solid: false }); K.light(15.4, 19.4, 1.4, '#bfe0c8', 3, 5); }
   for (const [u, v] of [[11.4, 9.5], [2.4, 34], [26.8, 35.2], [19.6, 22], [17.6, 33.2]]) K.plant(u, v, 0.5);
 }
 
