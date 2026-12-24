@@ -1,29 +1,28 @@
-// When the bears talk: chatter inside a squad and walkie-talkie traffic between squads, as in Gogo
-// Tower. The lines are in bearLines.js and their recordings in src/voices.
+// When the bears talk: to their own squad, and over the radio when they call for backup.
+// The lines are in bearLines.js and their recordings in src/voices.
 import { audio } from './audio.js';
 import { ui } from './ui.js';
 import { LINES } from './bearLines.js';
 
 export const CALLSIGNS = ['Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Grizzly', 'Kodiak', 'Teddy', 'Honey', 'Paddington', 'Tinsel', 'Mistletoe', 'Nutcracker', 'Gingerbread', 'Icicle', 'Snowball'];
+// seconds before any bear says the same kind of thing again
+const AGAIN = { patrol: 45, search: 12, down: 0 }, AGAIN_ELSE = 9;
 export class BearTalk {
   constructor(level) { this.level = level; this.recent = {}; this.reset(); }
-  reset() { this.queue = []; this.radioT = 8 + Math.random() * 10; ui.setCaption(null); }
+  reset() { this.queue = []; this.said = {}; ui.setCaption(null); }
 
-  // a line from a group (or a [line, reply] pair), never one of the last few
+  // a line from a group, not the same one twice running if there are others
   pick(kind) {
-    const L = LINES[kind], old = (this.recent[kind] ||= []), pool = L.filter((_, i) => !old.includes(i));
-    const line = pool[Math.floor(Math.random() * pool.length)], i = L.indexOf(line), id = `${kind}-${i + 1}`;
-    old.push(i);
-    if (old.length > Math.min(4, L.length - 1)) old.shift();
-    return Array.isArray(line) ? line.map((text, j) => ({ text, id: id + 'ab'[j] })) : { text: line, id };
+    const L = LINES[kind], pool = L.length > 1 ? L.filter((_, i) => i !== this.recent[kind]) : L;
+    const text = pool[Math.floor(Math.random() * pool.length)], i = L.indexOf(text);
+    this.recent[kind] = i;
+    return { text, id: `${kind}-${i + 1}` };
   }
   later(delay, run) { this.queue.push({ at: this.level.time + delay, run }); }
-  update(dt) {
+  update() {
     const now = this.level.time, due = this.queue.filter((q) => q.at <= now);
     this.queue = this.queue.filter((q) => q.at > now);
     for (const q of due) q.run();
-    this.radioT -= dt;
-    if (this.radioT <= 0) { this.radioT = 16 + Math.random() * 14; this.radioCheck(); }
   }
 
   // heard from `at`: quieter with distance and duller through walls. Returns how long it lasts.
@@ -46,7 +45,14 @@ export class BearTalk {
     b.talkT = this.level.time + dur + 0.3;
     return dur;
   }
-  line(b, kind, force = false) { return this.say(b, this.pick(kind), force); }
+  // one bear speaks for all: the others don't repeat it
+  line(b, kind, force = false) {
+    const now = this.level.time, key = kind === 'underfire' ? 'noise' : kind; // both are about the same shot
+    if (now < this.said[key]) return 0;
+    const dur = this.say(b, this.pick(kind), force);
+    if (dur) this.said[key] = now + (AGAIN[kind] ?? AGAIN_ELSE);
+    return dur;
+  }
   // the caller talks out loud; the radios of the two nearest other squads repeat it
   radio(g, line, from = null) {
     const l = this.level, caller = from?.hp > 0 ? from : l.members(g)[0];
@@ -61,49 +67,34 @@ export class BearTalk {
   }
 
   chatter(g) {
-    const l = this.level, m = l.members(g);
-    g.chatter = g.alert > 0 ? 5 + Math.random() * 4 : 13 + Math.random() * 12;
-    const near = m.filter((b) => b.pos.distanceTo(l.pos) < 34);
+    const l = this.level, near = l.members(g).filter((b) => b.pos.distanceTo(l.pos) < 34);
+    g.chatter = g.alert > 0 ? 9 + Math.random() * 5 : 25 + Math.random() * 20;
     if (!near.length) return;
-    if (g.alert > 0) { this.line(near[Math.floor(Math.random() * near.length)], Math.random() < 0.65 ? 'flank' : 'search'); return; }
-    if (m.length < 2 || Math.random() > 0.65) { this.line(near[0], 'search'); return; }
-    const [a, b] = this.pick('chat'), second = m.find((o) => o !== near[0]);
-    const d = this.say(near[0], a);
-    if (d) this.later(d + 0.35, () => this.say(second, b));
-  }
-  radioCheck() {
-    const l = this.level, live = l.squads.filter((g) => l.members(g).length && g.alert <= 0);
-    if (live.length < 2) return;
-    const a = live[Math.floor(Math.random() * live.length)], rest = live.filter((g) => g !== a), b = rest[Math.floor(Math.random() * rest.length)];
-    const [call, reply] = this.pick('radio');
-    const d = this.radio(a, call);
-    this.later(d + 0.7, () => { if (l.members(b).length) this.radio(b, reply); });
+    const eye = near.find((b) => b.seen);
+    if (eye) this.line(eye, 'attack');
+    else if (l.anyChasing) return; // another squad has him in sight
+    else if (g.alert > 0) this.line(near[0], 'search');
+    else if (!l.anySearching) this.line(near[0], 'patrol');
   }
   // a squad has found Fergs: it calls for help, and the nearest other squad answers and comes
   contact(b) {
     const l = this.level, g = b.g;
     this.line(b, 'contact', true);
     this.later(1.4, () => {
-      if (b.hp <= 0) return;
-      const d = this.radio(g, this.pick('backup'), b);
-      l.helpersFor(g).forEach((h, k) => this.later(d + 0.5 + k * 1.6, () => {
+      const helpers = b.hp > 0 ? l.helpersFor(g) : [];
+      if (!helpers.length) return; // nobody left to call
+      // help always comes, but only one squad at a time is heard calling for it
+      const quiet = l.time < this.said.backup, d = quiet ? 0 : this.radio(g, this.pick('backup'), b);
+      if (!quiet) this.said.backup = l.time + AGAIN_ELSE;
+      helpers.forEach((h, k) => this.later(d + 0.5 + k * 1.6, () => {
         if (!l.members(h).length) return;
-        this.radio(h, this.pick('coming'));
+        if (!quiet) this.radio(h, this.pick('coming'));
         l.sendSquad(h, l.pos, 10, 5);
       }));
     });
   }
   lost(g) {
-    const l = this.level, m = l.members(g);
-    if (!m.length) return;
-    this.line(m[0], 'lost');
-    if (Math.random() < 0.5) this.later(2.5, () => { if (g.alert <= 0) this.radio(g, this.pick('standdown')); });
-  }
-  squadGone(g) {
-    const l = this.level;
-    this.later(6 + Math.random() * 5, () => {
-      const rest = l.squads.filter((o) => o !== g && l.members(o).length), c = rest[Math.floor(Math.random() * rest.length)];
-      if (c) this.radio(c, this.pick('missing'));
-    });
+    const m = this.level.members(g);
+    if (m.length && !this.level.anyChasing) this.line(m[0], 'lost');
   }
 }

@@ -17,12 +17,12 @@ wav.writeUInt16LE(1, 32); wav.writeUInt16LE(8, 34); wav.write('data', 36); wav.w
 
 const rows = [], ids = new Set();
 for (const [kind, list] of Object.entries(LINES)) {
-  list.forEach((line, i) => [line].flat().forEach((text, j) => {
-    const id = `${kind}-${i + 1}${Array.isArray(line) ? 'ab'[j] : ''}`;
+  list.forEach((text, i) => {
+    const id = `${kind}-${i + 1}`;
     ids.add(id);
     rows.push(`| \`${id}\` | ${text} |`);
     if (!have.has(id)) writeFileSync(new URL(`${id}.wav`, dir), wav);
-  }));
+  });
 }
 const spoken = (id, name, text) => {
   ids.add(id);

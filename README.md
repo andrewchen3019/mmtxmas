@@ -100,7 +100,8 @@ temperature, weather, guards and the briefing). Press **Start sneaking** when yo
 - They hear your Jolly Blaster, and walls muffle it. Squads in earshot come to look (`?`), and a bear that is hit or
   narrowly missed knows where the shot came from.
 - A squad that finds you calls for help on the radio, and the nearest other squad comes. The captions show what
-  the bears are saying; 📻 marks the radio.
+  the bears are saying; 📻 marks the radio. What they say is always true: listen for whether they see you, are
+  still looking, or have given up.
 - Up close they side-step while firing bursts. Bears run faster than Fergs, but a hit makes them reel for a
   moment. Walls, rocks and trees stop their bolts. If they lose sight of you they search for about
   13 seconds, then go back to their rounds.

@@ -271,7 +271,7 @@ export class Level {
     this.carry.visible = true;
     if (this.underTree) { this.scene.remove(this.underTree); this.underTree = null; }
 
-    for (const g of this.squads) Object.assign(g, { alert: 0, goal: null, lastSeen: null, wait: 0, chatter: 5 + Math.random() * 9 });
+    for (const g of this.squads) Object.assign(g, { alert: 0, goal: null, lastSeen: null, wait: 0, chatter: 10 + Math.random() * 20 });
     this.talk.reset();
     this.maul = 0; this.anyChasing = false;
     for (const b of this.bears) {
@@ -1133,7 +1133,7 @@ export class Level {
       g.chatter -= dt;
       if (g.chatter <= 0) this.talk.chatter(g);
     }
-    this.talk.update(dt);
+    this.talk.update();
     for (const b of this.bears) {
       if (b.hp <= 0) { this.animateDown(b, dt); continue; }
       const g = b.g, dist = b.pos.distanceTo(this.pos);
@@ -1660,10 +1660,7 @@ export class Level {
       this.bolts.splash('jolly', b.pos.clone().setY(b.pos.y + 1), 40, 4);
       this.dropCoins(b);
       this.talk.line(b, 'down', true);
-      if (!this.members(b.g).length) { // the last of its squad
-        this.potions.drop(b.pos.clone().setY(b.pos.y + 0.6));
-        this.talk.squadGone(b.g);
-      }
+      if (!this.members(b.g).length) this.potions.drop(b.pos.clone().setY(b.pos.y + 0.6)); // the last of its squad
       return;
     }
     audio.bearHit(b.pos.clone().setY(b.pos.y + 1.2));
