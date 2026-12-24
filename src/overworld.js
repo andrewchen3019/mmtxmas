@@ -609,6 +609,8 @@ export class Overworld {
   }
 
   enter(delivered, fromLevel = null) {
+    this.atHome = false;
+    this.showGoals(true);
     this.crash = null;
     this.explosion.stop();
     this.groundUniforms.blast.value.w = this.groundUniforms.scorch.value = 0;
@@ -817,8 +819,63 @@ export class Overworld {
     this.camera.updateProjectionMatrix();
   }
 
+  // Put the sleigh where it flies, swaying, with Fergs waving on board and the sparkles behind it
+  poseSleigh(f, dt) {
+    this.rig.position.copy(this.pos);
+    this.rig.rotation.y = this.heading + Math.PI; // models face +Z
+    this.bank.rotation.z = -this.bankAngle;
+    this.bank.rotation.x = -this.vs / CLIMB * 0.12 + Math.sin(this.time * 1.3) * 0.02;
+    this.bank.position.y = Math.sin(this.time * 2) * 0.2;
+    this.fergs.rotation.y = Math.sin(this.time * 0.7) * 0.25;
+    const L = this.fergs.userData.limbs;
+    if (L.armL) L.armL.rotation.z = Math.sin(this.time * 3) * 0.15;
+    if (L.armR) L.armR.rotation.z = -Math.sin(this.time * 3 + 1) * 0.15;
+
+    // trail sparkles drift behind the sleigh
+    this.rig.updateMatrixWorld();
+    const back = new THREE.Vector3(0, 1.1, -2.2).applyMatrix4(this.bank.matrixWorld);
+    for (let i = 0; i < 2; i++) {
+      const j = this.trailIdx++ % this.trailN;
+      this.trail[j * 3] = back.x + (Math.random() - 0.5) * 0.8;
+      this.trail[j * 3 + 1] = back.y + (Math.random() - 0.5) * 0.5;
+      this.trail[j * 3 + 2] = back.z + (Math.random() - 0.5) * 0.5;
+    }
+    const vel = f.clone().multiplyScalar(this.speed * 0.93 * dt);
+    for (let i = 0; i < this.trailN; i++) {
+      this.trail[i * 3] += vel.x; this.trail[i * 3 + 1] += this.vs * dt - dt * 0.6; this.trail[i * 3 + 2] += vel.z;
+    }
+    this.trailPts.geometry.attributes.position.needsUpdate = true;
+  }
+
+  // The home screen: the sleigh circles by itself, seen from the front, without beacons, coins or HUD
+  enterHome() {
+    this.atHome = true;
+    this.pos.set(WORLD.city.x + 3800, CRUISE, WORLD.city.z - 5200);
+    this.heading = Math.atan2(3800, -5200);
+    this.speed = 60;
+    this.vs = 0;
+    this.bankAngle = 0.05;
+    this.showGoals(false);
+  }
+  showGoals(on) {
+    for (const b of this.buttons) b.group.visible = on;
+    this.coins.mesh.visible = this.coins.halo.visible = on;
+  }
+  updateHome(dt) {
+    const f = this.forward();
+    this.heading += this.bankAngle * 0.42 * dt;
+    this.pos.addScaledVector(f, this.speed * dt);
+    this.poseSleigh(f, dt);
+    const side = 0.65 + Math.sin(this.time * 0.15) * 0.25; // of the bow, where the camera is
+    this.fergs.rotation.y += side * 0.8; // he looks at the player
+    const yaw = this.heading + Math.PI + side;
+    this.chaseCamera(this.pos.clone().add(new THREE.Vector3(0, 1.75, 0)), yaw, 0.1, 7.4 / Math.min(1, this.camera.aspect * 0.8));
+    this.updateWorld(dt);
+  }
+
   update(dt) {
     this.time += dt;
+    if (this.atHome) { this.updateHome(dt); return; }
     if (this.crash) { this.updateCrash(dt); return; }
     const k = input;
     // --- controls
@@ -876,30 +933,7 @@ export class Overworld {
       if (this.camCur) { this.camCur.x += shiftX; this.camCur.z += shiftZ; }
     }
 
-    this.rig.position.copy(this.pos);
-    this.rig.rotation.y = this.heading + Math.PI; // models face +Z
-    this.bank.rotation.z = -this.bankAngle;
-    this.bank.rotation.x = -this.vs / CLIMB * 0.12 + Math.sin(this.time * 1.3) * 0.02;
-    this.bank.position.y = Math.sin(this.time * 2) * 0.2;
-    this.fergs.rotation.y = Math.sin(this.time * 0.7) * 0.25;
-    const L = this.fergs.userData.limbs;
-    if (L.armL) L.armL.rotation.z = Math.sin(this.time * 3) * 0.15;
-    if (L.armR) L.armR.rotation.z = -Math.sin(this.time * 3 + 1) * 0.15;
-
-    // trail sparkles drift behind the sleigh
-    this.rig.updateMatrixWorld();
-    const back = new THREE.Vector3(0, 1.1, -2.2).applyMatrix4(this.bank.matrixWorld);
-    for (let i = 0; i < 2; i++) {
-      const j = this.trailIdx++ % this.trailN;
-      this.trail[j * 3] = back.x + (Math.random() - 0.5) * 0.8;
-      this.trail[j * 3 + 1] = back.y + (Math.random() - 0.5) * 0.5;
-      this.trail[j * 3 + 2] = back.z + (Math.random() - 0.5) * 0.5;
-    }
-    const vel = f.clone().multiplyScalar(this.speed * 0.93 * dt);
-    for (let i = 0; i < this.trailN; i++) {
-      this.trail[i * 3] += vel.x; this.trail[i * 3 + 1] += this.vs * dt - dt * 0.6; this.trail[i * 3 + 2] += vel.z;
-    }
-    this.trailPts.geometry.attributes.position.needsUpdate = true;
+    this.poseSleigh(f, dt);
 
     this.coins.update(this.time, dt, this.coinWho.set(this.pos.x, this.pos.y + 1.5, this.pos.z), () => this.game.collectCoin());
 
@@ -981,7 +1015,7 @@ export class Overworld {
     this.sky.material.uniforms.horizon.value.copy(this.haze);
     this.sky.material.uniforms.groundColor.value.copy(this.haze);
     this.weather.update(dt, cam);
-    this.updateSound(dt);
+    if (!this.atHome) this.updateSound(dt); // no sound before the first click
   }
 
   updateHUD() {

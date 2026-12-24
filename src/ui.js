@@ -82,6 +82,12 @@ export const ui = {
     const first = box.querySelector('button');
     if (first) setTimeout(() => first.focus(), 30);
   },
+  // The home screen; null takes it away
+  home(onStart) {
+    $('home').classList.toggle('hidden', !onStart);
+    $('home-start').onclick = onStart;
+    if (onStart) $('home-start').focus({ preventScroll: true });
+  },
   // Cinematic letterbox bars for establishing shots
   cinema(on) { $('cine').classList.toggle('on', on); },
   // The intro's skip button; null takes it away

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mini Fergs' Christmas Adventure</title>
+  <title>Mini Fergs Christmas Adventure</title>
   <meta name="claude:search" content="A 3D Christmas stealth adventure game. Fly a sleigh with Mini Fergs the frog high above a snowy night-time landscape, like a flight simulator, through snow, rain, embers and blizzards, then land to sneak past teddy-bear security guards in Santa hats and leave presents under hidden Christmas trees. Scenes include a twisting city skyscraper, a gothic university campus, a lava volcano observatory and a castle on a snowy mountain.">
   <link rel="stylesheet" href="./src/style.css" />
 </head>
@@ -52,10 +52,16 @@
   </div>
   <div id="fade"></div>
 
-  <!-- Full screen overlays (title, briefing, you died, delivered, ending) -->
+  <!-- The home screen, over a live view of Fergs on his sleigh -->
+  <div id="home" class="hidden">
+    <h1><span>Mini Fergs</span> Christmas Adventure</h1>
+    <button id="home-start" type="button">Start</button>
+  </div>
+
+  <!-- Full screen overlays (loading, you died, delivered, ending) -->
   <div id="overlay">
     <div id="overlay-card">
-      <h1 id="overlay-title">Mini Fergs' Christmas Adventure</h1>
+      <h1 id="overlay-title">Mini Fergs Christmas Adventure</h1>
       <div id="overlay-body">Loading…</div>
       <div id="overlay-buttons"></div>
     </div>

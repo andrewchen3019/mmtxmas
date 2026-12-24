@@ -88,18 +88,6 @@ export default {
     <p>❄️ Fresh snow everywhere — you'll leave footprints!</p>`,
   success: "Pika has a present under the tree in the blue bedroom, and there is a trail of tiny frog footprints in the snow outside.",
   spawn: [0, 84, Math.PI],
-  // jump points for Explore (test) mode (castle principal floor is 2.1 m above the forecourt at 40)
-  explore: [
-    { name: 'Foot of the trail (start)', at: [0, 84] },
-    { name: 'Castle forecourt', at: [-1, -14], y: 40 },
-    { name: 'Entrance hall', at: [-1.1, -23.2], y: 40.5 },
-    { name: 'Great Hall', at: [4.6, -30.2], y: 42.1 },
-    { name: 'Drawing Room', at: [12.6, -28.6], y: 42.1 },
-    { name: 'Dining Room', at: [9.4, -40.2], y: 42.1 },
-    { name: 'Library', at: [1.9, -36.9], y: 42.1 },
-    { name: 'Gallery (bedroom floor)', at: [12.95, -27], y: 46.7 },
-    { name: 'Kitchen court', at: [-9, -28], y: 40 },
-  ],
   bounds: [-75, -78, 75, 92],
   coinRoute: [[-1, -14], [-8.9, -27.3], [23.6, -26.5]], // up the trail to the forecourt, the kitchen court and the south lawn
   info: { kicker: "Delivery 4 · Frostpaw Peaks", facts: ['🕛 1:40 AM', '🌡️ −17 °C', '🌨️ Light snow, gusting wind', '🏰 Pika\'s Castle, 3,050 m'] },

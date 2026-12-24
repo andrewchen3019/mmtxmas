@@ -71,18 +71,6 @@ export default {
     The doors are all shut: open them with <kbd>E</kbd> and check the rooms. <b>Duke Bear</b> is waiting next to the tree.</p>`,
   success: 'Duke Bear has a present under the dorm tree. What a way to end the finals!',
   spawn: [-14, 204, -Math.PI / 2],
-  // jump points for Explore (test) mode
-  explore: [
-    { name: 'Bus loop (start)', at: [-14, 204] },
-    { name: 'Chapel door', at: [0.5, 56], y: 0.9 },
-    { name: 'Rubenstein Library', at: [60, 168] },
-    { name: 'East quad: Old Chem and Davison', at: [212, 186] },
-    { name: 'West Union: the passage', at: [-109.4, 176] },
-    { name: 'Brodhead Center: glass hall and plaza', at: [-111, 141] },
-    { name: 'Crowell gate', at: [-233, 184.6] },
-    { name: 'Craven lawn: houses E and F', at: [-212, 190], y: UP },
-    { name: 'House F · 2nd floor corridor', at: [-214, 215.9], y: FLOOR[2] },
-  ],
   bounds: [-345, -130, 262, 322],
   info: { kicker: 'Delivery 2 · Duke University, West Campus', facts: ['🕛 12:15 AM', '🌡️ −1 °C', '🌨️ Light snow', '⛪ Chapel tower, 64 m'] },
   establish: { from: [16, 62, 330], via: [-30, 48, 262], to: [-22, 5, 214], look: [0, 26, 60], lookTo: [-90, 6, 186], dur: 10 },
@@ -107,7 +95,6 @@ export default {
     // ---------------------------------------------- the tree: room F209
     B.tree(-230.25, treeRoom[2] + 0.72, 0, FLOOR[2], 2.3);
     B.waiting('dukebear', treeRoom[1] + 0.5, treeRoom[2] + 1.0, treeRoom[1] + 2.2, treeRoom[2] + 2.4, FLOOR[2] + 0.6); // on the bed
-    B.resident.front = 1.2;
 
     // ---------------------------------------------- campus security bears
     B.patrol([[-176, 184, 1], [-120, 184, 1]]);

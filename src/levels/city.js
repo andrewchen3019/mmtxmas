@@ -34,17 +34,6 @@ export default {
     <b>penthouse lift</b> and ride it to <b>floor ${PH}</b>. The tree is in the <b>bedroom of penthouse 4904</b>, at the south end of the hall, and <b>Mew Mew</b> is waiting next to it.</p>`,
   success: 'Mew Mew has a present under the tree, 49 floors above Mew Mew City. It is going to be a very happy morning!',
   spawn: [-23.5, 14.2, Math.PI * 0.94],
-  // jump points for Explore (test) mode
-  explore: [
-    { name: 'Street (start)', at: [-23.5, 14.2] },
-    { name: 'Howe Street, front door', at: [-20.5, -66] },
-    { name: 'Under the bridge, chandelier', at: [10, -12] },
-    { name: 'Lobby', at: [-3, -73.6], y: 0 },
-    { name: 'Sky Lounge · floor 20', at: [-3, -73.2], y: yOf(SKY) },
-    { name: 'Penthouse hall · floor 49', at: [-2.3, -52], y: yOf(PH) },
-    { name: 'Penthouse 4901, cedar court', at: [-4, -46.4], y: yOf(PH) },
-    { name: 'Penthouse 4904, south', at: [7, -73], y: yOf(PH) },
-  ],
   bounds: [-31.5, -96, 66, 19],
   info: { kicker: 'Delivery 1 · Downtown Mew Mew City', facts: ['🕛 11:48 PM', '🌡️ −4 °C', '🌨️ Light snow', '🏙️ Mew Mew Tower, 52 floors'] },
   establish: { from: [78, 150, 62], via: [30, 70, 78], to: [-34, 4, 26], look: [2, 118, -56], lookTo: [-3, 52, -52], dur: 10 },

@@ -17,7 +17,7 @@ Then open the URL Vite prints. To make a static build, run `npm run build`. The 
 
 ## The intro
 
-**Start the adventure** opens with a one-minute scene: Brown Bear gives Mini Fergs his mission from a Christmas
+**Start** on the home screen opens with a one-minute scene: Brown Bear gives Mini Fergs his mission from a Christmas
 broadcasting booth, and Gogo cuts in from his lair with his Bear Soldiers. **Skip intro** or `Esc` goes straight to
 the sleigh. The script, with its camera shots and gestures, is in `src/introLines.js`. The browser's own speech reads
 the lines out until there are recordings of them (see `src/voices/README.md`).
@@ -176,7 +176,6 @@ own way and shuts out the weather. It is best with headphones.
 Deliver all four presents to finish the game.
 
 > **Testing note:** set `BEARS_ENABLED = false` near the top of `src/level.js` to play without guards.
-> Explore mode (`X` on the sleigh) has no guards, coins or gun.
 
 ## Graphics
 

@@ -43,6 +43,17 @@ const game = {
   startTime: 0,
   paused: true,
 
+  // The home screen: Fergs on his sleigh in the night sky, the title and the start button
+  home() {
+    this.mode = this.overworld;
+    this.overworld.enterHome();
+    this.overworld.update(0.016);
+    this.paused = false;
+    ui.showHUD(false);
+    ui.hideOverlay();
+    ui.home(() => this.startAdventure());
+  },
+
   // Brown Bear's briefing, then up into the sky. Without the intro's files the game simply starts.
   async startAdventure() {
     if (this.entering) return;
@@ -50,7 +61,7 @@ const game = {
     audio.unlock();
     audio.stopMusic();
     await ui.fade(true, 400);
-    ui.hideOverlay();
+    ui.home(null);
     ui.showHUD(false);
     try {
       await Promise.all([loadIntro(), Promise.race([audio.loadVoices(), new Promise((r) => setTimeout(r, 3000))])]);
@@ -79,28 +90,19 @@ const game = {
   },
 
   // Fade out, build the scene, then play a short establishing shot with an info card
-  async enterLevel(id, explore = false) {
+  async enterLevel(id) {
     if (this.entering) return;
     this.entering = true;
     const def = LEVELS[id];
     new Image().src = PORTRAIT; // at hand, just in case
     this.paused = true;
-    this.exploring = explore;
     audio.stopMusic();
     await Promise.all([ui.fade(true, 450), loadPlush([def.resident]).catch((e) => console.error('Nobody waits by the tree:', e))]);
     this.overworld.exit();
-    const lvl = new Level(renderer, this, def, { explore });
+    const lvl = new Level(renderer, this, def);
     this.mode = lvl;
     ui.setPrompt(null);
     ui.showHUD(false);
-    if (explore) {
-      // test mode: straight in, no establishing shot or briefing
-      lvl.update(0.016);
-      this.startLevel(lvl);
-      this.entering = false;
-      ui.fade(false, 600);
-      return;
-    }
     lvl.startIntro();
     lvl.update(0.016);
     const n = DESTINATIONS.findIndex((d) => d.level === id) + 1;
@@ -135,17 +137,6 @@ const game = {
     lockPointer();
   },
 
-  // Explore (test) mode: walk any building on your own, no guards and no present to deliver
-  exploreMenu() {
-    this.paused = true;
-    const icon = { city: '🏙️', uni: '🎓', volcano: '🌋', mountain: '🏰' };
-    ui.overlay('🔍 Explore the buildings', `<p>Test mode: walk around any place on your own. There are no guards, and no present to deliver.</p>
-      <p>Inside: <kbd>1</kbd>–<kbd>9</kbd> jump to a place, <kbd>T</kbd> go to the Christmas tree, <kbd>F</kbd> fly through walls, <kbd>Q</kbd> leave.</p>`, [
-      ...DESTINATIONS.map((d) => ({ label: `${icon[d.level] || '📍'} ${d.title}`, onClick: () => { ui.hideOverlay(); this.enterLevel(d.level, true); } })),
-      { label: 'Back', secondary: true, onClick: () => { ui.hideOverlay(); this.exploring = false; this.paused = false; } },
-    ]);
-  },
-
   backToOverworld(fromLevel = null) {
     if (this.mode && this.mode !== this.overworld) this.mode.exit();
     ui.hideOverlay();
@@ -161,14 +152,6 @@ const game = {
     const lvl = this.mode;
     this.paused = true;
     if (document.pointerLockElement) document.exitPointerLock();
-    if (this.exploring) {
-      ui.overlay('Leave this place?', '<p>Go back to the Explore menu?</p>', [
-        { label: 'Keep exploring', onClick: () => { ui.hideOverlay(); this.paused = false; } },
-        { label: 'Explore somewhere else', secondary: true, onClick: () => { this.backToOverworld(); this.exploreMenu(); } },
-        { label: 'Back to the sleigh', secondary: true, onClick: () => { this.exploring = false; this.backToOverworld(); } },
-      ]);
-      return;
-    }
     ui.overlay('Leave this place?', '<p>Fly back to the sleigh? You can come back any time: the tree stays where it is.</p>', [
       { label: 'Keep sneaking', onClick: () => { ui.hideOverlay(); this.paused = false; } },
       { label: 'Back to the sleigh', secondary: true, onClick: () => this.backToOverworld() },
@@ -232,7 +215,7 @@ const game = {
 
 // ------------------------------------------------------------------ boot
 async function boot() {
-  ui.overlay("Mini Fergs' Christmas Adventure", '<p>Loading Animal Land…</p><div class="bar"><div id="loadbar"></div></div>');
+  ui.overlay('Mini Fergs Christmas Adventure', '<p>Loading Animal Land…</p><div class="bar"><div id="loadbar"></div></div>');
   const prog = [0, 0, 0];
   const bar = () => { const b = document.getElementById('loadbar'); if (b) b.style.width = `${(prog[0] * 0.3 + prog[1] * 0.45 + prog[2] * 0.25) * 100}%`; };
   await Promise.all([
@@ -244,31 +227,7 @@ async function boot() {
   loadIntro().catch(() => {}).then(() => loadPlush(Object.keys(RESIDENTS))).catch(() => {});
   game.overworld = new Overworld(renderer, game);
   game.mode = game.overworld;
-  game.overworld.enter(game.delivered);
-  game.paused = true;
-  game.overworld.update(0.016);
-  ui.overlay("Mini Fergs' Christmas Adventure", `
-    <p>It's Christmas Eve in <b>Animal Land</b>, and Mini Fergs the frog has a sleigh full of presents!</p>
-    <p>Fly the Mew Mew sleigh high above the snowy countryside, mind the mountains (a crash is deadly!), and swoop down towards a glowing red beacon until the <b>LAND</b> button appears.
-    At each place, sneak past the <b>bear security guards</b>, reach the <b>Christmas tree</b>, where the one who lives there is waiting, and leave a present under it.</p>
-    <p>🪙 Collect <b>Jolly coins</b> in the sky and on foot to raise your <b>jollyness</b>, which your Jolly Blaster
-    uses as ammunition. The bears' Grinch guns drain your ❤️ <b>health</b>: pick up 🧪 potions, because at 0 you have to restart the scene!</p>
-    <p>🏙️ Mew Mew Tower &nbsp; 🎓 Duke University &nbsp; 🌋 Big Lion's Volcano &nbsp; 🏰 Pika's Castle</p>
-    <div class="controls">
-      <kbd>W / S</kbd><span>Throttle up / down</span>
-      <kbd>A / D</kbd><span>Bank left / right to turn</span>
-      <kbd>Space / C</kbd><span>Climb / descend</span>
-      <kbd>Drag</kbd><span>Look around 360° (scroll to zoom)</span>
-      <kbd>V</kbd><span>Look through Fergs' own eyes</span>
-      <kbd>F</kbd><span>Autopilot to the nearest delivery</span>
-      <kbd>P</kbd><span>Music on / off (<kbd>N</kbd> next song, <kbd>B</kbd> previous song)</span>
-      <kbd>M</kbd><span>Mute / unmute all sound</span>
-      <kbd>G</kbd><span>Change graphics quality (high / medium / low)</span>
-      <kbd>X</kbd><span>Explore the buildings on your own (test mode)</span>
-    </div>`, [
-    { label: '🛷 Start the adventure!', onClick: () => game.startAdventure() },
-    { label: '🔍 Explore the buildings (test mode)', secondary: true, onClick: () => { audio.unlock(); game.startTime = performance.now(); ui.hideOverlay(); game.exploreMenu(); } },
-  ]);
+  game.home();
 }
 
 // Lock the mouse for looking around in the stealth scenes (only from a real click; may be refused)
@@ -308,7 +267,6 @@ function frame() {
     if (!game.paused && !ui.overlayOpen) { m.update(dt); autoQ.tick(dt); }
     if (input.justPressed('KeyG')) quality.cycle();
     soundKeys();
-    if (m === game.overworld && !m.crash && !game.paused && !ui.overlayOpen && input.justPressed('KeyX')) game.exploreMenu();
     if (m.pipeline) m.pipeline.render(dt);
     else renderer.render(m.scene, m.camera);
   }

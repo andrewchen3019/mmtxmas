@@ -60,8 +60,7 @@ const _dir = new THREE.Vector3();
 const FAN = [0.05, 0.1, 0.16, 0.23, 0.31, 0.4, 0.5, 0.62, 0.76, 0.92, 1.1, 1.3, 1.5]; // radians either side of the view the camera checks for walls
 
 export class Level {
-  constructor(renderer, game, def, opts = {}) {
-    this.explore = !!opts.explore; // test mode: no guards, no present to deliver, teleports and free flight
+  constructor(renderer, game, def) {
     this.renderer = renderer;
     this.game = game;
     this.def = def;
@@ -137,7 +136,6 @@ export class Level {
     this.fergs.rotation.order = 'YXZ';
     this.gun = makeJollyBlaster();
     this.gun.position.set(-0.27, 0.36, 0.16);
-    this.gun.visible = !this.explore;
     this.fergs.add(this.gun);
     this.bolts = new Bolts(s);
 
@@ -145,7 +143,7 @@ export class Level {
     this.buildNav();
 
     // bears
-    const survey = this.explore ? null : this.survey();
+    const survey = this.survey();
     this.bears = (BEARS_ENABLED && survey ? [...B.patrols, ...this.extraPatrols(survey)] : []).flatMap((path, squad) => Array.from({ length: path.size }, (_, rank) => ({ path, squad, rank }))).map(({ path, squad, rank }, i) => {
       const mesh = makeBearGuard();
       mesh.rotation.order = 'YXZ';
@@ -233,7 +231,7 @@ export class Level {
     this.respawn = this.pos.clone();
     this.yaw = sp[2] ?? Math.PI;
     this.camYaw = this.yaw + Math.PI;
-    this.camPitch = this.explore ? 0.35 : 0.22;
+    this.camPitch = 0.22;
     this.camDist = 4.2;
     this.camCur = null;
     this.time = 0;
@@ -254,7 +252,6 @@ export class Level {
     this.alertLevel = 0;
 
     if (this.tree) this.scene.remove(this.tree);
-    this.fly = false;
     const t = this.B.treeSpot;
     this.tree = makeChristmasTree(t.h, true);
     const ty = t.y ?? this.supportAt(t.x, t.z, this.ground(t.x, t.z) + 0.3);
@@ -668,8 +665,8 @@ export class Level {
     this.updateBolts(dt);
     this.coins.update(this.time, dt, this.state === 'play' ? this.pos.clone().setY(this.pos.y + 0.45) : null, () => this.game.collectCoin());
     this.potions.update(this.time, dt, this.state === 'play' ? this.pos.clone().setY(this.pos.y + 0.45) : null, () => this.collectPotion());
-    if (this.state === 'play' && !this.explore) this.aim = this.findAim();
-    ui.setCrosshair(this.state === 'play' && !this.explore ? !!this.aim.bear : null);
+    if (this.state === 'play') this.aim = this.findAim();
+    ui.setCrosshair(this.state === 'play' ? !!this.aim.bear : null);
     // debugging / screenshots: window.__cam = [px, py, pz, lx, ly, lz] pins the camera
     if (window.__cam) { this.camera.position.set(...window.__cam.slice(0, 3)); this.camera.lookAt(...window.__cam.slice(3, 6)); }
     this.weather.update(dt, this.camera.position);
@@ -714,7 +711,6 @@ export class Level {
     this.camYaw -= k.mouseDX * sens;
     this.camPitch = THREE.MathUtils.clamp(this.camPitch + k.mouseDY * sens, -0.5, 1.35);
     this.camDist = THREE.MathUtils.clamp(this.camDist + k.wheel * 0.5, 2, 9);
-    if (this.explore && this.exploreKeys(dt)) return;
 
     // movement input relative to the camera
     let ix = 0, iz = 0;
@@ -866,14 +862,14 @@ export class Level {
     this.fergs.position.y += this.onGround ? Math.abs(Math.sin(this.time * 11)) * 0.05 * Math.min(1, sp / 2) : 0;
     this.fergs.visible = this.hurtTimer <= 0 || Math.floor(this.time * 15) % 2 === 0;
 
-    if (!this.explore) this.updateGun(dt);
+    this.updateGun(dt);
 
     this.updateWading(sp, dt);
     this.updateSteps(sp);
 
     // place the present
     const dTree = Math.hypot(this.pos.x - this.treePos.x, this.pos.z - this.treePos.z);
-    if (!this.explore && dTree < 2.3 && Math.abs(this.pos.y - this.treePos.y) < 1.5
+    if (dTree < 2.3 && Math.abs(this.pos.y - this.treePos.y) < 1.5
       && !this.wallsBetween(this.pos.clone().setY(this.pos.y + 0.6), this.treePos.clone().setY(this.treePos.y + 0.8), 1)) { // not from the room next door
       ui.setPrompt('🎄 Press <kbd>E</kbd> to place the present under the tree!');
       if (k.justPressed('KeyE')) this.placePresent();
@@ -914,65 +910,6 @@ export class Level {
     this.state = 'dead';
     if (document.pointerLockElement) document.exitPointerLock();
     this.game.died(this, 'lava');
-  }
-
-  // ------------------------------------------------------------ explore (test) mode
-  // Number keys jump to the places listed in the level's `explore` list, T to the
-  // Christmas tree, F toggles free flight (through walls; Space up, C down, Shift fast).
-  explorePoints() {
-    const pts = (this.def.explore || []).map((p) => ({ name: p.name, x: p.at[0], z: p.at[1], y: p.y }));
-    return pts.slice(0, 9);
-  }
-  teleport(x, z, y, name) {
-    const yy = y ?? this.ground(x, z) + 0.3;
-    this.pos.set(x, this.supportAt(x, z, yy + 0.6), z);
-    this.respawn.copy(this.pos);
-    this.vel.set(0, 0, 0); this.velY = 0; this.stepOff = 0; this.fallFrom = this.pos.y;
-    this.camCur = null;
-    this.tracks.clear();
-    ui.toast(`📍 ${name}`, 1200);
-  }
-  exploreKeys(dt) {
-    const k = input;
-    const pts = this.explorePoints();
-    for (let i = 0; i < pts.length; i++) {
-      if (k.justPressed(`Digit${i + 1}`)) { const p = pts[i]; this.fly = false; this.teleport(p.x, p.z, p.y, p.name); }
-    }
-    if (k.justPressed('KeyT')) { // in front of the tree and whoever waits there
-      const t = this.treePos, r = this.B.resident, d = r.front ?? 1.9;
-      this.fly = false;
-      this.teleport((t.x + r.x) / 2 + Math.sin(r.rot) * d, (t.z + r.z) / 2 + Math.cos(r.rot) * d, t.y, `Christmas tree and ${RESIDENTS[r.who].name}`);
-      this.yaw = r.rot + Math.PI; this.camYaw = r.rot;
-    }
-    if (k.justPressed('KeyF')) {
-      this.fly = !this.fly;
-      this.velY = 0;
-      ui.toast(this.fly ? '🕊️ Free flight on (through walls)' : '🚶 Walking', 1200);
-    }
-    if (!this.fly) return false;
-    // free flight: move with the camera, no collisions or gravity
-    let ix = 0, iz = 0, iy = 0;
-    if (k.down('KeyW') || k.down('ArrowUp')) iz += 1;
-    if (k.down('KeyS') || k.down('ArrowDown')) iz -= 1;
-    if (k.down('KeyA') || k.down('ArrowLeft')) ix -= 1;
-    if (k.down('KeyD') || k.down('ArrowRight')) ix += 1;
-    if (k.down('Space')) iy += 1;
-    if (k.down('KeyC')) iy -= 1;
-    const speed = k.down('ShiftLeft') || k.down('ShiftRight') ? 30 : 9;
-    const fwd = new THREE.Vector3(-Math.sin(this.camYaw), 0, -Math.cos(this.camYaw));
-    const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
-    const mv = fwd.multiplyScalar(iz).add(right.multiplyScalar(ix));
-    if (mv.lengthSq() > 1) mv.normalize();
-    this.pos.addScaledVector(mv, speed * dt);
-    this.pos.y = Math.max(this.pos.y + iy * speed * dt, this.ground(this.pos.x, this.pos.z)); // never below the ground
-    if (mv.lengthSq() > 0.01) this.yaw = Math.atan2(mv.x, mv.z);
-    this.vel.set(0, 0, 0); this.velY = 0; this.onGround = false; this.standOn = null; this.stepOff = 0;
-    this.fallFrom = this.pos.y;
-    this.fergs.position.copy(this.pos);
-    this.fergs.rotation.y = this.yaw;
-    this.fergs.visible = true;
-    ui.setPrompt(null);
-    return true;
   }
 
   // What Fergs is standing on, for footstep sounds and footprints.
@@ -1521,7 +1458,7 @@ export class Level {
   // stored potions are drunk by themselves when health gets low
   drink() {
     const g = this.game;
-    if (this.explore || g.health >= HEALTH.drinkBelow || !g.potions) return;
+    if (g.health >= HEALTH.drinkBelow || !g.potions) return;
     g.potions--;
     g.health = Math.min(HEALTH.max, g.health + HEALTH.potion);
     audio.drink();
@@ -1576,7 +1513,6 @@ export class Level {
   }
   // the view is turned a little so Fergs stands left of the aiming mark instead of behind it
   offsetView(k) {
-    if (this.explore) return;
     this.camera.rotateY(-0.13 * k);
     this.camera.rotateX(0.11 * k);
   }
@@ -1877,17 +1813,6 @@ export class Level {
 
   // ------------------------------------------------------------ HUD
   updateHUD() {
-    if (this.explore) {
-      ui.setStats(null);
-      const pts = this.explorePoints().map((p, i) => `<kbd>${i + 1}</kbd> ${p.name}`).join('<br>');
-      ui.setTopLeft(`<h3>🔍 Explore · ${this.def.title}</h3>Test mode: no guards and no present to deliver.<br>
-        <div style="margin-top:6px">${pts}</div>`);
-      const p = this.pos;
-      ui.setTopRight(`<h3>📍 Position</h3>x ${p.x.toFixed(1)} · y ${p.y.toFixed(1)} · z ${p.z.toFixed(1)}<br>${this.fly ? '🕊️ Flying' : '🚶 Walking'} · ${this.surfaceHere?.() || ''}`);
-      ui.setBottom(`<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move &nbsp; <kbd>Space</kbd> jump / up &nbsp; <kbd>C</kbd> down (flying) &nbsp; <kbd>F</kbd> fly through walls &nbsp; <kbd>1</kbd>–<kbd>9</kbd> jump to a place &nbsp; <kbd>T</kbd> Christmas tree &nbsp; <kbd>E</kbd> use &nbsp; <kbd>Q</kbd> leave`);
-      ui.setAlert(0);
-      return;
-    }
     const d = Math.hypot(this.pos.x - this.treePos.x, this.pos.z - this.treePos.z);
     const heat = THREE.MathUtils.clamp(1 - d / 70, 0, 1);
     const sense = heat > 0.9 ? '🔥 Burning hot!' : heat > 0.7 ? '♨️ Hot' : heat > 0.45 ? '🌤️ Warm' : heat > 0.2 ? '❄️ Cool' : '🧊 Freezing cold';

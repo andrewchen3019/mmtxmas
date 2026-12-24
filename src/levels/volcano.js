@@ -160,12 +160,6 @@ export default {
     <p>The bear guards here won't set foot in lava either…</p>`,
   success: 'Big Lion has a present under the tree in the observatory, right next to the seismographs. Toasty!',
   spawn: [0, 74, Math.PI],
-  // jump points for Explore (test) mode
-  explore: [
-    { name: 'Foot of the volcano (start)', at: [0, 74] },
-    { name: 'Observatory', at: [4, -14] },
-    { name: 'Crater rim', at: [0, 13] },
-  ],
   bounds: [-84, -84, 84, 84],
   coinRoute: [[OBS.x - 12, OBS.z + 3.5], [-26, -6], [24, -14]], // round the observatory and out to the lonely ridges
   info: { kicker: "Delivery 3 · Big Lion's Volcano", facts: ['🕛 1:02 AM', '🌡️ 34 °C near the vents', '🌋 Lava flows active', '🔭 Observatory at 2,140 m'] },

@@ -56,7 +56,7 @@ export class Builder {
     this.patrols = [];     // [[Vector3...], ...]
     this.coinFloors = [];  // [{x, z, y, n, r}]
     this.treeSpot = null;  // {x, z, y?, rot?, h}
-    this.resident = null;  // {who, x, z, y?, rot, front?: how far in front of them Explore's T key lands}
+    this.resident = null;  // {who, x, z, y?, rot}
     this.checkpoints = []; // [{x, y, z, r}]
     this.lavas = [];       // hazard shapes
     this.ices = [];        // {minX,maxX,minZ,maxZ,y}
