@@ -165,7 +165,7 @@ export default {
     <p>Glowing embers drift through the air around <b>Big Lion's Volcano</b>. High on its northern flank sits the
     <b>volcano observatory</b>, where scientists study the mountain. The Christmas tree
     stands inside, under the dome, and <b>Big Lion</b> is waiting next to it.</p>
-    <p><b>Hot lava is dangerous!</b> Rivers of lava wrap around the volcano — find the bridges, or jump across the rocks wandering about in the lava. They flip over if Fergs lands on them too hard,
+    <p><b>Hot lava is dangerous!</b> Rivers of lava wrap around the volcano — find the bridges, or jump across the rocks drifting down the stream. They flip over if Fergs lands on them too hard,
     with <kbd>Space</kbd>. Touch the lava and Fergs is vaporized: you have to start the whole climb again!</p>`,
   spawn: [0, 74, Math.PI],
   bounds: [-84, -84, 84, 84],
@@ -228,7 +228,7 @@ export default {
           const sign = new THREE.PointLight('#ffcc80', 5, 10, 1.5);
           sign.position.set(x, y + 3.6, z); B.scene.add(sign);
         } else {
-          // rafts of cooled lava wander about in it (jump!)
+          // rafts of cooled lava drift through it on the current (jump!)
           const i = RINGS.indexOf(ring), way = i ? 1 : -1, off = (ring.w + WIDER) * 0.63;
           rafts(B, { off, level: (px, pz) => lava(px, pz).y, lane: (k, s) => { const r = ring.r - k * off, a = c.a + way * s / r, m = r + meander(a, ring); return [Math.cos(a) * m, Math.sin(a) * m]; } });
           const glowMark = new THREE.PointLight('#ffd27a', 4, 8, 1.5);
