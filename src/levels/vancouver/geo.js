@@ -203,6 +203,7 @@ export const terraceFloor = () => surface('pavers', { color: '#9a9a98', scale: 2
 // Interior mapping: for every pixel the view ray is traced into a box-shaped room behind the glass,
 // so furniture, lamps, curtains and Christmas trees shift with parallax as you move. aWin = (room
 // width, room height, seed, lit 0..1); uv = metres along the wall and up from the floor.
+// vWin is flat: an interpolated seed is off by a hair from pixel to pixel, and the room would flicker.
 export const roomGlass = (o = {}) => once('room' + JSON.stringify(o), () => {
   const m = new THREE.MeshPhysicalMaterial({ color: o.color || '#10181f', roughness: 0.06, metalness: 0.35, envMapIntensity: 1.5, emissive: '#000000' });
   m.onBeforeCompile = (sh) => {
@@ -210,11 +211,11 @@ export const roomGlass = (o = {}) => once('room' + JSON.stringify(o), () => {
     sh.uniforms.uDepth = { value: o.depth ?? 5.2 };
     sh.uniforms.uShop = { value: o.shop ? 1 : 0 };
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 aWin; varying vec4 vWin; varying vec2 vRm; varying vec3 vRw; varying vec3 vRn;')
+      .replace('#include <common>', '#include <common>\nattribute vec4 aWin; flat varying vec4 vWin; varying vec2 vRm; varying vec3 vRw; varying vec3 vRn;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWin = aWin; vRm = uv; vRw = (modelMatrix * vec4(transformed, 1.0)).xyz; vRn = mat3(modelMatrix) * normal;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec4 vWin; varying vec2 vRm; varying vec3 vRw; varying vec3 vRn;
+        flat varying vec4 vWin; varying vec2 vRm; varying vec3 vRw; varying vec3 vRn;
         uniform float uMull; uniform float uDepth; uniform float uShop;
         float rh(float n) { return fract(sin(n * 91.345 + 3.7) * 47453.5453); }
         float rbox(vec2 p, vec2 lo, vec2 hi) { vec2 s = step(lo, p) * step(p, hi); return s.x * s.y; }

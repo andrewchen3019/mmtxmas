@@ -168,40 +168,66 @@ def snow():
 
 
 # ------------------------------------------------------------------ rock (granite cliffs)
+def facets(n, count, seed, tilt, wx, wy, amount):
+    """Broken faces: every cell of a warped Voronoi pattern is a plane, tilted its own way and set at its own height."""
+    r = np.random.default_rng(seed)
+    pts = r.random((count, 2))
+    yy, xx = np.mgrid[0:n, 0:n] / n
+    X, Y = (xx + (wx - 0.5) * amount) % 1, (yy + (wy - 0.5) * amount) % 1
+    d, i = cKDTree(pts, boxsize=1.0).query(np.stack([X.ravel(), Y.ravel()], 1), k=2)
+    i0, i1 = i[:, 0], i[:, 1]
+    g, lift = r.normal(0, tilt, (count, 2)), r.random(count)
+
+    def plane(i):
+        dx, dy = (X.ravel() - pts[i, 0] + 0.5) % 1 - 0.5, (Y.ravel() - pts[i, 1] + 0.5) % 1 - 0.5
+        return lift[i] + dx * g[i, 0] + dy * g[i, 1]
+    # neighbours run into each other over a narrow bevel, so there is a worn arris and not a cut
+    t = np.clip((d[:, 1] - d[:, 0]) * np.sqrt(count) * 5, 0, 1)
+    p0, p1 = plane(i0), plane(i1)
+    return ((p0 + p1) / 2 + (p0 - p1) / 2 * t).reshape(n, n), lift[i0].reshape(n, n)
+
+
+def broken(seed, beds=0.5):
+    """Height of a weathered rock face: blocks on blocks, a few long cracks, and grain."""
+    w1, w2 = noise(N, 1.9, seed, hi=30), noise(N, 1.9, seed + 1, hi=30)
+    v1, v2 = noise(N, 1.4, seed + 2, hi=140), noise(N, 1.4, seed + 3, hi=140)
+    a, tone = facets(N, 14, seed + 4, 3.0, w1, w2, 0.30)
+    b, _ = facets(N, 90, seed + 5, 6.0, w1 * 0.6 + v1 * 0.4, w2 * 0.6 + v2 * 0.4, 0.16)
+    c, _ = facets(N, 700, seed + 6, 14.0, v1, v2, 0.07)
+    big, grain = noise(N, 2.2, seed + 7, hi=20), noise(N, 0.9, seed + 8, hi=420)
+    h = norm(a) * 0.42 + norm(b) * 0.30 + norm(c) * 0.13 + big * 0.14 + grain * 0.09
+    # long cracks: where two slow noises cross their middle
+    q, m = noise(N, 2.6, seed + 9, hi=30, aniso=(1.0, 0.55)), noise(N, 1.8, seed + 10, hi=10)
+    crack = np.clip(1 - np.abs(q - 0.5) / (np.hypot(*np.gradient(q)) * 1.6 + 1e-9), 0, 1) * np.clip((m - 0.5) * 6, 0, 1)
+    return norm(h) - crack * 0.05, tone, crack, grain, big
+
+
 def rock():
-    big = noise(N, 2.0, 10, hi=16)
-    mid = noise(N, 1.4, 11, hi=80)
-    fine = noise(N, 0.8, 12, hi=400)
-    f1, f2, idx = voronoi(N, 40, 13)
-    cracks = np.clip((f2 - f1) * 40, 0, 1) ** 0.6
-    strata = norm(np.sin((np.mgrid[0:N, 0:N][0] / N * 9 + warp(big, big - .5, mid - .5, 50) * 3) * 2 * np.pi))
-    h = big * 0.45 + mid * 0.3 + fine * 0.1 + strata * 0.08
-    h = h * (0.35 + 0.65 * cracks)
-    speck = (noise(N, 0.2, 14) > 0.72).astype(float)
-    col_var = np.random.default_rng(15).random(idx.max() + 1)[idx]
-    base = lerp([0.36, 0.35, 0.33], [0.55, 0.53, 0.50], norm(mid * 0.6 + col_var * 0.4))
-    base = base * (0.85 + 0.15 * fine[..., None])
-    base = lerp(base, [0.2, 0.2, 0.2], speck * 0.35)
-    lichen = np.clip((noise(N, 1.5, 16, hi=60) - 0.62) * 5, 0, 1) * (1 - cracks * 0)  # sparse
-    base = lerp(base, [0.45, 0.47, 0.36], lichen * 0.45)
-    rough = 0.75 + 0.2 * fine - 0.1 * speck
-    save('rock', base, h, rough, 26)
+    h, tone, crack, grain, big = broken(10)
+    mid = noise(N, 1.3, 26, hi=120)
+    base = lerp([0.34, 0.33, 0.315], [0.56, 0.54, 0.51], norm(mid * 0.45 + big * 0.35 + tone * 0.2))
+    base = base * (0.80 + 0.28 * grain[..., None])
+    stain = np.clip((noise(N, 1.6, 27, hi=50, aniso=(1.6, 0.5)) - 0.56) * 4, 0, 1)  # water runs down the face
+    base = lerp(base, [0.27, 0.25, 0.235], stain * 0.45)
+    lichen = np.clip((noise(N, 1.2, 16, hi=90) - 0.66) * 7, 0, 1)
+    base = lerp(base, [0.46, 0.475, 0.38], lichen * 0.4)
+    base = lerp(base, [0.13, 0.125, 0.12], crack * 0.5)
+    save('rock', base, h, 0.78 + 0.18 * grain, 34)
 
 
 # ------------------------------------------------------------------ basalt (volcanic rock)
 def basalt():
-    big = noise(N, 2.1, 20, hi=14)
+    h, tone, crack, grain, big = broken(60)
     mid = noise(N, 1.3, 21, hi=90)
-    f1, f2, idx = voronoi(N, 1400, 22)
-    pores = np.clip(1 - f1 * 120, 0, 1) * (np.random.default_rng(23).random(idx.max() + 1)[idx] > 0.55)
-    g1, g2, gi = voronoi(N, 26, 24)
-    fract = np.clip((g2 - g1) * 30, 0, 1) ** 0.5
-    h = (big * 0.5 + mid * 0.35) * (0.4 + 0.6 * fract) - pores * 0.25
-    base = lerp([0.07, 0.065, 0.06], [0.19, 0.17, 0.155], norm(mid * 0.7 + big * 0.3))
-    ox = np.clip((noise(N, 1.6, 25, hi=40) - 0.6) * 4, 0, 1)
-    base = lerp(base, [0.30, 0.13, 0.07], ox * 0.5)  # oxidised patches
-    rough = 0.82 + 0.15 * mid
-    save('basalt', base, h, rough, 30)
+    f1, f2, idx = voronoi(N, 3000, 22)
+    size = np.random.default_rng(23).random(idx.max() + 1)[idx]
+    pores = np.clip(1 - f1 / (0.0015 + 0.0050 * size ** 3), 0, 1) ** 0.5 * np.clip((big - 0.35) * 4, 0, 1)  # gas bubbles
+    h = h - pores * 0.10
+    base = lerp([0.075, 0.07, 0.066], [0.19, 0.175, 0.16], norm(mid * 0.5 + big * 0.3 + tone * 0.2)) * (0.8 + 0.3 * grain[..., None])
+    ox = np.clip((noise(N, 1.6, 25, hi=60) - 0.58) * 4, 0, 1)
+    base = lerp(base, [0.27, 0.125, 0.075], ox * 0.3)  # oxidised patches
+    base = lerp(base, [0.03, 0.028, 0.026], np.maximum(crack, pores) * 0.6)
+    save('basalt', base, h, 0.82 + 0.15 * grain, 32)
 
 
 # ------------------------------------------------------------------ lava crust (pahoehoe rafts)
@@ -240,19 +266,25 @@ def lavacrust():
 
 # ------------------------------------------------------------------ scoria / volcanic gravel ground
 def scoria():
-    f1, f2, idx = voronoi(N, 2600, 30)
+    """Cinders: lumps of all sizes lying on finer grit, each one rounded, pitted and its own shade."""
     rr = np.random.default_rng(31)
-    vals = rr.random(idx.max() + 1)
-    pebble = np.clip((f2 - f1) * 160, 0, 1) ** 0.5 * (0.6 + 0.4 * vals[idx])
-    big = noise(N, 1.9, 32, hi=12)
-    fine = noise(N, 0.7, 33, hi=300)
-    h = pebble * 0.6 + big * 0.3 + fine * 0.1
-    tint = rr.random((idx.max() + 1, 1))
-    pal_a, pal_b = np.array([0.08, 0.06, 0.055]), np.array([0.32, 0.15, 0.09])
-    color = (pal_a * (1 - tint) + pal_b * tint)[idx] * (0.6 + 0.6 * pebble[..., None])
-    color = color * (0.8 + 0.3 * fine[..., None])
-    rough = 0.9 - 0.1 * pebble
-    save('scoria', color, h, rough, 22)
+    w1, w2 = noise(N, 1.1, 34, lo=14, hi=170) - 0.5, noise(N, 1.1, 35, lo=14, hi=170) - 0.5
+    yy, xx = np.mgrid[0:N, 0:N] / N
+    big, fine = noise(N, 1.9, 32, hi=12), noise(N, 0.55, 33, hi=420)
+    h = big * 0.22 + fine * 0.10
+    color = lerp([0.075, 0.06, 0.055], [0.20, 0.12, 0.09], fine)
+    for count, share, warpv, lift in ((9000, 0.9, 0.010, 0.10), (2600, 0.62, 0.016, 0.20), (520, 0.40, 0.030, 0.36), (90, 0.30, 0.050, 0.50)):
+        pts = rr.random((count, 2)); X, Y = (xx + w1 * warpv) % 1, (yy + w2 * warpv) % 1
+        d, i = cKDTree(pts, boxsize=1.0).query(np.stack([X.ravel(), Y.ravel()], 1), k=2)
+        i0 = i[:, 0].reshape(N, N); d0 = d[:, 0].reshape(N, N); gap = (d[:, 1] - d[:, 0]).reshape(N, N)
+        r = (rr.uniform(0.34, 0.62, count) / np.sqrt(count) * (rr.random(count) < share))[i0]
+        dome = np.sqrt(np.clip(1 - (d0 / np.maximum(r, 1e-6)) ** 2, 0, 1)) * np.clip(gap * np.sqrt(count) * 4, 0, 1) ** 0.5 * (r > 0)
+        top = big * 0.22 + lift * dome * (0.7 + 0.3 * rr.random(count)[i0]) + fine * 0.10
+        on = np.clip((top - h) * 30, 0, 1) * np.clip(dome * 6, 0, 1)
+        tint = lerp([0.085, 0.065, 0.058], [0.30, 0.145, 0.09] if count > 1000 else [0.20, 0.115, 0.085], rr.random(count)[i0] ** 1.6) * (0.55 + 0.45 * dome[..., None]) * (0.75 + 0.4 * fine[..., None])
+        color = color * (1 - on[..., None]) + tint * on[..., None]
+        h = np.maximum(h, top)
+    save('scoria', color * 1.3, h, 0.92 - 0.06 * fine, 26)
 
 
 # ------------------------------------------------------------------ asphalt
@@ -261,13 +293,15 @@ def asphalt():
     mid = noise(N, 1.2, 41, hi=60)
     big = noise(N, 2.0, 42, hi=8)
     f1, f2, idx = voronoi(N, 9000, 43)
+    wx, wy = noise(N, 1.7, 47, hi=90) - 0.5, noise(N, 1.7, 48, hi=90) - 0.5
     agg = np.clip(1 - f1 * 520, 0, 1) * (np.random.default_rng(44).random(idx.max() + 1)[idx] > 0.5)
     h = fine * 0.35 + agg * 0.5 + mid * 0.15
     color = lerp([0.055, 0.055, 0.06], [0.13, 0.13, 0.135], norm(fine * 0.6 + mid * 0.4))
     color = lerp(color, [0.32, 0.31, 0.30], agg * 0.6)
     wet = np.clip((big - 0.55) * 4, 0, 1)
     color = color * (1 - 0.35 * wet[..., None])
-    cracks = np.clip(1 - (lambda a, b: (b - a) * 300)(*voronoi(N, 14, 45)[:2]), 0, 1) * (noise(N, 1.5, 46, hi=20) > 0.6)
+    c1, c2, _ = voronoi(N, 9, 45)
+    cracks = np.clip(1 - warp(c2 - c1, wx, wy, 90) * 260, 0, 1) * np.clip((noise(N, 1.5, 46, hi=20) - 0.55) * 8, 0, 1)
     color = color * (1 - 0.5 * cracks[..., None])
     h = h - cracks * 0.4
     rough = np.clip(0.82 - 0.55 * wet + 0.08 * fine, 0.12, 1)
@@ -342,11 +376,12 @@ def brick():
 
 # ------------------------------------------------------------------ painted plaster
 def plaster():
-    fine = noise(N // 2, 0.9, 80, hi=200)
+    # the faint orange peel a roller leaves, on a wall that is not quite flat
+    fine = noise(N // 2, 1.3, 80, lo=6, hi=110)
     mid = noise(N // 2, 1.8, 81, hi=20)
-    h = fine * 0.6 + mid * 0.4
+    h = fine * 0.35 + mid * 0.65
     col = np.ones((N // 2, N // 2, 3)) * (0.86 + 0.08 * mid[..., None] + 0.04 * fine[..., None])
-    save('plaster', col, h, 0.8 + 0.1 * fine, 3)
+    save('plaster', col, h, 0.8 + 0.1 * fine, 2.4)
 
 
 # ------------------------------------------------------------------ wooden floor planks
@@ -397,15 +432,25 @@ def logs():
 
 # ------------------------------------------------------------------ tree bark
 def bark():
+    """Conifer bark: long plates running up the trunk (v), split by crooked furrows and flaking across."""
     n = N // 2
-    a = noise(n, 1.3, 110, aniso=(1.0, 0.12))
-    b = noise(n, 0.9, 111, aniso=(1.0, 0.25), hi=200)
-    ridges = np.clip(a * 1.6 - 0.35, 0, 1) ** 0.7
-    h = ridges * 0.75 + b * 0.25
-    col = lerp([0.12, 0.08, 0.06], [0.36, 0.27, 0.20], h)
-    lich = np.clip((noise(n, 1.6, 112, hi=40) - 0.65) * 4, 0, 1)
-    col = lerp(col, [0.38, 0.42, 0.33], lich * 0.4)
-    save('bark', col, h, 0.88 + 0.1 * b, 20)
+    wx, wy = noise(n, 1.6, 113, hi=40) - 0.5, noise(n, 1.6, 114, hi=40) - 0.5
+    r = np.random.default_rng(115)
+    pts = r.random((210, 2))
+    yy, xx = np.mgrid[0:n, 0:n] / n
+    # stretched sideways before the cells are looked up, so they come out three times as tall as wide
+    X, Y = ((xx + wx * 0.07) % 1) * 3, (yy + wy * 0.05) % 1
+    d, i = cKDTree(pts * [3, 1], boxsize=[3.0, 1.0]).query(np.stack([X.ravel(), Y.ravel()], 1), k=2)
+    gap = (d[:, 1] - d[:, 0]).reshape(n, n); idx = i[:, 0].reshape(n, n)
+    plate = np.clip(gap * 11, 0, 1) ** 0.6
+    grain = noise(n, 1.0, 110, aniso=(0.22, 1.0), hi=260)
+    flake = noise(n, 1.0, 111, aniso=(1.0, 0.5), hi=200)
+    tone = r.random(210)[idx]
+    h = plate * (0.55 + 0.2 * tone) + grain * 0.22 + flake * 0.10
+    col = lerp([0.085, 0.062, 0.05], [0.33, 0.255, 0.20], norm(plate * 0.6 + grain * 0.3 + tone * 0.25 + flake * 0.15))
+    lich = np.clip((noise(n, 1.4, 112, hi=60) - 0.64) * 6, 0, 1) * plate
+    col = lerp(col, [0.38, 0.41, 0.33], lich * 0.35)
+    save('bark', col * 1.26, h, 0.88 + 0.1 * flake, 18)
 
 
 # ------------------------------------------------------------------ woven fabric (upholstery, tinted in-game)
@@ -508,11 +553,11 @@ def marble():
 # ------------------------------------------------------------------ generic micro detail (applied to plain painted materials)
 def detail():
     n = N // 2
-    fine = noise(n, 0.8, 170, hi=220)
+    fine = noise(n, 1.1, 170, hi=160)
     mid = noise(n, 1.7, 171, hi=18)
-    h = fine * 0.7 + mid * 0.3
+    h = fine * 0.5 + mid * 0.5
     col = np.ones((n, n, 3)) * (0.9 + 0.1 * mid[..., None])
-    save('detail', col, h, 0.85 + 0.15 * fine, 3)
+    save('detail', col, h, 0.85 + 0.15 * fine, 1.4)
 
 
 # ------------------------------------------------------------------ evergreen branch cards (RGBA PNGs)

@@ -4,11 +4,11 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { N8AOPass } from 'n8ao';
+import { SoftBloomPass } from './bloom.js';
 
 // Quality: 'high' (AO + bloom + SMAA), 'medium' (MSAA + bloom), 'low' (no AO/bloom, lower resolution)
 const urlQ = new URLSearchParams(location.search).get('quality');
@@ -116,7 +116,7 @@ export class Pipeline {
     }
     c.addPass(new ShaderPass(RepairShader));
     if (q !== 'low' && this.opts.bloom > 0) {
-      this.bloom = new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), this.opts.bloom, this.opts.bloomRadius, this.opts.bloomThreshold);
+      this.bloom = new SoftBloomPass(w, h, this.opts.bloom, this.opts.bloomRadius, this.opts.bloomThreshold);
       c.addPass(this.bloom);
     }
     c.addPass(new OutputPass());

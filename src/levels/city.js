@@ -47,7 +47,7 @@ export default {
     B.config = {
       vision: 10, fog: ['#1c2238', 60, 900], fogDensity: 1 / 1300, far: 3600, sky: '#03050d', weather: 'snow', ambient: 0.55, moon: 1.2, moonColor: '#c4cfe8', moonDir: [-0.62, 0.5, 0.6],
       hemi: ['#5a6c9a', '#2a2016'], env: 1.2, exposure: 1.35,
-      skyOpts: { glow: '#ff9a55', glowAmt: 0.24, milky: 0.1, stars: 0.5, ground: '#3a3238' }, // city light pollution
+      skyOpts: { glow: '#ffbf8a', glowAmt: 0.17, milky: 0.1, stars: 0.5, ground: '#3a3238' }, // city light pollution
       ground: 'snow', killY: -20,
     };
 
@@ -68,7 +68,7 @@ export default {
     plane(IX0, ROAD_Z[0], IX1, ROAD_Z[1], road, 0.012);
     plane(AVE_X[0], IZ0, AVE_X[1], IZ1, road, 0.011);
     plane(-60, IZ0, 50, -4, plaza, 0.008);
-    plane(HOWE_X[0], IZ0, HOWE_X[1], ROAD_Z[0], road, 0.013);
+    plane(HOWE_X[0], IZ0, HOWE_X[1], ROAD_Z[0] + 0.5, road, 0.013); // laps over the cross street: butted together, the snow below shows through the joint
     for (const [x0, z0, x1, z1] of [[IX0, -4, HOWE_X[0], 0], [HOWE_X[1], -4, AVE_X[0], 0], [AVE_X[1], -4, IX1, 0], [IX0, 12, AVE_X[0], 16], [AVE_X[1], 12, IX1, 16],
       [AVE_X[0] - 4, IZ0, AVE_X[0], -4], [AVE_X[0] - 4, 16, AVE_X[0], IZ1], [AVE_X[1], IZ0, AVE_X[1] + 4, -4], [AVE_X[1], 16, AVE_X[1] + 4, IZ1],
       [HOWE_X[0] - 4, IZ0, HOWE_X[0], -4]]) {

@@ -24,24 +24,26 @@ const HALF_DROP = 1.55; // the ground on the south and east sides lies half a st
 // and a grass bank runs down beside the kitchens on the east
 function sunk(x, z) {
   const lx = x - CASTLE.x, lz = z - CASTLE.z;
-  const steps = lz > 17.4 && lz < 20.5 ? 1.9 : 0, w = 0.7 + steps + Math.max(0, lz - 22.6) * 0.8;
+  const w = 0.7 + Math.max(0, lz - 22.6) * 0.8;
   const south = sstep(4.75, 4.75 + w, lx), east = sstep(-15.2, -13.1, lx) * (1 - sstep(-9.0, -5.5, lz));
   return HALF_DROP * Math.max(south, east);
 }
 
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-// distance to the trail polyline and the trail's height at the nearest point
+// distance to the trail polyline and the trail's height there: that of the nearest leg, passing smoothly
+// into the height of the next leg up or down halfway between the two
 function trailInfo(x, z) {
-  let best = 1e9, bh = 0;
+  let best = 1e9, sum = 0, bh = 0;
   for (let i = 0; i < TRAIL.length - 1; i++) {
     const [ax, az, ah] = TRAIL[i], [bx, bz, bh2] = TRAIL[i + 1];
     const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz;
     const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / L2));
     const d = Math.hypot(x - ax - dx * t, z - az - dz * t);
-    if (d < best) { best = d; bh = ah + (bh2 - ah) * t; }
+    const w = Math.pow(0.2 + Math.max(0, d - TRAIL_HW), -3);
+    best = Math.min(best, d); sum += w; bh += w * (ah + (bh2 - ah) * t);
   }
-  return [best, bh];
+  return [best, bh / sum];
 }
 
 // the mountain without the trail cut into it
@@ -104,8 +106,9 @@ export default {
     const cSnow = new THREE.Color('#ffffff'), cShade = new THREE.Color('#d6e2f4');
     // the trail is trodden down to grey-brown packed snow and grit, so it reads clearly against the drifts
     const cTrail = new THREE.Color('#5a5048'), cEdge = new THREE.Color('#9a9088');
+    const snowTone = (x, z) => cSnow.clone().lerp(cShade, THREE.MathUtils.clamp(fbm(x * 0.03, z * 0.03, 3, 2) * 0.8 + 0.4, 0, 1) * 0.6);
     const colorFn = (x, z, h, sl) => {
-      const c = cSnow.clone().lerp(cShade, THREE.MathUtils.clamp(fbm(x * 0.03, z * 0.03, 3, 2) * 0.8 + 0.4, 0, 1) * 0.6);
+      const c = snowTone(x, z);
       const [d] = trailInfo(x, z);
       if (d < TRAIL_HW + 1.2 && Math.hypot(x - PLAT.x, z - PLAT.z) > PLAT.r - 6) {
         const wear = 1 - sstep(TRAIL_HW - 0.6, TRAIL_HW + 1.2, d + fbm(x * 0.5, z * 0.5, 2, 4) * 0.5);
@@ -113,11 +116,20 @@ export default {
       }
       return c;
     };
-    const terrM = surface('snow', { vertexColors: true, sparkle: 0, scale: 7, normal: 0.45, slope: { name: 'rock', range: [0.36, 0.45], tint: '#b0b0b8', scale: 6 } });
-    B.terrain(height, 170, 190, 0.9, colorFn, 0, 7, terrM);
+    const terrM = surface('snow', { vertexColors: true, sparkle: 0, scale: 7, normal: 0.45, path: true, slope: { name: 'rock', range: [0.36, 0.45], tint: '#b0b0b8', scale: 6 } });
+    {
+      const m = B.terrain(height, 170, 190, 0.5, (x, z) => snowTone(x, z), 0, 7, terrM), g = m.geometry, p = g.attributes.position, a = new Float32Array(p.count);
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i), z = p.getZ(i); // the trail ends where the forecourt begins
+        a[i] = Math.max(-3, Math.min(TRAIL_HW + 0.15 - trailInfo(x, z)[0], (Math.hypot(x - PLAT.x, z - PLAT.z) - PLAT.r + 9) * 0.25));
+      }
+      g.setAttribute('aPath', new THREE.BufferAttribute(a, 1));
+      B.animated.push(m); // keeps its trail attribute (not merged)
+    }
+    const farM = B.terrainInfo.material = surface('snow', { vertexColors: true, sparkle: 0, scale: 9, slope: { name: 'rock', range: [0.5, 0.6], tint: '#a8a8b0', scale: 18 } });
     // the wider massif all around, coarser (slightly sunk inside the play area so it never pokes through)
     {
-      const S = 1400, R = 7;
+      const S = 1400, R = 5;
       const geo = new THREE.PlaneGeometry(S, S, S / R, S / R);
       geo.rotateX(-Math.PI / 2);
       const p = geo.attributes.position, cols = new Float32Array(p.count * 3);
@@ -131,7 +143,7 @@ export default {
       }
       geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
       geo.computeVertexNormals();
-      const m = new THREE.Mesh(geo, surface('snow', { vertexColors: true, sparkle: 0, scale: 9, slope: { name: 'rock', range: [0.5, 0.6], tint: '#a8a8b0', scale: 18 } }));
+      const m = new THREE.Mesh(geo, farM);
       m.receiveShadow = true;
       B.scene.add(m);
     }
@@ -221,6 +233,7 @@ export default {
       const ball = new THREE.Mesh(new THREE.SphereGeometry(0.36, 20, 14), cope); ball.position.set(x, oy + 3.02, -10); ball.castShadow = true; B.scene.add(ball);
     }
     wall(12.5, -17, 0.55, 4.8, 2.0, oy - 1.6); wall(12.5, -10.6, 0.55, 2.2, 2.0, oy - 1.6);
+    B.box(12.5, oy - 2.4, -13.05, 0.64, 2.43, 2.9, cope, { occlude: false, surf: 'stone' });
     for (let i = 0; i < 6; i++) B.box(13.0 + i * 0.36, oy - 2.4, -13.05, 0.36, 2.4 - (i + 1) * 0.26, 2.6, cope, { occlude: false, surf: 'stone' });
     for (const [x, z] of [[-9.5, -11.6], [-13, -11.6], [-16.5, -11.6], [-20, -11.6]]) B.bush(x, z, 1.0, oy, '#20402a', false);
     for (const [x, z] of [[-4.6, -18.3], [2.6, -18.3], [-3, -7.6], [7, -7.6]]) B.lamp(x, z, 3.2, '#ffd08a', oy, 9);

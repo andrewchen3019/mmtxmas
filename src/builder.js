@@ -190,9 +190,9 @@ export class Builder {
     const colors = new Float32Array(pos.count * 3);
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i) + cx, z = pos.getZ(i) + cz;
-      const h = fn(x, z);
+      const h = this.terrainFn(x, z);
       pos.setXYZ(i, x, h, z);
-      const sl = Math.hypot(fn(x + 0.5, z) - h, fn(x, z + 0.5) - h) / 0.5;
+      const sl = colorFn.length > 3 ? Math.hypot(this.terrainFn(x + 0.5, z) - h, this.terrainFn(x, z + 0.5) - h) / 0.5 : 0; // only for those who ask
       const c = colorFn(x, z, h, sl);
       colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
     }

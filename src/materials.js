@@ -5,6 +5,8 @@
 // correctly scaled, seam-free textures without needing UVs. Options add a second texture on
 // steep slopes (terrain), a layer of snow on everything facing up, and sparkling snow glints.
 import * as THREE from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { fbm } from './noise.js';
 
 const base = import.meta.env.BASE_URL + 'textures/';
 const loader = new THREE.TextureLoader();
@@ -115,8 +117,14 @@ varying vec3 vTpNrm;
 #ifdef TP_OBJECT
 varying vec3 vTpAx; varying vec3 vTpAy; varying vec3 vTpAz;
 #endif
+#ifdef TP_PATH
+attribute float aPath; varying float vPath; // metres inside the edge of the trail
+#endif
 ` + TRACK_PARS;
 const VERT_MAIN = /* glsl */`
+#ifdef TP_PATH
+  vPath = aPath;
+#endif
 #ifdef TP_DRIFT
   vDrift = max(0.0, transformed.y);
   if (trkOn > 0.5) {
@@ -157,6 +165,9 @@ uniform float tpScale; uniform float tpNStr; uniform float tpVar;
 #ifdef TP_SLOPE
 uniform sampler2D tsC; uniform sampler2D tsN; uniform sampler2D tsO;
 uniform float tsScale; uniform float tsNStr; uniform vec2 tsRange; uniform vec3 tsTint;
+#endif
+#ifdef TP_PATH
+varying float vPath;
 #endif
 #ifdef TP_SNOW
 uniform sampler2D snC; uniform sampler2D snN; uniform sampler2D snO;
@@ -241,14 +252,40 @@ tpCol *= 1.0 + tpVar * (tpNoise(vTpPos * 0.23) + tpNoise(vTpPos * 0.71) * 0.5 - 
   float tpUp = tpUpN.y;
 #endif
 #ifdef TP_SLOPE
+float tpSteep = 0.0;
 {
   vec3 sCol, sN, sO;
   tpSample(tsC, tsN, tsO, vTpPos, tpGeoN, tsScale, tsNStr, sCol, sN, sO);
   #ifdef TP_OBJECT
     sN = tpToWorld * sN;
   #endif
-  float steep = 1.0 - smoothstep(tsRange.x, tsRange.y, tpUp + (tpNoise(vTpPos * 0.6) - 0.5) * 0.25);
+  // rock shows through in patches of every size, stretched down the fall line, and first where it stands proud
+  float lie = tpUp + (tpNoise(vTpPos * vec3(0.33, 0.2, 0.33)) - 0.5) * 0.13 + (tpNoise(vTpPos * vec3(1.4, 0.6, 1.4)) - 0.5) * 0.12 + (tpNoise(vTpPos * vec3(5.3, 2.4, 5.3)) - 0.5) * 0.11 + (tpNoise(vTpPos * vec3(19.0, 9.0, 19.0)) - 0.5) * 0.07 - (sO.b - 0.45) * 0.24;
+  float edge = (tsRange.y - tsRange.x) * 0.22 + min(fwidth(lie), 0.2) * 0.7;
+  float steep = 1.0 - smoothstep(-edge, edge, lie - (tsRange.x + tsRange.y) * 0.5);
+  #ifdef TP_PATH
+    steep *= smoothstep(1.2, -0.4, vPath);
+  #endif
+  tpSteep = steep;
   tpCol = mix(tpCol, sCol * tsTint, steep); tpWN = tpSafe(mix(tpWN, sN, steep), tpGeoN); tpOrm = mix(tpOrm, sO, steep);
+}
+#endif
+#ifdef TP_PATH
+{ // a trail: snow trodden hard and dirty, with grit and gravel showing where most feet have gone
+  vec3 q = vTpPos;
+  float n1 = tpNoise(q * 0.9), n2 = tpNoise(q * 3.7), n3 = tpNoise(q * 13.0), n4 = tpNoise(q * 41.0);
+  float in0 = vPath + (n1 - 0.5) * 0.9 + (n2 - 0.5) * 0.45 + (n3 - 0.5) * 0.18, soft = 0.07 + min(fwidth(in0), 0.6) * 0.6;
+  float on = smoothstep(-soft, soft, in0);
+  if (on > 0.0) {
+    vec3 gC, gN, gO; tpSample(tsC, tsN, tsO, q, tpGeoN, 1.7, tsNStr * 1.3, gC, gN, gO);
+    float grit = smoothstep(0.44, 0.62, n1 * 0.32 + n2 * 0.26 + n3 * 0.22 + n4 * 0.20 + smoothstep(0.3, 1.5, vPath) * 0.13 - (gO.b - 0.5) * 0.12);
+    vec3 packed = tpCol * mix(vec3(0.46, 0.45, 0.46), vec3(0.62, 0.65, 0.70), n2) * (0.82 + 0.3 * n4);
+    vec3 e = vec3(0.045, 0.0, 0.0); float h0 = tpNoise(q * 9.0); // lumps and heel marks
+    vec3 lump = vec3(h0 - tpNoise((q + e.xyy) * 9.0), 0.0, h0 - tpNoise((q + e.yyx) * 9.0)) * 1.1;
+    tpCol = mix(tpCol, mix(packed, gC * vec3(0.50, 0.44, 0.38), grit), on);
+    tpWN = tpSafe(mix(tpWN, normalize(mix(tpWN, gN, grit) + lump), on), tpGeoN);
+    tpOrm = mix(tpOrm, mix(vec3(0.95, 0.55 + 0.25 * n3, 0.5), gO, grit), on);
+  }
 }
 #endif
 float tpSnow = 0.0;
@@ -260,8 +297,12 @@ vec3 tpBare;
     wp = tpToWorld * vTpPos;
   #endif
   vec2 su = wp.xz / 3.2;
-  float drift = tpNoise(wp * 0.9) * 0.6 + tpNoise(wp * 3.1) * 0.4;
-  tpSnow = smoothstep(0.42, 0.62, tpUpN.y * snAmt + (drift - 0.5) * 0.35 + snAmt * 0.25 - 0.25 + tpOrm.b * 0.12);
+  // blown snow: long wisps across the wind that break up into ever finer patches, thickest in the hollows
+  vec3 wd = vec3(wp.x * 0.8 + wp.z * 0.6, wp.y, (wp.z * 0.8 - wp.x * 0.6) * 0.5);
+  float drift = tpNoise(wd * 0.8) * 0.42 + tpNoise(wd * 2.9) * 0.28 + tpNoise(wd * 8.7) * 0.18 + tpNoise(wd * 26.0) * 0.12;
+  float cover = tpUpN.y * snAmt + (drift - 0.5) * 0.5 + snAmt * 0.25 - 0.25 + (0.62 - tpOrm.b) * 0.16;
+  float melt = 0.035 + min(fwidth(cover), 0.2) * 0.7;
+  tpSnow = smoothstep(0.52 - melt, 0.52 + melt, cover);
   tpSnow *= step(0.15, tpUpN.y);
   vec3 sc = texture2D(snC, su).rgb;
   vec3 sn = texture2D(snN, su).xyz * 2.0 - 1.0;
@@ -285,7 +326,7 @@ if (trkOn > 0.5 && tpUpN.y > 0.35) {
     float loose = trkSoft;
   #endif
   #ifdef TP_SLOPE
-    loose *= 1.0 - smoothstep(0.3, 0.9, 1.0 - smoothstep(tsRange.x, tsRange.y, tpUp + (tpNoise(vTpPos * 0.6) - 0.5) * 0.25));
+    loose *= 1.0 - smoothstep(0.3, 0.9, tpSteep);
   #endif
   vec2 xz = vTpPos.xz;
   float wide = max(length(dFdx(xz)), length(dFdy(xz))) * 0.6, tn = trkNear(xz);
@@ -353,7 +394,8 @@ const FRAG_AO = /* glsl */`
     float sAmt = snSpark;
     float sMask = tpSnow;
   #endif
-  vec3 cell = floor(vTpPos * 55.0);
+  // the crystals get coarser with distance, so that they stay about a pixel wide instead of flickering between pixels
+  vec3 cell = floor(vTpPos * 55.0 / exp2(max(0.0, ceil(log2(max(length(fwidth(vTpPos)) * 60.0, 1e-4))))));
   float g = tpHash(cell);
   vec3 vdir = normalize(vViewPosition);
   float tw = fract(g * 91.7 + dot(vdir, vec3(23.1, 17.3, 31.7)) * 2.5);
@@ -385,6 +427,7 @@ const surfCache = new Map();
 
 /**
  * surface('rock', { color, scale, normal, roughness, metalness, slope: {name, scale, range:[a,b], tint},
+ *                   path: true (needs `slope`, and an attribute aPath: metres inside the edge of a trail),
  *                   snow: 0..1, sparkle, soft: 0..1 (takes footprints), object: bool, physical: {...MeshPhysicalMaterial params} })
  */
 export function surface(name, opts = {}) {
@@ -414,6 +457,7 @@ export function surface(name, opts = {}) {
     const sl = opts.slope;
     const T = setOf(sl.name);
     defines.TP_SLOPE = '';
+    if (opts.path) defines.TP_PATH = '';
     Object.assign(u, {
       tsC: { value: T.c }, tsN: { value: T.n }, tsO: { value: T.o },
       tsScale: { value: sl.scale ?? SURFACES[sl.name].scale },
@@ -660,24 +704,32 @@ export function lavaSprayMaterial() {
   });
 }
 
-// Lumpy natural rock geometry (noise-displaced sphere), cached variants.
+// Boulders: a ball cut by a dozen or so random planes, the way rock breaks, with the edges worn round and the
+// faces a little uneven. Smooth normals over a fine mesh, so no triangles show. Cached variants.
 const rockGeoCache = new Map();
 export function rockGeometry(variant = 0) {
   if (rockGeoCache.has(variant)) return rockGeoCache.get(variant);
-  const g = new THREE.IcosahedronGeometry(1, 4);
-  const p = g.attributes.position;
-  const v = new THREE.Vector3();
-  const s = variant * 13.7;
-  const n = (x, y, z) => Math.sin(x * 1.7 + s) * Math.sin(y * 2.3 + s * 0.5) * Math.sin(z * 1.9 + s * 0.3);
+  let seed = 911 + variant * 7919;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 5; i++) rnd();
+  const cuts = [];
+  for (let i = 0; i < 15; i++) { const y = rnd() * 2 - 1, a = rnd() * 6.283, q = Math.sqrt(1 - y * y); cuts.push([Math.cos(a) * q, y, Math.sin(a) * q, 0.66 + rnd() * 0.34]); }
+  const ball = new THREE.IcosahedronGeometry(1, 10); ball.deleteAttribute('uv'); ball.deleteAttribute('normal');
+  const g = mergeVertices(ball, 1e-4), p = g.attributes.position, v = new THREE.Vector3(), q = variant * 5.3;
+  const far = (x, y, z) => { // how far out the surface is in this direction
+    let sum = Math.exp(-20 * 1.1);
+    for (const [a, b, c, d] of cuts) { const k = x * a + y * b + z * c; if (k > 0.2) sum += Math.exp((-20 * d) / k); }
+    return -Math.log(sum) / 20 + (fbm(x * 1.6 + y * 0.9 + q, z * 1.6 - y * 1.1 + q, 3, 7) + fbm(x * 5 + y * 3.1 + q, z * 5 - y * 3.7, 4, 9) * 0.5) * 0.15;
+  };
   for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i);
-    let d = 1 + n(v.x * 1.3, v.y * 1.3, v.z * 1.3) * 0.28 + n(v.x * 3.1, v.y * 3.1, v.z * 3.1) * 0.12 + n(v.x * 7, v.y * 7, v.z * 7) * 0.04;
-    // flatten the bottom and make faceted planes like fractured stone
-    v.multiplyScalar(d);
-    if (v.y < -0.35) v.y = -0.35 + (v.y + 0.35) * 0.3;
-    p.setXYZ(i, v.x, v.y * 0.75, v.z);
+    v.fromBufferAttribute(p, i).normalize();
+    // below its widest part it goes straight down, so that on a slope no hollow shows under the downhill side
+    const h = Math.hypot(v.x, v.z), low = Math.max(0, -v.y);
+    if (low > 0 && h > 1e-4) { const w = far(v.x / h, 0, v.z / h) * (1 + 0.12 * low) * Math.min(1, (1 - low) * 5); v.set((v.x / h) * w, -low * 2.4, (v.z / h) * w); } else v.multiplyScalar(far(v.x, v.y, v.z));
+    p.setXYZ(i, v.x * 1.1, v.y * 0.85, v.z * 1.1);
   }
   g.computeVertexNormals();
+  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(p.count * 2), 2)); // merges with everything else
   rockGeoCache.set(variant, g);
   return g;
 }

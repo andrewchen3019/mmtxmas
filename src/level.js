@@ -684,6 +684,7 @@ export class Level {
     ui.setCrosshair(this.state === 'play' ? !!this.aim.bear : null);
     // debugging / screenshots: window.__cam = [px, py, pz, lx, ly, lz] pins the camera
     if (window.__cam) { this.camera.position.set(...window.__cam.slice(0, 3)); this.camera.lookAt(...window.__cam.slice(3, 6)); }
+    this.fitNear();
     this.weather.update(dt, this.camera.position);
     this.tracks.update(this.pos, dt);
     for (const a of this.B.animated) a.userData.update?.(this.time, dt);
@@ -1826,6 +1827,22 @@ export class Level {
     const mean = R.d.reduce((p, q) => p + q, 0) / 8;
     const tight = R.roof ? THREE.MathUtils.clamp((4.6 - mean) / 1.6, 0, 1) : 0;
     return { tight, cap: tight ? THREE.MathUtils.lerp(9, Math.max(2, mean * 1.05), Math.min(1, tight * 1.6)) : 9 };
+  }
+  // The depth buffer can only tell far things apart if nothing is drawn right in front of the lens, so the near
+  // plane is kept as far out as whatever is closest to the camera allows. Otherwise window frames, signs and
+  // road markings in the distance flicker through what they are fixed to.
+  fitNear() {
+    const cam = this.camera, p = cam.position, most = this.state === 'intro' ? 4 : 0.7;
+    let d = Math.min(most, p.y - this.ground(p.x, p.z), Math.max(0, p.distanceTo(this.pos) - 1.2));
+    for (const c of this.near(p.x - d, p.z - d, p.x + d, p.z + d)) {
+      const dy = Math.max(c.min.y - p.y, p.y - c.max.y, 0);
+      if (dy >= d) continue;
+      const q = closest(c, p.x, p.z, p.y);
+      d = Math.min(d, Math.hypot(dy, q.inside ? 0 : Math.hypot(q.x - p.x, q.z - p.z)));
+    }
+    const near = THREE.MathUtils.clamp(d * 0.45, 0.05, 1.5);
+    if (Math.abs(near / cam.near - 1) < 0.04) return;
+    cam.near = near; cam.updateProjectionMatrix();
   }
   updateCamera(dt) {
     const snap = !this.camCur, ease = (rate) => (snap ? 1 : 1 - Math.exp(-rate * dt));

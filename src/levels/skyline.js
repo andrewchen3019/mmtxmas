@@ -29,7 +29,8 @@ function patch(m, uniforms, vary, head, body, rough, emis, norm = '') {
   m.fog = false;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
-    const V = 'varying vec4 vA, vB, vC; varying vec2 vU; varying vec3 vP, vNw;';
+    // flat: the values are the same all over a face, and interpolating them would shake the random numbers drawn from them
+    const V = 'flat varying vec4 vA, vB, vC; varying vec2 vU; varying vec3 vP, vNw;';
     s.vertexShader = `attribute vec4 aA, aB, aC; attribute vec2 aU; ${V}\n${s.vertexShader}`
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvA = aA; vB = aB; vC = aC; vU = aU; vP = (modelMatrix * vec4(transformed, 1.0)).xyz; vNw = normal;');
     s.fragmentShader = `${V}\n${NOISE}${HAZE}${head}\n${s.fragmentShader}`
@@ -59,6 +60,30 @@ const facadeMaterial = (U) => patch(new THREE.MeshStandardMaterial(), U, 'skylin
       float a = h2(floor(vec2(q.x * 1.3, 1.0)) + id); c *= q.y < 0.7 + a * 1.1 ? 0.35 + 0.3 * a : 1.0;
     }
     return c / (1.0 + 0.03 * t * t);
+  }
+  uniform sampler2D signs;
+  // the same for a shop: goods on shelves at the back and along the sides, spotlights, and a display just inside the pane
+  vec3 shopRoom(vec2 p, vec2 size, vec3 d, float id) {
+    float D = 5.5;
+    vec3 k = vec3(((d.x > 0.0 ? size.x : 0.0) - p.x) / (abs(d.x) < 1e-3 ? 1e-3 : d.x), ((d.y > 0.0 ? size.y : 0.0) - p.y) / (abs(d.y) < 1e-3 ? 1e-3 : d.y), D / d.z);
+    float t = min(k.x, min(k.y, k.z)); vec3 q = vec3(p, 0.0) + d * t, c;
+    if (k.y <= min(k.x, k.z)) c = d.y > 0.0 ? vec3(0.55) + 3.0 * smoothstep(0.13, 0.08, length(fract(q.xz / vec2(size.x / 4.0, 1.4)) * vec2(size.x / 4.0, 1.4) - vec2(size.x / 8.0, 0.7))) : vec3(0.34, 0.27, 0.21) * (0.85 + 0.2 * h1(floor(q.x * 5.0) + id));
+    else {
+      vec2 b = vec2(k.z <= k.x ? q.x : q.z + 20.0, q.y), g = vec2(b.x / 0.24, b.y / 0.42); float r = h2(floor(g) + id), f = fract(g.y);
+      vec3 goods = 0.18 + 0.62 * vec3(h1(r * 91.0), h1(r * 47.0 + 2.0), h1(r * 23.0 + 5.0));
+      c = b.y > 2.35 ? vec3(0.62, 0.56, 0.48) : f < 0.12 ? vec3(0.30, 0.21, 0.14) : f < 0.35 + 0.5 * h1(r * 13.0) && abs(fract(g.x) - 0.5) < 0.42 ? goods : vec3(0.20, 0.17, 0.14);
+      c *= 0.75 + 0.5 * smoothstep(0.0, 2.3, b.y);
+    }
+    c /= 1.0 + 0.02 * t * t;
+    float z = 0.7 / d.z; vec3 e = vec3(p, 0.0) + d * z; // the display: boxes of different heights on a plinth, some with a figure on them
+    if (z < t) {
+      float w = size.x / 7.0, i = floor(e.x / w), h = h1(i * 3.0 + id), x = (fract(e.x / w) - 0.5) * w, top = 0.35 + 0.5 * h;
+      vec3 col = 0.15 + 0.6 * vec3(h1(h * 33.0), h1(h * 71.0), h1(h * 19.0));
+      if (e.y < top && abs(x) < 0.42 * w) c = mix(vec3(0.72, 0.68, 0.62), col, step(0.5, h)) * (0.6 + 0.5 * e.y);
+      else if (h > 0.45 && length(vec2(x / 0.17, (e.y - top - 0.32) / 0.34)) < 1.0) c = col * 0.8;
+      else if (h > 0.45 && length(vec2(x, e.y - top - 0.76)) < 0.11) c = vec3(0.62, 0.55, 0.48);
+    }
+    return c;
   }`, /* glsl */`
   float kind = floor(vB.x + 0.5), seed = vA.w; vec2 fw = fwidth(vU) + 1e-4;
   gRough = 0.85; gMetal = 0.0; gGlass = 0.0; gEmis = vec3(0.0);
@@ -111,7 +136,17 @@ const facadeMaterial = (U) => patch(new THREE.MeshStandardMaterial(), U, 'skylin
       float sw = max(3.6, W / max(1.0, floor(W / 5.5 + 0.5))), c = floor(vU.x / sw), hs = h2(vec2(c, seed)), sx = pulse(vU.x, sw, 0.3, sw - 0.3, fw.x);
       float win = sx * pulse(vU.y, 99.0, 0.55, 3.3, fw.y), sgn = sx * pulse(vU.y, 99.0, 3.55, 4.25, fw.y), open = step(0.35, hs);
       vec3 sc = 0.5 + 0.5 * cos(6.283 * (h1(hs * 9.0) + vec3(0.0, 0.33, 0.67)));
-      gEmis = win * open * mix(vec3(1.0, 0.72, 0.42), vec3(0.9, 0.95, 1.0), step(0.8, hs)) * (0.5 + 0.7 * vn(vU * vec2(1.7, 2.3))) * 0.9 + sgn * open * (sc * 0.9 + 0.05) * step(0.55, h1(hs * 5.0)) * (0.4 + 0.9 * step(0.45, vn(vU * vec2(5.0, 3.0) + hs * 40.0)));
+      vec3 light = mix(vec3(1.0, 0.76, 0.48), vec3(0.95, 0.97, 1.0), step(0.8, hs)), inside = vec3(0.42);
+      float close = 1.0 - smoothstep(0.05, 0.16, max(fw.x, fw.y));
+      if (close > 0.01) { vec3 V = normalize(vP - cameraPosition), N = normalize(vNw), S = normalize(cross(vec3(0, 1, 0), N)); inside = mix(inside, shopRoom(vec2(vU.x - c * sw, vU.y - 0.45), vec2(sw, 3.4), vec3(dot(V, S), V.y, max(0.05, -dot(V, N))), floor(hs * 997.0)), close); }
+      float post = near * max(1.0 - smoothstep(0.03, 0.05, abs(fract(vU.x / sw * 3.0 + 0.5) - 0.5) * sw / 3.0), 1.0 - smoothstep(0.03, 0.05, abs(vU.y - 2.75)));
+      win *= 1.0 - post;
+      // the name over the door, from the sheet of signs
+      vec2 sq = vec2((vU.x - c * sw - 0.3) / (sw - 0.6), (vU.y - 3.55) / 0.7); float asp = (sw - 0.6) / 0.7, row = floor(h1(hs * 57.0) * 16.0);
+      vec2 su = vec2(0.5 + (sq.x - 0.5) * asp / 8.0, (row + clamp(sq.y, 0.04, 0.96)) / 16.0);
+      float ink = abs(su.x - 0.5) < 0.495 ? textureLod(signs, su, clamp(log2(max(fw.x * 1024.0 / 5.6, fw.y * 64.0 / 0.7)), 0.0, 5.0)).r : 0.0;
+      float lit = step(0.45, h1(hs * 5.0));
+      gEmis = win * (open * light * inside * 1.15 + (1.0 - open) * vec3(0.006, 0.008, 0.013)) + sgn * open * (ink * mix(sc, vec3(1.0, 0.93, 0.8), 0.45) * 1.5 + lit * (1.0 - ink) * sc * 0.10);
       gGlass = win; base = mix(base, vec3(0.07), sgn);
     }
     base = mix(base, vec3(0.02, 0.028, 0.038), gGlass); gRough = mix(gRough, 0.07, gGlass); gMetal = mix(gMetal, 0.75, gGlass);
@@ -180,6 +215,18 @@ const groundMaterial = (U) => patch(new THREE.MeshStandardMaterial(), U, 'skylin
     normal = normalize(normal + (viewMatrix * vec4(vn(q) + vn(q * 2.7) - 1.0, 0.0, vn(q + 31.0) + vn(q * 2.7 + 17.0) - 1.0, 0.0)).xyz * k);
   }`);
 
+// the names over the shops: 16 of them, white on black, 8 times as wide as high
+let signSheet = null;
+function shopSigns() {
+  if (signSheet) return signSheet;
+  const c = document.createElement('canvas'); c.width = c.height = 1024;
+  const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 1024); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const fonts = ['600 40px Georgia, serif', '800 38px "Helvetica Neue", Arial, sans-serif', 'italic 600 42px Georgia, serif', '500 36px "Helvetica Neue", Arial, sans-serif'];
+  ['PAWS & CO.', 'CORNER DELI', 'The Honey Pot', 'BOOKS', 'NOODLE HOUSE', 'TOY BOX', 'Gingerbread Bakery', 'PHARMACY', 'FLOWERS', 'RECORDS', 'Antiques', 'ESPRESSO BAR', 'TAILOR', 'HARDWARE', 'Chocolatier', 'WINE & SPIRITS'].forEach((t, i) => { g.font = fonts[i % 4]; g.fillText(t, 512, 1024 - (i + 0.5) * 64 + 2, 960); });
+  signSheet = new THREE.CanvasTexture(c); signSheet.anisotropy = 4;
+  return signSheet;
+}
+
 // ------------------------------------------------------------------ geometry in chunks
 class Chunks {
   constructor(size) { this.size = size; this.map = new Map(); }
@@ -213,7 +260,7 @@ export class Skyline {
   constructor(B, haze) {
     this.B = B; this.r = rng(11); this.walls = new Chunks(190); this.floor = new Chunks(400); this.lights = []; this.cars = []; this.pools = [];
     const glow = new THREE.Color(haze.glow).multiplyScalar(haze.amount);
-    this.U = { hzCol: { value: new THREE.Color(haze.color) }, hzGlow: { value: glow }, hzDen: { value: haze.density }, hzT: { value: 0 } };
+    this.U = { hzCol: { value: new THREE.Color(haze.color) }, hzGlow: { value: glow }, hzDen: { value: haze.density }, hzT: { value: 0 }, signs: { value: shopSigns() } };
     this.seed = 1;
   }
 
@@ -505,7 +552,7 @@ export class Skyline {
       vertexShader: 'varying vec3 vP, vN; void main() { vP = position; vN = normal; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
       fragmentShader: `varying vec3 vP, vN; ${NOISE} uniform vec3 hzCol, hzGlow;
         void main() { vec3 N = normalize(vN); if (dot(N, vP) > 0.0) N = -N; float a = atan(vP.z, vP.x) * 260.0, n = vn(vec2(a, vP.y * 0.05)) * 0.6 + vn(vec2(a * 3.0, vP.y * 0.16)) * 0.4;
-          float snow = smoothstep(0.25, 0.65, n + vP.y / 700.0); vec3 c = mix(vec3(0.012, 0.016, 0.022), vec3(0.20, 0.23, 0.30), snow) * (0.35 + 0.9 * max(0.0, dot(N, normalize(vec3(-0.62, 0.5, 0.6)))));
+          float snow = smoothstep(0.25, 0.65, n + vP.y / 700.0); vec3 c = mix(vec3(0.012, 0.016, 0.022), vec3(0.13, 0.15, 0.20), snow) * (0.35 + 0.9 * max(0.0, dot(N, normalize(vec3(-0.62, 0.5, 0.6)))));
           vec3 d = normalize(vP - cameraPosition), h = hzCol + hzGlow * pow(1.0 - abs(d.y), 10.0);
           gl_FragColor = vec4(mix(c, h, 0.30 + 0.62 * exp(-max(vP.y, 0.0) / 110.0)), 1.0); }` }));
     m.frustumCulled = false; this.B.scene.add(m); (this.B.prebuilt ||= []).push(m);
