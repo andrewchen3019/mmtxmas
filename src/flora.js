@@ -148,3 +148,44 @@ export function makeShrub(r = 1, { variant = 0, snow = true, tint = '#e6f0dc', w
   }
   return g;
 }
+
+// A Christmas wreath, facing +z: fir sprays wound round a ring in the same direction, red berries, and a velvet bow
+let wreathGeo = null;
+export function makeWreath(R = 0.36, { snow = false } = {}) {
+  if (!wreathGeo) {
+    const rng = rand(4321), cards = [], berries = [], N = 170, m = new THREE.Matrix4(), at = new THREE.Vector3(), out = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3();
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * Math.PI * 2 + rng() * 0.1, b = (i * 2.4) % (Math.PI * 2), k = 0.13; // round the ring, and round its section
+      out.set(Math.cos(a) * Math.cos(b), Math.sin(a) * Math.cos(b), Math.sin(b));
+      at.set(Math.cos(a), Math.sin(a), 0).addScaledVector(out, k);
+      // each spray points along the ring and lifts off it a little
+      X.set(-Math.sin(a), Math.cos(a), 0).addScaledVector(out, 0.35 + rng() * 0.3).normalize(); Y.copy(out).addScaledVector(X, -out.dot(X)).normalize(); Y.applyAxisAngle(X, (rng() - 0.5) * 2.4); Z.crossVectors(X, Y);
+      const g = branchCard(0.46 + rng() * 0.2, 0.42, 0.12, rng); g.applyMatrix4(m.makeBasis(X, Y, Z).setPosition(at.addScaledVector(X, -0.15)));
+      const n = g.attributes.normal; for (let j = 0; j < n.count; j++) n.setXYZ(j, out.x, out.y, Math.max(0.25, out.z));
+      if (at.z > -0.14) cards.push(g);
+    }
+    for (let i = 0; i < 7; i++) for (let j = 0; j < 3; j++) { // sprigs of three
+      const a = i * 0.9 + 0.35 + rng() * 0.3, q = (j / 3) * 6.28 + i, g = new THREE.SphereGeometry(0.058 + rng() * 0.014, 12, 8);
+      if (Math.abs(a - 4.71) < 0.35) continue;
+      g.translate(Math.cos(a) * (1 + Math.cos(q) * 0.075), Math.sin(a) + Math.sin(q) * 0.075, 0.24 + j * 0.012); berries.push(g);
+    }
+    // the bow: two loops, two tails and a knot, of ribbon
+    const ribbon = (pts, w) => {
+      const c = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), n = 20, pos = [], idx = [], uv = [];
+      for (let i = 0; i <= n; i++) { const p = c.getPointAt(i / n), t = c.getTangentAt(i / n), s = new THREE.Vector3(0, 0, 1).cross(t).normalize().multiplyScalar(w / 2 * (pts.w ? 0.55 + 0.45 * Math.sin(Math.PI * i / n) : 0.5 + 0.5 * i / n)); s.z += w * 0.35; pos.push(p.x - s.x, p.y - s.y, p.z - s.z, p.x + s.x, p.y + s.y, p.z + s.z); uv.push(0, i / n, 1, i / n); if (i < n) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g.toNonIndexed();
+    };
+    const parts = [];
+    for (const s of [-1, 1]) {
+      const loop = [[0, -1, 0.3], [s * 0.22, -0.84, 0.4], [s * 0.46, -0.8, 0.36], [s * 0.5, -1.0, 0.3], [s * 0.3, -1.08, 0.33], [0, -1, 0.31]]; loop.w = 1;
+      parts.push(ribbon(loop, 0.17), ribbon([[0, -1, 0.3], [s * 0.1, -1.2, 0.36], [s * 0.2, -1.42, 0.3], [s * 0.24, -1.62, 0.33]], 0.2));
+    }
+    const knot = new THREE.SphereGeometry(0.085, 14, 10); knot.scale(1, 1.1, 0.8); knot.translate(0, -1, 0.34); parts.push(knot.toNonIndexed());
+    wreathGeo = { core: new THREE.TorusGeometry(1, 0.13, 8, 40), coreM: new THREE.MeshStandardMaterial({ color: '#0d1c0f', roughness: 1 }), green: mergeGeometries(cards.map((g) => g.toNonIndexed())), berries: mergeGeometries(berries), bow: mergeGeometries(parts),
+      berryM: new THREE.MeshPhysicalMaterial({ color: '#b3121b', roughness: 0.2, clearcoat: 1 }), bowM: new THREE.MeshPhysicalMaterial({ color: '#a8101a', sheen: 1, sheenColor: new THREE.Color('#ff6060'), roughness: 0.5, side: THREE.DoubleSide }) };
+  }
+  const g = new THREE.Group(), W = wreathGeo;
+  g.add(new THREE.Mesh(W.core, W.coreM), new THREE.Mesh(W.green, foliage(snow ? 'needles_snow' : 'needles', '#bfd8b8')), new THREE.Mesh(W.berries, W.berryM), new THREE.Mesh(W.bow, W.bowM));
+  g.scale.setScalar(R);
+  return g;
+}

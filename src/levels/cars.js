@@ -175,13 +175,15 @@ const paint = (color) => {
   if (!paints.has(color)) paints.set(color, new THREE.MeshPhysicalMaterial({ color, metalness: 0.45, roughness: 0.36, clearcoat: 1, clearcoatRoughness: 0.05 }));
   return paints.get(color);
 };
+const over = (n) => ({ polygonOffset: true, polygonOffsetFactor: -0.5 * n, polygonOffsetUnits: -4 * n });
 let looks = null;
 const look = () => (looks ||= {
-  glass: new THREE.MeshPhysicalMaterial({ color: '#0a0f15', metalness: 0.2, roughness: 0.05, clearcoat: 1 }),
-  black: mat('#0f1012', { roughness: 0.75 }), chrome: new THREE.MeshStandardMaterial({ color: '#b9bfc6', metalness: 0.9, roughness: 0.28 }),
-  head: new THREE.MeshPhysicalMaterial({ color: '#dfe6ee', roughness: 0.06, metalness: 0.45, clearcoat: 1 }),
-  tail: new THREE.MeshPhysicalMaterial({ color: '#7a0508', roughness: 0.15, clearcoat: 1, emissive: '#ff1010', emissiveIntensity: 0.35 }),
-  snow: surface('snow', { sparkle: 1 }),
+  // (glass, trim and snow lie a few millimetres off the paint: the offset keeps them on top of it from afar)
+  glass: new THREE.MeshPhysicalMaterial({ color: '#0a0f15', metalness: 0.2, roughness: 0.05, clearcoat: 1, ...over(1) }),
+  black: mat('#0f1012', { roughness: 0.75 }), chrome: new THREE.MeshStandardMaterial({ color: '#b9bfc6', metalness: 0.9, roughness: 0.28, ...over(2) }),
+  head: new THREE.MeshPhysicalMaterial({ color: '#dfe6ee', roughness: 0.06, metalness: 0.45, clearcoat: 1, ...over(2) }),
+  tail: new THREE.MeshPhysicalMaterial({ color: '#7a0508', roughness: 0.15, clearcoat: 1, emissive: '#ff1010', emissiveIntensity: 0.35, ...over(2) }),
+  snow: Object.assign(surface('snow', { sparkle: 1, variation: 0.17 }), over(3)),
 });
 
 // A parked car

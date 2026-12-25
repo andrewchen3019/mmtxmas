@@ -16,6 +16,7 @@ export function addElevator(B, o) {
   const W = (lx, lz) => [o.x + lx * ca + lz * sa, o.z - lx * sa + lz * ca];
   const steel = o.interior || new THREE.MeshPhysicalMaterial({ color: '#c9ccd0', metalness: 1, roughness: 0.28, clearcoat: 0.3 });
   const doorM = new THREE.MeshPhysicalMaterial({ color: '#b8bcc2', metalness: 1, roughness: 0.18 });
+  steel.userData.indoors = doorM.userData.indoors = true; // reflects a room, not the night sky
   const shaftM = o.shaft || surface('plaster', { color: '#b8b4ac' });
 
   // ---------------- cab
@@ -33,6 +34,7 @@ export function addElevator(B, o) {
   add(new THREE.BoxGeometry(w - 0.3, 0.04, 0.04), steel, 0, 0.95, -d / 2 + 0.1);
   add(new THREE.PlaneGeometry(w - 0.5, d - 0.5), glow('#fff4e0', 3), 0, H - 0.01, 0).rotation.x = Math.PI / 2;
   const mirror = add(new THREE.PlaneGeometry(w - 0.4, 1.3), new THREE.MeshPhysicalMaterial({ color: '#dde4ea', metalness: 1, roughness: 0.03 }), 0, 1.6, -d / 2 + 0.065);
+  mirror.material.userData.indoors = true;
   mirror.castShadow = false;
   const lamp = new THREE.PointLight('#fff1d8', 6, 5, 1.5); lamp.position.set(0, H - 0.3, 0); cab.add(lamp);
   // floor indicator above the door, inside

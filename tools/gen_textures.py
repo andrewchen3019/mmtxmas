@@ -381,7 +381,7 @@ def plaster():
     mid = noise(N // 2, 1.8, 81, hi=20)
     h = fine * 0.35 + mid * 0.65
     col = np.ones((N // 2, N // 2, 3)) * (0.86 + 0.08 * mid[..., None] + 0.04 * fine[..., None])
-    save('plaster', col, h, 0.8 + 0.1 * fine, 2.4)
+    save('plaster', col, h, 0.8 + 0.1 * fine, 2.4, ao=0.97 + 0.03 * h)
 
 
 # ------------------------------------------------------------------ wooden floor planks
@@ -557,7 +557,7 @@ def detail():
     mid = noise(n, 1.7, 171, hi=18)
     h = fine * 0.5 + mid * 0.5
     col = np.ones((n, n, 3)) * (0.9 + 0.1 * mid[..., None])
-    save('detail', col, h, 0.85 + 0.15 * fine, 1.4)
+    save('detail', col, h, 0.85 + 0.15 * fine, 1.4, ao=0.95 + 0.05 * h)
 
 
 # ------------------------------------------------------------------ evergreen branch cards (RGBA PNGs)

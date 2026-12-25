@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mat, glow, makeChristmasTree, makeSantaHat } from './models.js';
 import { surface } from './materials.js';
-import { makeShrub, makeConifer } from './flora.js';
+import { makeShrub, makeConifer, makeWreath } from './flora.js';
 import { obbCollider, cylCollider, rockCollider } from './collide.js';
 
 // Soft additive cone of light under a lamp: makes the light visible in the night haze.
@@ -236,13 +236,11 @@ export class Builder {
     add(new THREE.CylinderGeometry(0.06, 0.09, h - 0.5, 10), iron, 0, 0.5 + (h - 0.5) / 2, 0);
     add(new THREE.CylinderGeometry(0.12, 0.12, 0.08, 12), iron, 0, h - 0.05, 0);
     // lantern: glowing frosted glass under a little roof
-    const glass = new THREE.MeshStandardMaterial({ color: '#fff3d6', emissive: color, emissiveIntensity: 5, roughness: 0.2 });
+    const glass = (this.lampGlass ||= {})[color] ||= new THREE.MeshStandardMaterial({ color: '#fff3d6', emissive: color, emissiveIntensity: 5, roughness: 0.2 });
     add(new THREE.CylinderGeometry(0.17, 0.12, 0.42, 6), glass, 0, h + 0.2, 0);
     add(new THREE.ConeGeometry(0.27, 0.22, 6), iron, 0, h + 0.52, 0);
     add(new THREE.SphereGeometry(0.04, 8, 6), iron, 0, h + 0.66, 0);
-    const wreath = add(new THREE.TorusGeometry(0.24, 0.08, 8, 18), surface('bark', { object: true, color: '#3f6b35', scale: 0.1 }), 0, h * 0.68, 0.1);
-    wreath.castShadow = false;
-    add(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshPhysicalMaterial({ color: '#b71c1c', sheen: 1, sheenColor: new THREE.Color('#ff7070'), roughness: 0.6 }), 0, h * 0.68 + 0.24, 0.15);
+    const w = makeWreath(0.24, { snow: this.snowy !== false }); w.position.set(x, yy + h * 0.68, z + 0.09); this.scene.add(w);
     const beam = lightBeam(color, h, 2.4);
     beam.position.set(x, yy + h / 2, z);
     this.scene.add(beam);

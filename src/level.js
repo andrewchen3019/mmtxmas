@@ -13,6 +13,8 @@ import { ColliderGrid, obbCollider, touches, pushOut, rayCollider, closest, topU
 import { Tracks, FOOT } from './tracks.js';
 import { Burn } from './burn.js';
 import { RESIDENTS } from './residents.js';
+import { Shade } from './shade.js';
+import { roomLight } from './intro.js';
 import { makePlush, animateResident, thinPlush, plushReady } from './plush.js';
 import { BearTalk } from './bearTalk.js';
 import { JOLLY, HEALTH, Coins, potionLook, Bolts, makeJollyBlaster, strike } from './jolly.js';
@@ -56,7 +58,7 @@ function makeHealthBar() {
 
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-const _dir = new THREE.Vector3();
+const _dir = new THREE.Vector3(), _mx = new THREE.Vector3(), _my = new THREE.Vector3();
 const FAN = [0.05, 0.1, 0.16, 0.23, 0.31, 0.4, 0.5, 0.62, 0.76, 0.92, 1.1, 1.3, 1.5]; // radians either side of the view the camera checks for walls
 
 const CONTROLS = [['W A S D', 'Move'], ['Mouse', 'Look (click to lock, Esc to free)'], ['Click / F', 'Fire the Jolly Blaster'], ['Shift', 'Sneak, hide in bushes'], ['Space', 'Jump'],
@@ -112,6 +114,8 @@ export class Level {
     s.add(this.moon, this.moon.target);
 
     this.addApron(B);
+    // polished things deep inside a building mirror a lit room instead of the sky
+    s.traverse((o) => { const m = o.material; if (m?.userData?.indoors && !m.envMap) { m.envMap = roomLight(this.renderer); m.envMapIntensity = 0.32; } });
     this.initLightPool();
     mergeStatic(s, [...B.animated, ...(B.prebuilt || []), this.sky]); // prebuilt: already batched in chunks
 
@@ -353,15 +357,42 @@ export class Level {
       for (const s of this.lightSpecs) s.cost = s.pos.distanceToSquared(p) - s.src.distance * s.src.distance * 0.3 + (this.def.lightCost?.(s.pos, p) || 0);
       this.lightSpecs.sort((a, b) => (a.cost === b.cost ? 0 : a.cost - b.cost));
     }
+    // Each light of the pool stays with its lamp. One that is no longer among the nearest fades out before it is
+    // handed to another, so nothing in the distance is seen switching on or off (unless Fergs has just been put down
+    // somewhere else, or a wall now stands between them).
+    const n = this.lightPool.length, want = this.lightSpecs.slice(0, n).filter((s) => s.cost !== Infinity);
+    const jump = !this.poolAt || this.poolAt.distanceToSquared(this.pos) > 25; (this.poolAt ||= new THREE.Vector3()).copy(this.pos);
+    const slots = (this.poolSlots ||= this.lightPool.map(() => ({ s: null, k: 0 })));
+    for (const o of slots) {
+      const stays = o.s && want.includes(o.s);
+      o.k = stays ? Math.min(1, o.k + dt * 3) : jump || o.s?.cost === Infinity ? 0 : Math.max(0, o.k - dt * 4);
+      if (!o.k && !stays) o.s = null;
+    }
+    const waiting = want.filter((s) => !slots.some((o) => o.s === s));
+    for (const o of slots) if (!o.s && waiting.length) { o.s = waiting.shift(); o.k = jump ? 1 : 0; }
     this.lightPool.forEach((l, i) => {
-      const s = this.lightSpecs[i];
-      if (!s || s.cost === Infinity) { l.intensity = 0; return; }
+      const { s, k } = slots[i];
+      if (!s) { l.intensity = 0; return; }
       l.position.copy(s.pos);
       l.color.copy(s.src.color);
-      l.intensity = s.src.intensity;
+      l.intensity = s.src.intensity * k * k * (3 - 2 * k);
       l.distance = s.src.distance;
       l.decay = s.src.decay;
     });
+  }
+
+  // the soft shadows under everybody near the camera (shade.js)
+  updateShade(dt) {
+    const S = (this.shade ||= new Shade(this)), u = this.pipeline.repair.uniforms, f = this.fergs;
+    if (f.visible) S.add(f, f.position, 0.23, P.height, Math.min(f.position.y + 0.02, this.supportAt(f.position.x, f.position.z, f.position.y, 0.05)));
+    for (const b of this.bears) {
+      const m = b.mesh; if (!m.visible || m.position.distanceToSquared(this.camera.position) > 45 * 45) continue;
+      const down = b.hp <= 0;
+      S.add(b, m.position, down ? 0.5 : 0.36, down ? 0.6 : BEAR.height, Math.min(m.position.y + 0.02, this.supportAt(m.position.x, m.position.z, m.position.y, 0.05)));
+    }
+    const r = this.resident;
+    if (r?.mesh.visible) S.add(r, r.mesh.position, Math.min(0.75, r.height * 0.3), r.height, r.pos.y);
+    S.update(dt, u);
   }
 
   // ------------------------------------------------------------ world queries
@@ -694,12 +725,15 @@ export class Level {
       this.tree.userData.light.intensity = 5 + Math.sin(this.time * 6) * 1.5;
     }
     this.updateLightPool(dt);
+    this.updateShade(dt);
     // keep the shadow camera centred on Fergs, texel-snapped so shadows don't shimmer
     const snap = 68 / 4096;
     const fc = this.state === 'intro' && this.introFocus && this.introT < this.intro.dur ? this.introFocus : this.pos;
-    const cx = Math.round(fc.x / snap) * snap, cz = Math.round(fc.z / snap) * snap;
-    this.moon.target.position.set(cx, fc.y, cz);
-    this.moon.position.set(cx, fc.y, cz).addScaledVector(this.moonDir, 90);
+    // (snapped along the axes of the shadow map itself, which is tilted like the moonlight)
+    const mz = this.moonDir, mx = _mx.set(mz.z, 0, -mz.x).normalize(), my = _my.crossVectors(mz, mx), at = this.moon.target.position;
+    const a = Math.round(fc.dot(mx) / snap) * snap, b = Math.round(fc.dot(my) / snap) * snap, c = fc.dot(mz);
+    at.set(0, 0, 0).addScaledVector(mx, a).addScaledVector(my, b).addScaledVector(mz, c);
+    this.moon.position.copy(at).addScaledVector(mz, 90);
     this.sky.userData.update(this.time);
     this.def.sound?.(this, dt);
     this.hear();

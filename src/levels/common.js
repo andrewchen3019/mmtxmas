@@ -1,7 +1,8 @@
 // Props shared between levels.
 import * as THREE from 'three';
 import { mat, glow, makePresent, makeSantaHat } from '../models.js';
-import { surface, foliage } from '../materials.js';
+import { surface } from '../materials.js';
+import { makeWreath } from '../flora.js';
 
 // ---------------------------------------------------------------- materials used by props
 export const M = {
@@ -340,26 +341,7 @@ export function ceilingLight(B, x, z, y, color = '#ffe0b2', intensity = 4, dist 
   B.scene.add(l);
 }
 export function wreath(B, x, y, z, rotY = 0) {
-  const g = new THREE.Group();
-  const card = foliage('needles', '#bfd8b8');
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2;
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.26), card);
-    p.position.set(Math.cos(a) * 0.36, Math.sin(a) * 0.36, (i % 2) * 0.04);
-    p.rotation.z = a + Math.PI / 2;
-    g.add(p);
-  }
-  const berryM = new THREE.MeshPhysicalMaterial({ color: '#b3121b', roughness: 0.2, clearcoat: 1 });
-  for (let i = 0; i < 10; i++) {
-    const a = i * 0.63 + 0.3;
-    const b = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), berryM);
-    b.position.set(Math.cos(a) * 0.36, Math.sin(a) * 0.36, 0.08);
-    g.add(b);
-  }
-  const bow = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.035, 8, 16), new THREE.MeshPhysicalMaterial({ color: '#a8101a', sheen: 1, sheenColor: new THREE.Color('#ff6060'), roughness: 0.5 }));
-  bow.scale.set(1.6, 1, 0.6);
-  bow.position.set(0, -0.38, 0.08);
-  g.add(bow);
+  const g = makeWreath(0.36);
   g.position.set(x, y, z);
   g.rotation.y = rotY;
   B.scene.add(g);

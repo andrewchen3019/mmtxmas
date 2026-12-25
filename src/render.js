@@ -9,6 +9,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { N8AOPass } from 'n8ao';
 import { SoftBloomPass } from './bloom.js';
+import { SHADE_GLSL, shadeUniforms } from './shade.js';
 
 // Quality: 'high' (AO + bloom + SMAA), 'medium' (MSAA + bloom), 'low' (no AO/bloom, lower resolution)
 const urlQ = new URLSearchParams(location.search).get('quality');
@@ -58,11 +59,13 @@ const GradeShader = {
 // Repairs invalid (NaN / infinite) and absurdly bright pixels before bloom, whose wide blur would
 // otherwise turn a single bad pixel into a black block that flashes across the screen.
 // The exponent bits are tested directly because some drivers optimise isnan() away.
+// The same pass lays the soft shadows of the characters on the ground (shade.js).
 const RepairShader = {
-  uniforms: { tDiffuse: { value: null } },
+  uniforms: { tDiffuse: { value: null }, ...shadeUniforms() },
   vertexShader: /* glsl */`void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */`
     uniform highp sampler2D tDiffuse;
+${SHADE_GLSL}
     bool bad(vec3 c) { return any(equal(floatBitsToUint(c) & uvec3(0x7f800000u), uvec3(0x7f800000u))); }
     void main() {
       ivec2 p = ivec2(gl_FragCoord.xy), top = textureSize(tDiffuse, 0) - 1;
@@ -75,7 +78,7 @@ const RepairShader = {
         }
         c = sum / max(n, 1.0);
       }
-      gl_FragColor = vec4(clamp(c, 0.0, 500.0), 1.0);
+      gl_FragColor = vec4(clamp(c, 0.0, 500.0) * groundShade(p, vec2(top + 1)), 1.0);
     }`,
 };
 
@@ -97,7 +100,7 @@ export class Pipeline {
     r.setPixelRatio(Math.min(devicePixelRatio, q === 'low' ? 1 : q === 'medium' ? 1.5 : 2));
     const size = r.getDrawingBufferSize(new THREE.Vector2());
     const w = size.x, h = size.y;
-    const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: q === 'medium' ? 4 : 0 });
+    const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: q === 'medium' ? 4 : 0, depthTexture: q === 'high' && this.opts.ao > 0 ? null : new THREE.DepthTexture(w, h, THREE.UnsignedIntType) });
     const c = new EffectComposer(r, rt);
     c.setPixelRatio(1);
     c.setSize(w, h);
@@ -114,7 +117,8 @@ export class Pipeline {
     } else {
       c.addPass(new RenderPass(this.scene, this.camera));
     }
-    c.addPass(new ShaderPass(RepairShader));
+    this.repair = new ShaderPass(RepairShader);
+    c.addPass(this.repair);
     if (q !== 'low' && this.opts.bloom > 0) {
       this.bloom = new SoftBloomPass(w, h, this.opts.bloom, this.opts.bloomRadius, this.opts.bloomThreshold);
       c.addPass(this.bloom);
@@ -146,6 +150,12 @@ export class Pipeline {
     this.time += dt;
     this.renderer.toneMappingExposure = this.opts.exposure;
     this.grade.uniforms.time.value = this.time;
+    const u = this.repair.uniforms;
+    if (u.shN.value) {
+      this.camera.updateMatrixWorld();
+      u.shInv.value.multiplyMatrices(this.camera.matrixWorld, this.camera.projectionMatrixInverse);
+      u.tDepth.value = (this.aoPass ? this.aoPass.beautyRenderTarget : this.composer.readBuffer).depthTexture;
+    }
     this.composer.render(dt);
   }
 

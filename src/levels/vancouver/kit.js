@@ -11,15 +11,22 @@ import { hash, frameMetal, railMetal, clearGlass, walnut, concrete } from './geo
 let fernGeos = null;
 function fern(i) {
   if (!fernGeos) fernGeos = [0, 1, 2].map((v) => {
-    const pos = [], n = 15 + v * 3, P = (a, t, L, w) => { const r = Math.sin(t * 1.75) * L * 0.8, h = (Math.sin(t * 2.5) * 0.75 + t * 0.05) * L; return [Math.cos(a) * r - Math.sin(a) * w, h, Math.sin(a) * r + Math.cos(a) * w]; };
+    // each frond arches out and droops at the tip, carrying some thirty pairs of narrow leaflets that hang a little from the rib
+    const pos = [], nrm = [], n = 17 + v * 3, N = new THREE.Vector3(), A = new THREE.Vector3(), Q = new THREE.Vector3();
+    const tri = (a, b, c) => { pos.push(...a, ...b, ...c); N.crossVectors(A.fromArray(b).sub(Q.fromArray(a)), Q.fromArray(c).sub(new THREE.Vector3(...a))).normalize(); if (N.y < 0) N.negate(); N.y += 0.5; N.normalize(); for (let k = 0; k < 3; k++) nrm.push(N.x, N.y, N.z); };
     for (let f = 0; f < n; f++) {
-      const a = f / n * 6.283 + hash(f, v) * 0.5, L = 0.65 + hash(f, v, 2) * 0.5, K = 15;
+      const a = f / n * 6.283 + (hash(f, v) - 0.5) * 0.7, L = 0.62 + hash(f, v, 2) * 0.55, K = 30, lift = 0.5 + hash(f, v, 5) * 0.6, twist = (hash(f, v, 7) - 0.5) * 0.7, ca = Math.cos(a), sa = Math.sin(a);
+      const P = (t, w, d = 0) => { const r = Math.sin(t * 1.62) * L * 0.86, h = (Math.sin(t * 2.45) * 0.72 * lift + t * 0.12) * L - d, b = a + twist * t * t; return [Math.cos(b) * r - Math.sin(b) * w, h, Math.sin(b) * r + Math.cos(b) * w]; };
+      for (let k = 0; k < 9; k++) { const t = k / 9, u = (k + 1) / 9, r = 0.006 * (1 - t) + 0.0012; tri(P(t, -r), P(t, r), P(u, r)); tri(P(t, -r), P(u, r), P(u, -r)); } // the rib
       for (let k = 0; k < K; k++) {
-        const t = 0.06 + k / K * 0.94, t1 = t + 0.72 / K, w = 0.15 * L * Math.sin(Math.PI * Math.pow(1 - k / K, 0.8)) + 0.008;
-        for (const s of [-1, 1]) pos.push(...P(a, t, L, 0), ...P(a, t1, L, 0), ...P(a, t1 + 0.02, L, s * w));
+        const t = 0.13 + k / K * 0.87, len = 0.17 * L * Math.pow(Math.sin(Math.PI * Math.pow(1 - k / K * 0.97, 0.72)), 0.75) + 0.006, w = 0.42 / K, sag = len * 0.28;
+        for (const s of [-1, 1]) { // a leaflet: broadest near the rib, bowed towards the tip of the frond
+          const m0 = P(t - w * 0.25, s * len * 0.42, sag * 0.2), m1 = P(t + w * 1.25, s * len * 0.42, sag * 0.2), e = P(Math.min(1, t + w * 1.9), s * len, sag);
+          tri(P(t, 0), m0, m1); tri(m0, e, m1);
+        }
       }
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); return g;
   });
   return fernGeos[i % 3];
 }
@@ -251,7 +258,7 @@ export class Kit {
   vanityU(v, u0, u1, s = -1) {
     const mb = surface('marble', { color: '#f4f2ee', scale: 1.5, physical: { clearcoat: 0.7, clearcoatRoughness: 0.1 } });
     this.box(mb, u0, Math.min(v, v + s * 0.55), 0.45, u1, Math.max(v, v + s * 0.55), 0.86, { surf: 'stone' });
-    this.G.box(new THREE.MeshStandardMaterial({ color: '#c6d2d6', metalness: 1, roughness: 0.04, envMapIntensity: 0.8 }), u0, Math.min(v, v + s * 0.02), this.y + 1.05, u1, Math.max(v, v + s * 0.02), this.y + 2.15);
+    this.G.box(new THREE.MeshStandardMaterial({ color: '#c6d2d6', metalness: 1, roughness: 0.04, userData: { indoors: true } }), u0, Math.min(v, v + s * 0.02), this.y + 1.05, u1, Math.max(v, v + s * 0.02), this.y + 2.15);
     this.ledStrip(u0, v + s * 0.05 - 0.01, u1, v + s * 0.05 + 0.01, 2.17, '#fff0da', 4);
     for (const t of [0.28, 0.72]) this.mesh(new THREE.CylinderGeometry(0.2, 0.15, 0.1, 28), new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.25 }), u0 + (u1 - u0) * t, v + s * 0.28, 0.91);
   }
@@ -321,6 +328,6 @@ export class Kit {
       while (x < a + (e - a) * fill) { const t = 0.022 + hash(x * 31, j) * 0.03, hh = 0.2 + hash(x * 17, k) * 0.11; const [p, q] = f(0.2 + hash(x * 7, j) * 0.06, 0.035); this.G.box(cols[Math.floor(hash(x * 13, j, k) * 7)], x, p, h, x + t, q, h + hh, { skip: 'b' }); x += t + 0.002; }
     }
   }
-  plant(u, v, r = 0.45) { this.mesh(new THREE.CylinderGeometry(0.3, 0.22, 0.45, 24), concrete('#5c5b59'), u, v, 0.225); for (let k = 0; k < 2; k++) this.mesh(fern(k + Math.floor(u)), fernM(k + Math.floor(v)), u, v, 0.42, { ry: k + u, s: [r * 1.7, r * (2.1 + k * 0.7), r * 1.7] }); this.B.cyl(this.X(u), this.Z(v), 0.32, this.y, this.y + 1.1, false, 'leaves'); }
+  plant(u, v, r = 0.45) { this.mesh(new THREE.CylinderGeometry(0.3, 0.22, 0.45, 24), concrete('#5c5b59'), u, v, 0.225); this.mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.02, 24), mat('#1d1510', { roughness: 1 }), u, v, 0.45); for (let k = 0; k < 2; k++) this.mesh(fern(k + Math.floor(u)), fernM(k + Math.floor(v)), u, v, 0.42, { ry: k + u, s: [r * 1.7, r * (2.1 + k * 0.7), r * 1.7] }); this.B.cyl(this.X(u), this.Z(v), 0.32, this.y, this.y + 1.1, false, 'leaves'); }
 }
 export { blackM, stoneTop, linen };

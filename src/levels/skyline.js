@@ -70,7 +70,7 @@ const facadeMaterial = (U) => patch(new THREE.MeshStandardMaterial(), U, 'skylin
     if (k.y <= min(k.x, k.z)) c = d.y > 0.0 ? vec3(0.55) + 3.0 * smoothstep(0.13, 0.08, length(fract(q.xz / vec2(size.x / 4.0, 1.4)) * vec2(size.x / 4.0, 1.4) - vec2(size.x / 8.0, 0.7))) : vec3(0.34, 0.27, 0.21) * (0.85 + 0.2 * h1(floor(q.x * 5.0) + id));
     else {
       vec2 b = vec2(k.z <= k.x ? q.x : q.z + 20.0, q.y), g = vec2(b.x / 0.24, b.y / 0.42); float r = h2(floor(g) + id), f = fract(g.y);
-      vec3 goods = 0.18 + 0.62 * vec3(h1(r * 91.0), h1(r * 47.0 + 2.0), h1(r * 23.0 + 5.0));
+      vec3 goods = 0.04 + 0.46 * pow(vec3(h1(r * 91.0), h1(r * 47.0 + 2.0), h1(r * 23.0 + 5.0)) * vec3(1.0, 0.85, 0.7), vec3(1.7));
       c = b.y > 2.35 ? vec3(0.62, 0.56, 0.48) : f < 0.12 ? vec3(0.30, 0.21, 0.14) : f < 0.35 + 0.5 * h1(r * 13.0) && abs(fract(g.x) - 0.5) < 0.42 ? goods : vec3(0.20, 0.17, 0.14);
       c *= 0.75 + 0.5 * smoothstep(0.0, 2.3, b.y);
     }
@@ -78,7 +78,7 @@ const facadeMaterial = (U) => patch(new THREE.MeshStandardMaterial(), U, 'skylin
     float z = 0.7 / d.z; vec3 e = vec3(p, 0.0) + d * z; // the display: boxes of different heights on a plinth, some with a figure on them
     if (z < t) {
       float w = size.x / 7.0, i = floor(e.x / w), h = h1(i * 3.0 + id), x = (fract(e.x / w) - 0.5) * w, top = 0.35 + 0.5 * h;
-      vec3 col = 0.15 + 0.6 * vec3(h1(h * 33.0), h1(h * 71.0), h1(h * 19.0));
+      vec3 col = 0.03 + 0.42 * pow(vec3(h1(h * 33.0), h1(h * 71.0) * 0.8, h1(h * 19.0) * 0.8), vec3(1.6)); col = mix(vec3(dot(col, vec3(0.34))), col, 0.45);
       if (e.y < top && abs(x) < 0.42 * w) c = mix(vec3(0.72, 0.68, 0.62), col, step(0.5, h)) * (0.6 + 0.5 * e.y);
       else if (h > 0.45 && length(vec2(x / 0.17, (e.y - top - 0.32) / 0.34)) < 1.0) c = col * 0.8;
       else if (h > 0.45 && length(vec2(x, e.y - top - 0.76)) < 0.11) c = vec3(0.62, 0.55, 0.48);
@@ -135,8 +135,9 @@ const facadeMaterial = (U) => patch(new THREE.MeshStandardMaterial(), U, 'skylin
     if (shop > 0.5) {
       float sw = max(3.6, W / max(1.0, floor(W / 5.5 + 0.5))), c = floor(vU.x / sw), hs = h2(vec2(c, seed)), sx = pulse(vU.x, sw, 0.3, sw - 0.3, fw.x);
       float win = sx * pulse(vU.y, 99.0, 0.55, 3.3, fw.y), sgn = sx * pulse(vU.y, 99.0, 3.55, 4.25, fw.y), open = step(0.35, hs);
-      vec3 sc = 0.5 + 0.5 * cos(6.283 * (h1(hs * 9.0) + vec3(0.0, 0.33, 0.67)));
-      vec3 light = mix(vec3(1.0, 0.76, 0.48), vec3(0.95, 0.97, 1.0), step(0.8, hs)), inside = vec3(0.42);
+      float pc = floor(h1(hs * 9.0) * 6.0); // the painted board: bottle green, burgundy, navy, black, teal or cream
+      vec3 sc = pc < 1.0 ? vec3(0.02, 0.09, 0.045) : pc < 2.0 ? vec3(0.17, 0.02, 0.028) : pc < 3.0 ? vec3(0.022, 0.04, 0.13) : pc < 4.0 ? vec3(0.02) : pc < 5.0 ? vec3(0.016, 0.055, 0.065) : vec3(0.42, 0.35, 0.24);
+      vec3 light = mix(vec3(1.0, 0.76, 0.48), vec3(0.95, 0.97, 1.0), step(0.8, hs)), inside = vec3(0.19, 0.17, 0.145);
       float close = 1.0 - smoothstep(0.05, 0.16, max(fw.x, fw.y));
       if (close > 0.01) { vec3 V = normalize(vP - cameraPosition), N = normalize(vNw), S = normalize(cross(vec3(0, 1, 0), N)); inside = mix(inside, shopRoom(vec2(vU.x - c * sw, vU.y - 0.45), vec2(sw, 3.4), vec3(dot(V, S), V.y, max(0.05, -dot(V, N))), floor(hs * 997.0)), close); }
       float post = near * max(1.0 - smoothstep(0.03, 0.05, abs(fract(vU.x / sw * 3.0 + 0.5) - 0.5) * sw / 3.0), 1.0 - smoothstep(0.03, 0.05, abs(vU.y - 2.75)));
@@ -146,8 +147,8 @@ const facadeMaterial = (U) => patch(new THREE.MeshStandardMaterial(), U, 'skylin
       vec2 su = vec2(0.5 + (sq.x - 0.5) * asp / 8.0, (row + clamp(sq.y, 0.04, 0.96)) / 16.0);
       float ink = abs(su.x - 0.5) < 0.495 ? textureLod(signs, su, clamp(log2(max(fw.x * 1024.0 / 5.6, fw.y * 64.0 / 0.7)), 0.0, 5.0)).r : 0.0;
       float lit = step(0.45, h1(hs * 5.0));
-      gEmis = win * (open * light * inside * 1.15 + (1.0 - open) * vec3(0.006, 0.008, 0.013)) + sgn * open * (ink * mix(sc, vec3(1.0, 0.93, 0.8), 0.45) * 1.5 + lit * (1.0 - ink) * sc * 0.10);
-      gGlass = win; base = mix(base, vec3(0.07), sgn);
+      gEmis = win * (open * light * inside * 0.95 + (1.0 - open) * vec3(0.006, 0.008, 0.013)) + sgn * open * (ink * (pc > 4.5 ? vec3(0.0) : vec3(1.0, 0.86, 0.62) * (0.35 + 0.75 * lit)) + (1.0 - ink) * sc * (0.12 + 0.55 * lit));
+      gGlass = win; base = mix(base, sc * (1.0 - ink * step(4.5, pc)), sgn);
     }
     base = mix(base, vec3(0.02, 0.028, 0.038), gGlass); gRough = mix(gRough, 0.07, gGlass); gMetal = mix(gMetal, 0.75, gGlass);
     gEmis += base * (1.0 - gGlass) * (street + sky);

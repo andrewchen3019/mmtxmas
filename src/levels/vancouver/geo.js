@@ -220,6 +220,13 @@ export const roomGlass = (o = {}) => once('room' + JSON.stringify(o), () => {
         float rh(float n) { return fract(sin(n * 91.345 + 3.7) * 47453.5453); }
         float rbox(vec2 p, vec2 lo, vec2 hi) { vec2 s = step(lo, p) * step(p, hi); return s.x * s.y; }
         float rFrame;
+        // goods on shelves, up to a little above head height
+        vec3 goodsAt(vec2 b, float s, vec3 wall) {
+          if (b.y > 2.25) return wall;
+          vec2 g = vec2(b.x / 0.21, b.y / 0.44), i = floor(g), f = fract(g); float h = rh(i.x * 1.7 + i.y * 31.0 + s), row = rh(floor(i.x / 5.0) * 3.1 + i.y * 7.0 + s);
+          vec3 c = 0.05 + 0.5 * pow(vec3(rh(row * 91.0), rh(row * 47.0) * 0.9, rh(row * 23.0) * 0.8), vec3(1.5)) * (0.7 + 0.5 * h);
+          return f.y < 0.10 ? vec3(0.42, 0.40, 0.36) : f.y < 0.42 + 0.4 * row && abs(f.x - 0.5) < 0.43 ? c * (0.75 + 0.35 * f.y) : vec3(0.13, 0.12, 0.11);
+        }
         vec3 roomLight(vec2 st, vec3 V, vec3 N, vec4 w) {
           float W = w.x, H = w.y, s = floor(w.z), lit = w.w;
           vec3 T = normalize(cross(vec3(0.0, 1.0, 0.0), N));
@@ -245,7 +252,9 @@ export const roomGlass = (o = {}) => once('room' + JSON.stringify(o), () => {
             if (r3 < 0.45) { // framed picture
               vec2 c = vec2(W * (0.3 + 0.4 * r4), 1.6);
               float f = rbox(b, c - vec2(0.62, 0.42), c + vec2(0.62, 0.42));
-              vec3 art = 0.25 + 0.6 * vec3(rh(floor(b.x * 5.0) + s), rh(floor(b.y * 6.0) + s * 2.0), rh(floor((b.x + b.y) * 4.0) + s * 3.0));
+              vec2 a = b - c + vec2(r5 - 0.5, r6 - 0.5) * 1.6; // an abstract: broad brush strokes in two or three related colours
+              float k = sin(a.x * (2.0 + 5.0 * r5) + sin(a.y * 4.0 + s) * 1.3) * 0.5 + 0.5, k2 = smoothstep(0.42, 0.5, fract(a.y * (0.8 + r6) + a.x * (r4 - 0.5) + 0.2 * sin(a.x * 5.0)));
+              vec3 art = mix(mix(vec3(0.60, 0.54, 0.44), vec3(0.10, 0.17, 0.24), k), r6 < 0.5 ? vec3(0.50, 0.17, 0.08) : vec3(0.16, 0.25, 0.17), k2 * 0.85);
               col = mix(col, vec3(0.05), f); col = mix(col, art, rbox(b, c - vec2(0.57, 0.37), c + vec2(0.57, 0.37)));
             } else if (r3 < 0.75) { // kitchen: dark cabinets with a glowing splashback
               col = mix(col, r4 < 0.5 ? vec3(0.09) : vec3(0.75), max(rbox(b, vec2(0.0, 0.0), vec2(W, 0.92)), rbox(b, vec2(0.0, 1.5), vec2(W, 2.25))));
@@ -257,6 +266,8 @@ export const roomGlass = (o = {}) => once('room' + JSON.stringify(o), () => {
               col = mix(col, fract(c.y) > 0.86 || fract(c.y) < 0.12 ? vec3(0.16, 0.10, 0.06) : bc, bk);
             }
           } else col = wall * 0.86;
+          // a shop: shelves of goods all round
+          if (uShop > 0.5 && t != tt.y) col = goodsAt(vec2(t == tt.z ? q.x : q.z + 31.0, q.y), s, col);
           // light pooling round the ceiling fittings, corners darker
           float fall = 1.0 / (0.55 + 0.16 * dot(q - vec3(W * 0.5, H - 0.2, D * 0.5), q - vec3(W * 0.5, H - 0.2, D * 0.5)));
           float ao = smoothstep(0.0, 0.5, min(q.x, W - q.x)) * 0.25 + 0.75;
@@ -264,7 +275,12 @@ export const roomGlass = (o = {}) => once('room' + JSON.stringify(o), () => {
           vec3 L = col * fall * ao * warm;
           // furniture on a plane part-way back
           float zf = D * 0.55; vec3 f = p + d * (zf / d.z);
-          if (zf / d.z < t) {
+          if (uShop > 0.5) { // islands of shelving, with a way between them
+            for (int i = 0; i < 2; i++) {
+              float z = i == 0 ? D * 0.62 : D * 0.32; vec3 g = p + d * (z / d.z);
+              if (z / d.z < t && g.y < 1.32 && abs(fract(g.x / W + (i == 0 ? 0.5 : 0.25 + 0.5 * r4)) - 0.5) < 0.30) L = goodsAt(g.xy + float(i) * 9.0 * vec2(1.0, 0.0), s + 5.0, vec3(0.5)) * warm * (0.75 + 0.35 * g.y);
+            }
+          } else if (zf / d.z < t) {
             vec2 b = f.xy; float cx = W * (0.25 + 0.5 * r4);
             float so = max(rbox(b, vec2(cx - 0.95, 0.12), vec2(cx + 0.95, 0.5)), rbox(b, vec2(cx - 0.95, 0.3), vec2(cx + 0.95, 0.82)));
             vec3 sc = r6 < 0.4 ? vec3(0.30, 0.29, 0.27) : r6 < 0.7 ? vec3(0.13, 0.17, 0.22) : vec3(0.36, 0.17, 0.11);
