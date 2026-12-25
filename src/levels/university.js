@@ -82,7 +82,7 @@ export default {
     B.config = {
       vision: 11, fog: ['#1c2233', 30, 300], fogDensity: 1 / 330, sky: '#04060d', weather: 'snow', ambient: 0.45, moon: 1.0,
       hemi: ['#5d6f99', '#2a2a22'], env: 1.3, exposure: 1.35,
-      skyOpts: { glow: '#d08850', glowAmt: 0.2, milky: 0.4, stars: 0.6 },
+      skyOpts: { glow: '#b09a86', glowAmt: 0.13, milky: 0.4, stars: 0.6 },
       ground: 'snow', floorSurface: 'tile',
     };
 

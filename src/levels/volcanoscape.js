@@ -106,8 +106,8 @@ export function smoke(B, vents, moonDir) {
       void main() {
         float k = fract(aVent.w + time * aShape.w);
         float h = pow(k, 0.85) * aShape.x, a = aSeed.x * 6.283 + k * 2.0;
-        float size = mix(aShape.y, aShape.z, pow(k, 0.8)) * (0.75 + 0.5 * aSeed.y);
-        vec3 p = aVent.xyz + vec3(aLook.x * k * k + cos(a) * size * 0.42, h, aLook.x * 0.35 * k * k + sin(a) * size * 0.42);
+        float size = mix(aShape.y, aShape.z, pow(k, 0.8)) * (0.55 + 0.8 * aSeed.y * aSeed.y + 0.25 * aSeed.x);
+        vec3 p = aVent.xyz + vec3(aLook.x * k * k + cos(a) * size * (0.15 + 0.6 * aSeed.z), h, aLook.x * 0.35 * k * k + sin(a) * size * (0.15 + 0.6 * aSeed.z));
         vec4 c = viewMatrix * vec4(p, 1.0);
         vNear = smoothstep(size * 0.3, size * 1.4, -c.z);   // no wall of smoke when the camera is inside a puff
         c.xy += position.xy * size;
@@ -121,10 +121,10 @@ export function smoke(B, vents, moonDir) {
       float bill(vec2 p) { return texture2D(noiseT, p, 1.2).r * 0.86 + texture2D(noiseT, p * 2.3 + 0.3, 1.0).r * 0.14; }
       void main() {
         float s = sin(vRot + vSeed.x * 6.28), c = cos(vRot + vSeed.x * 6.28);
-        vec2 q = mat2(c, s, -s, c) * vQ, uv = q * 0.085 + vSeed.xy * 7.0 + vec2(0.0, vK * 0.25);
-        float n = bill(uv), r = length(vQ) + (0.5 - n) * 0.8;
-        float a = (1.0 - smoothstep(0.2, 0.95, r)) * 0.62;
-        a *= 1.0 - smoothstep(0.82, 1.0, length(vQ));
+        vec2 q = mat2(c, s, -s, c) * vQ, uv = q * 0.115 + vSeed.xy * 7.0 + vec2(0.0, vK * 0.25);
+        float n = bill(uv), r = length(vQ) + (0.5 - n) * 1.5 + (0.5 - texture2D(noiseT, uv * 5.3 + 0.6, 0.5).r) * 0.34 * length(vQ);
+        float a = (1.0 - smoothstep(0.15, 0.92, r)) * 0.55;
+        a *= 1.0 - smoothstep(0.55, 1.0, length(vQ));
         a *= smoothstep(0.0, 0.07, vK) * pow(1.0 - vK, 0.9) * vLook.w * vNear;
         if (a < 0.004) discard;
         // lumpy sphere normal
@@ -135,7 +135,9 @@ export function smoke(B, vents, moonDir) {
         float below = clamp(-dot(N, vUp) * 0.55 + 0.45, 0.0, 1.0);
         vec3 alb = mix(vec3(0.62, 0.64, 0.68), vec3(0.2, 0.185, 0.18), vLook.y) * (0.62 + 0.55 * n);
         vec3 col = alb * (vec3(0.10, 0.12, 0.17) + vec3(0.50, 0.56, 0.72) * lit);
-        col += (alb * 0.6 + 0.1) * vec3(1.0, 0.26, 0.05) * vLook.z * (0.3 + 0.75 * below) * exp(-vK * 7.0) * (0.55 + 0.6 * n);
+        // lit from the crater: dull red smoke, deeper in the folds, and no moonlight reaches it there
+        float hot = vLook.z * exp(-vK * 11.0) * (0.25 + 0.8 * below) * (0.25 + 1.1 * n);
+        col = col * (1.0 - 0.75 * min(1.0, hot)) + (alb * 0.55 + 0.05) * mix(vec3(0.75, 0.10, 0.02), vec3(1.0, 0.34, 0.07), min(1.0, hot)) * hot;
         gl_FragColor = vec4(col, a);
       }`,
   });

@@ -2,6 +2,7 @@
 // shut: its doorway is a `gate`, solid to them alone while it stands open (see `collide` in level.js).
 import * as THREE from 'three';
 import { audio } from '../audio.js';
+import { onObject } from '../materials.js';
 import { touches } from '../collide.js';
 
 // `leaves`: each hung at `at` [x, z], reaching `w` along its own +x: turned to `shut` when closed and by `swing`
@@ -10,6 +11,7 @@ export function addDoor(B, { leaves, y, h, name, glass = false, route = false, b
   const block = (q, a, occlude) => { B.oblock(q.at[0] + Math.cos(a) * q.w / 2, q.at[1] - Math.sin(a) * q.w / 2, q.w, 0.08, a, y - 0.05, y + h, occlude, 'wood'); return B.colliders.at(-1); };
   const parts = leaves.map((q, i) => {
     const g = new THREE.Group(); build(g, i);
+    g.traverse((o) => { if (o.isMesh && !Array.isArray(o.material)) o.material = onObject(o.material); });
     g.position.set(q.at[0], y, q.at[1]); g.rotation.y = q.shut;
     const closed = block(q, q.shut, !glass), ajar = block(q, q.shut + q.swing, false);
     ajar.off = ajar.ajar = true;

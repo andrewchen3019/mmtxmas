@@ -209,7 +209,7 @@ export function bed(B, x, z, rotY = 0, color = '#3949ab') {
   place(B, g, x, z, rotY, 1.6, 2.2, 0.6);
 }
 // dorm furniture in light oak: a twin bed with a slatted headboard, a desk with its chair, a television on a low cabinet
-const lightOak = () => surface('planks', { color: new THREE.Color(4.2, 3.6, 2.4), scale: 1.4, roughness: 0.8 });
+const lightOak = () => surface('oakgrain', { color: '#dcb482', scale: 1.0, roughness: 0.85, variation: 0.08 });
 const rail = (g, m, w, h, d, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; };
 export function twinBed(B, x, z, rotY = 0, color = '#24446e') {
   const g = new THREE.Group(), w = lightOak(), soft = (a, b, c, r, col, y, pz) => { const o = new THREE.Mesh(roundedBox(a, b, c, r), M.fabric(col)); o.position.set(0, y, pz); g.add(o); return o; };

@@ -3,6 +3,7 @@
 // gables and doorways follow the photograph of houses E and F from the clock tower lawn. The first
 // two floors of houses E and F can be walked through, with the third-floor corridor above.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import surveyed from './craven.json';
 import { audio } from '../../audio.js';
 import { addDoor as hangDoor } from '../doors.js';
@@ -298,9 +299,9 @@ function gateway(B, T) {
 // ================================================================ inside houses E and F
 let M_ = null;
 const inner = () => (M_ ||= {
-  white: mat('#efece2', { roughness: 0.9 }), brick: surface('ybrick', { color: '#ead9a8', scale: 0.95, variation: 0.12 }), ceil: mat('#f4f3ee', { roughness: 0.95 }),
+  white: mat('#efece2', { roughness: 0.9 }), brick: surface('ybrick', { color: '#ecdfbe', scale: 0.95, variation: 0.12 }), ceil: mat('#f4f3ee', { roughness: 0.95 }),
   terrazzo: surface('marble', { color: '#d6d0c6', scale: 0.6, physical: { clearcoat: 0.7, clearcoatRoughness: 0.15 } }), tile: surface('marble', { color: '#b9c6c8', scale: 1.4 }),
-  step: surface('marble', { color: '#6a6a6a', scale: 1 }), door: mat('#a97a48', { roughness: 0.55 }), frame: mat('#4a4d50', { roughness: 0.5 }),
+  step: surface('marble', { color: '#6a6a6a', scale: 1 }), door: surface('oakgrain', { color: '#cda67c', scale: 1.0, object: true, variation: 0, physical: { clearcoat: 0.25, clearcoatRoughness: 0.4 } }), frame: mat('#4a4d50', { roughness: 0.5 }),
   boards: surface('oakfloor', { color: '#f0dcc0' }), pane: new THREE.MeshStandardMaterial({ color: '#cfe6ea', transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0.2, depthWrite: false, side: THREE.DoubleSide }), frost: new THREE.MeshStandardMaterial({ color: '#f2f8fa', transparent: true, opacity: 0.6, roughness: 0.8, depthWrite: false, side: THREE.DoubleSide }),
   blue: mat('#1f6f8f', { roughness: 0.6 }), strip: glow('#f4faff', 3), night: new THREE.MeshStandardMaterial({ color: '#141c2c', roughness: 0.12, metalness: 0.4 }), steel: mat('#9aa0a4', { roughness: 0.35, metalness: 0.7 }),
 });
@@ -424,7 +425,18 @@ function doorways(B, T, f, box) {
 // ---------------------------------------------------------------- doors that open
 const addDoor = (B, { at, shut, swing, w, ...o }) => hangDoor(B, { leaves: [{ at: [at[0], at[2]], shut, swing, w }], ...o });
 const slabMesh = (g, mt, x0, x1, y0, y1, d) => { const o = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, d), mt); o.position.set((x0 + x1) / 2, (y0 + y1) / 2, 0); o.castShadow = !mt.transparent; o.receiveShadow = true; g.add(o); };
-function leaf(g, w, mt) { slabMesh(g, mt, 0, w, 0.01, 2.1, 0.045); slabMesh(g, inner().steel, w - 0.19, w - 0.06, 1.0, 1.04, 0.16); slabMesh(g, inner().steel, w - 0.1, w - 0.05, 0.92, 1.12, 0.06); }
+function leaf(g, w, mt) { slabMesh(g, mt, 0, w, 0.01, 2.1, 0.045); for (const s of [-1, 1]) g.add(leverHandle(inner().steel, w - 0.075, 1.02, 0.0225, s)); }
+// a lever on its round plate, on side s of a leaf whose hinge is at x 0
+let leverGeo = null;
+function leverHandle(mt, x, y, z, s) {
+  if (!leverGeo) {
+    const plate = new THREE.CylinderGeometry(0.027, 0.028, 0.009, 24).rotateX(Math.PI / 2).translate(0, 0, 0.0045), key = new THREE.CylinderGeometry(0.02, 0.021, 0.008, 20).rotateX(Math.PI / 2).translate(0, -0.085, 0.004);
+    const path = new THREE.CatmullRomCurve3([[0, 0, 0], [0, 0, 0.035], [-0.006, 0, 0.05], [-0.03, 0, 0.055], [-0.115, -0.003, 0.05]].map((p) => new THREE.Vector3(...p)), false, 'centripetal');
+    const bar = new THREE.TubeGeometry(path, 20, 0.0095, 10), end = new THREE.SphereGeometry(0.0095, 10, 8).translate(-0.115, -0.003, 0.05);
+    leverGeo = mergeGeometries([plate, key, bar, end]);
+  }
+  const o = new THREE.Mesh(leverGeo, mt); o.position.set(x, y, z * s); if (s < 0) o.scale.z = -1; o.castShadow = o.receiveShadow = true; return o;
+}
 // A common room's front: panes from floor to ceiling in dark steel, with a glass door
 function glazing(B, T, box, { x0, x1, door }) {
   const m = inner(), y = FLOOR[1], z = CZ[1], r = 0.5, top = 2.55, o = { occlude: false };

@@ -386,28 +386,52 @@ def plaster():
 
 # ------------------------------------------------------------------ wooden floor planks
 def planks():
-    boards = 8
+    """Sawn boards with flowing grain, cathedral figure and a few knots, the joints far apart."""
+    boards, r = 8, np.random.default_rng(90)
     yy, xx = np.mgrid[0:N, 0:N] / N
     bi = np.floor(yy * boards).astype(int)
-    rr = np.random.default_rng(90)
-    offs = rr.random(boards)
-    seg = ((xx + offs[bi]) % 1.0)
-    joint_pos = rr.uniform(0.35, 0.65, boards)
-    piece = (seg > joint_pos[bi]).astype(int) + bi * 2
-    lu = np.where(seg > joint_pos[bi], (seg - joint_pos[bi]) / (1 - joint_pos[bi]), seg / joint_pos[bi])
     vloc = (yy * boards) % 1
-    tone = rr.random(boards * 2)[piece]
-    grainn = noise(N, 1.0, 91, aniso=(0.06, 1.0))
-    ring = norm(np.sin((vloc * 3 + grainn * 6 + rr.random(boards * 2)[piece] * 9) * 2 * np.pi * 1.3))
-    fine = noise(N, 0.6, 92, aniso=(0.15, 1.0), hi=500)
-    gap = np.clip(np.minimum(vloc, 1 - vloc) * boards * N / boards * 0.0 + np.minimum(vloc, 1 - vloc) * 90, 0, 1)
-    jgap = np.clip(np.minimum(lu, 1 - lu) * 260, 0, 1)
-    gaps = gap * jgap
-    col = lerp([0.30, 0.17, 0.08], [0.55, 0.36, 0.19], norm(tone * 0.5 + ring * 0.3 + fine * 0.2))
-    col = col * (0.35 + 0.65 * gaps[..., None])
-    h = gaps * 0.7 + ring * 0.1 + fine * 0.2
-    rough = 0.42 + 0.2 * fine
-    save('planks', col, h, rough, 10)
+    offs, cut = r.random(boards), r.uniform(0.35, 0.65, boards)
+    seg = (xx + offs[bi]) % 1.0
+    second = seg > cut[bi]
+    piece = second.astype(int) + bi * 2
+    along = np.where(second, np.minimum(seg - cut[bi], 1 - seg), np.minimum(seg, cut[bi] - seg)) * N  # px to the end of the board
+    across = np.minimum(vloc, 1 - vloc) * N / boards
+    n2, P = boards * 2, piece
+    tone, hue, phase = r.random(n2), r.random(n2), r.random(n2) * 40
+    heart, tight = r.uniform(-0.6, 1.6, n2), r.uniform(5, 11, n2)
+    wav = noise(N, 1.7, 91, aniso=(3.0, 0.55)) - 0.5   # slow wander of the grain along the board
+    wav2 = noise(N, 1.5, 93, aniso=(6.0, 0.8)) - 0.5
+    u = (vloc - heart[P]) + wav * 1.0 + wav2 * 0.16
+    dark = np.zeros((N, N))
+    for k in range(9):  # knots: the grain parts round them
+        q = r.integers(n2)
+        b, kx, kv = q // 2, r.random(), r.uniform(0.25, 0.75)
+        dx = (xx - kx + 0.5) % 1.0 - 0.5
+        dv = (yy * boards - b - kv)
+        d = np.sqrt((dx * boards * 0.55) ** 2 + dv ** 2)
+        m = bi == b
+        u = u + np.where(m, 0.16 * np.sign(dv) * np.exp(-(d / 0.24) ** 2), 0)
+        dark = np.maximum(dark, np.where(m, np.clip(1.25 - d / 0.075, 0, 1), 0))
+    ph = np.abs(u) * tight[P] + phase[P]
+    saw = ph % 1.0
+    late = np.where(saw < 0.82, (saw / 0.82) ** 2.6, 1 - (saw - 0.82) / 0.18)  # growth rings: slowly darkening, then a sharp edge
+    fibre = noise(N, 0.35, 92, aniso=(14.0, 1.0), hi=420)
+    fibre = norm(np.clip((fibre - fibre.mean()) / (fibre.std() + 1e-9), -2.4, 2.4))
+    pores = np.clip((noise(N, 0.2, 94, aniso=(20.0, 1.0)) - 0.66) * 7, 0, 1)
+    gap = np.clip((across - 0.8) / 2.2, 0, 1) * np.clip((along - 0.6) / 2.0, 0, 1)
+    bevel = np.clip(across / 7, 0, 1) * np.clip(along / 6, 0, 1)
+    col = lerp([0.60, 0.40, 0.225], [0.33, 0.185, 0.085], np.clip(late * 0.62 + fibre * 0.36 - 0.06, 0, 1))
+    col = col * (0.80 + 0.36 * tone[P])[..., None] * lerp([1.04, 0.98, 0.92], [0.96, 1.0, 1.06], hue[P])
+    col = col * (1 - 0.35 * pores[..., None])
+    col = lerp(col, np.array([0.15, 0.075, 0.035]) * np.ones_like(col), dark * 0.85)
+    col = col * (0.16 + 0.84 * gap[..., None]) * (0.86 + 0.14 * bevel[..., None])
+    # the tints in the game were chosen for this average colour (linear)
+    lin = np.clip(col, 0, 1) ** 2.2
+    col = np.clip(lin * (np.array([0.150, 0.056, 0.0145]) / lin.mean((0, 1))), 0, 1) ** (1 / 2.2)
+    h = gap * 0.55 + np.sqrt(bevel) * 0.25 + (1 - late) * 0.05 + fibre * 0.07 - pores * 0.05
+    rough = 0.50 + 0.14 * late + 0.1 * fibre + 0.15 * (1 - gap)
+    save('planks', col, h, rough, 8, ao=0.35 + 0.65 * np.clip(across / 5, 0, 1) * np.clip(along / 5, 0, 1))
 
 
 # ------------------------------------------------------------------ log cabin wall (horizontal logs)

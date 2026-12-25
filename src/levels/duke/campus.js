@@ -6,7 +6,7 @@
 // published dimensions and the reference pictures.
 import * as THREE from 'three';
 import data from './campus.json';
-import { surface } from '../../materials.js';
+import { surface, edgeUniforms } from '../../materials.js';
 import {
   G, Batch, frame, pickGlass, glassMat, archFill, archBand, archPts, mullioned, traceried, crenels, buttress, octagon,
   pinnacle, archWall, chimney, gable, wallDormer, doorway, porch, loggia, wallLantern,
@@ -748,12 +748,32 @@ export function inBuilding(x, z, e = 0) {
   return data.buildings.some((b) => (e ? [[0, 0], [e, 0], [-e, 0], [0, e], [0, -e]] : [[0, 0]]).some(([a, c]) => inside(b.pts, x + a, z + c) && !b.holes.some((h) => inside(h, x + a, z + c))));
 }
 
+// Draws how far inside a walk each point of the campus lies, for the snow along the edges (see TP_EDGE)
+let edgeTex = null;
+function pathEdges(strokes, areas) {
+  const [x0, z0, x1, z1] = [-600, -140, 270, 330], K = 4, reach = 0.75, steps = 9;
+  if (!edgeTex) {
+    const c = document.createElement('canvas'); c.width = (x1 - x0) * K; c.height = (z1 - z0) * K;
+    const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
+    g.setTransform(K, 0, 0, K, -x0 * K, -z0 * K); g.globalCompositeOperation = 'lighten'; g.lineCap = g.lineJoin = 'round';
+    for (let i = 1; i <= steps; i++) {
+      const v = Math.round(255 * i / steps), e = 0.2 - reach * i / steps; g.strokeStyle = g.fillStyle = `rgb(${v},${v},${v})`; // e: metres outside the edge
+      for (const [pts, w] of strokes) { if (w / 2 + e < 0.05) continue; g.lineWidth = w + e * 2; g.beginPath(); pts.forEach(([x, z], k) => (k ? g.lineTo(x, z) : g.moveTo(x, z))); g.stroke(); }
+    }
+    g.fillStyle = '#fff'; for (const p of areas) { g.beginPath(); p.forEach(([x, z], k) => (k ? g.lineTo(x, z) : g.moveTo(x, z))); g.fill(); }
+    edgeTex = new THREE.CanvasTexture(c); edgeTex.format = THREE.RedFormat; edgeTex.generateMipmaps = false; edgeTex.minFilter = THREE.LinearFilter;
+  }
+  edgeUniforms.edgeMap.value = edgeTex; edgeUniforms.edgeWin.value.set(x0, z0, x1 - x0, z1 - z0);
+}
 function grounds(B, T) {
-  const stone = G.flag(), tar = surface('asphalt', { color: new THREE.Color(2.3, 2.3, 2.35), snow: 0.18, sparkle: 0.2 });
+  // the walks are cleared, but the snow on either side creeps back over their edges
+  const stone = surface('flagstone', { color: '#f4f6f8', snow: 0.2, sparkle: 0.2, edge: true }), tar = surface('asphalt', { color: new THREE.Color(2.3, 2.3, 2.35), snow: 0.18, sparkle: 0.2, edge: true });
+  const strokes = [], areas = [], EDGE = 0.2;
   walkCells.clear();
   const mark = (x, z, w, s) => { for (let a = -w; a <= w; a += 0.7) for (let b = -w; b <= w; b += 0.7) if (a * a + b * b <= w * w) { const k = Math.floor(x + a) + ',' + Math.floor(z + b); if (walkCells.get(k) !== 'stone') walkCells.set(k, s); } };
   const rise = (x, z) => (inR(TERRACE, x, z) ? TY : groundHeight(x, z));
   const ribbon = (pts, w, m, y, s) => {
+    strokes.push([pts, w]); w += EDGE * 2;
     for (let i = 0; i < pts.length - 1; i++) {
       const [ax, az] = pts[i], [bx, bz] = pts[i + 1], L = Math.hypot(bx - ax, bz - az); if (L < 0.05) continue;
       const nx = -(bz - az) / L * w / 2, nz = (bx - ax) / L * w / 2;
@@ -764,7 +784,7 @@ function grounds(B, T) {
         T.poly(m, [[px + nx, pz + nz], [qx + nx, qz + nz], [qx - nx, qz - nz], [px - nx, pz - nz]].map(([x, z]) => [x, lie(x, z), z]));
         if (h > y) B.zone(Math.min(px, qx) - w / 2, Math.min(pz, qz) - w / 2, Math.max(px, qx) + w / 2, Math.max(pz, qz) + w / 2, 'stone', 0.5, 2);
       }
-      for (let k = 0; k <= L; k += 0.8) mark(ax + (bx - ax) * k / L, az + (bz - az) * k / L, w / 2, s);
+      for (let k = 0; k <= L; k += 0.8) mark(ax + (bx - ax) * k / L, az + (bz - az) * k / L, w / 2 - EDGE, s);
     }
     for (const [x, z] of pts) { const q = []; for (let k = 0; k < 12; k++) q.push([x + Math.cos(k * Math.PI / 6) * w / 2, y + rise(x, z), z - Math.sin(k * Math.PI / 6) * w / 2]); T.poly(m, q); }
   };
@@ -775,6 +795,7 @@ function grounds(B, T) {
   }
   // the plaza: paved from edge to edge above and below, and on to the Bryan Center
   for (let x = PLAZA[0] - 34; x < PLAZA[2] + 13; x++) for (let z = PLAZA[1]; z < 168; z++) if (onPlaza(x + 0.5, z + 0.5)) walkCells.set(Math.floor(x) + ',' + Math.floor(z), 'stone');
+  areas.push([[-111.4, 59.2], [-104.6, 59.2], [-104.6, 10.8], [-111.4, 10.8]]);
   T.poly(stone, [[-111.4, 0.034, 59.2], [-104.6, 0.034, 59.2], [-104.6, 0.034, 10.8], [-111.4, 0.034, 10.8]]); for (let z = 11; z < 59; z++) mark(-108, z, 3.4, 'stone');
   // Chapel terrace: two flagged walks either side of a central lawn, joined by an apron at the door
   // and a broad band along the top of the steps; below them, the wide asphalt turnaround
@@ -786,7 +807,7 @@ function grounds(B, T) {
   ribbon([[-19, 205], [19, 205]], 8, stone, 0.03, 'stone');
   { // stone right up to the curving edge of the circle, a hair below the asphalt
     const Q = [[-20.2, 222.9], [-16, 217.8], [-12.3, 215], [-8.2, 213.1], [-3.9, 212.2], [0.7, 212.1], [9.7, 213.6], [19.7, 219.3]];
-    for (let i = 0; i < Q.length - 1; i++) { const [a, za] = Q[i], [b, zb] = Q[i + 1]; T.poly(stone, [[a, 0.014, za], [b, 0.014, zb], [b, 0.014, 206], [a, 0.014, 206]]); for (let x = a; x < b; x++) for (let z = 208; z < za + (zb - za) * (x - a) / (b - a); z++) walkCells.set(Math.floor(x) + ',' + Math.floor(z), 'stone'); }
+    for (let i = 0; i < Q.length - 1; i++) { const [a, za] = Q[i], [b, zb] = Q[i + 1]; T.poly(stone, [[a, 0.014, za], [b, 0.014, zb], [b, 0.014, 206], [a, 0.014, 206]]); areas.push([[a, za], [b, zb], [b, 206], [a, 206]]); for (let x = a; x < b; x++) for (let z = 208; z < za + (zb - za) * (x - a) / (b - a); z++) walkCells.set(Math.floor(x) + ',' + Math.floor(z), 'stone'); }
   }
   // walks round the raised lawn: across the foot of the clock tower and along both ranges to the arches
   ribbon([[-237, 163.5], [-237, 206.8], [-199, 206.6], [-195, 203.6], [-186, 203.4]], 2.2, stone, 0.032, 'stone');
@@ -795,4 +816,6 @@ function grounds(B, T) {
   ribbon([[-189.3, 203.4], [-189.3, 187.6], [-187, 187.6]], 2, stone, 0.033, 'stone');
   ribbon([[-237, 163.5], [-194, 166.4]], 2, stone, 0.031, 'stone');
   ribbon([[-187.2, STEPS_Z], [-181, STEPS_Z]], 2.9, stone, 0.03, 'stone');
+  for (const k of walkCells.keys()) { const [x, z] = k.split(',').map(Number); if (onPlaza(x + 0.5, z + 0.5)) areas.push([[x, z], [x + 1, z], [x + 1, z + 1], [x, z + 1]]); }
+  pathEdges(strokes, areas);
 }

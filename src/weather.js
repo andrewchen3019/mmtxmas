@@ -89,7 +89,7 @@ export class Weather {
           } else if (kind == 2) {
             float r = length(p);
             a = exp(-r * r * 40.0) + exp(-r * r * 8.0) * 0.25;
-            a *= 0.6 + 0.4 * sin(time * 6.0 + vSeed * 10.0);
+            a *= (0.6 + 0.4 * sin(time * 6.0 + vSeed * 10.0)) * smoothstep(0.5, 0.25, r);
           } else {
             float r = length(p);
             a = smoothstep(0.5, 0.22, r) * (0.75 + 0.25 * fract(vSeed * 3.7));

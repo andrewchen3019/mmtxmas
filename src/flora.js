@@ -3,7 +3,7 @@
 // and shared between instances.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { foliage, surface } from './materials.js';
+import { foliage, surface, nearFade } from './materials.js';
 
 function rand(seed) {
   let s = seed >>> 0 || 1;
@@ -81,6 +81,9 @@ function coniferGeometry(variant, density) {
   return res;
 }
 
+// the dark inside of a crown
+const shades = new Map();
+const shade = (c) => { if (!shades.has(c)) shades.set(c, nearFade(new THREE.MeshStandardMaterial({ color: c, roughness: 1 }), 2.2, 5)); return shades.get(c); };
 /** A fir tree of height h. opts: snow (bool), variant, density, width scale */
 export function makeConifer(h = 6, { snow = true, variant = 0, density = 1, width = 1, tint = '#ffffff' } = {}) {
   const G = coniferGeometry(variant % 4, density);
@@ -89,7 +92,7 @@ export function makeConifer(h = 6, { snow = true, variant = 0, density = 1, widt
   crown.castShadow = true;
   crown.receiveShadow = true;
   crown.customDepthMaterial = undefined;
-  const core = new THREE.Mesh(G.core, new THREE.MeshStandardMaterial({ color: '#0b1a0e', roughness: 1 }));
+  const core = new THREE.Mesh(G.core, shade('#0b1a0e'));
   core.castShadow = true;
   const trunk = new THREE.Mesh(G.trunk, surface('bark', { object: true, scale: 0.15 }));
   trunk.castShadow = true;
@@ -135,7 +138,7 @@ export function makeShrub(r = 1, { variant = 0, snow = true, tint = '#e6f0dc', w
   leaves.receiveShadow = true;
   leaves.scale.set(r, r * 1.05, r);
   g.add(leaves);
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.72, 12, 8), new THREE.MeshStandardMaterial({ color: wood, roughness: 1 }));
+  const core = new THREE.Mesh(new THREE.SphereGeometry(0.72, 12, 8), shade(wood));
   core.scale.set(r * k, r * 0.8 * k, r * k);
   core.position.y = r * 0.55;
   g.add(core);

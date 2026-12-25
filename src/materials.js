@@ -81,6 +81,8 @@ export async function preloadTextures(onProgress) {
 }
 
 // The tracks in the snow around Fergs (tracks.js), shared by every surface that takes them
+// How far inside a path a point of the ground lies: 0 at its edge, 1 well within (drawn by the level that has paths)
+export const edgeUniforms = { edgeMap: { value: null }, edgeWin: { value: new THREE.Vector4(0, 0, 1, 1) } };
 export const trackUniforms = {
   trkMap: { value: null }, trkOn: { value: 0 },
   trkWin: { value: new THREE.Vector4() },   // centres of the sharp and the coarse tile
@@ -172,6 +174,9 @@ varying float vPath;
 #ifdef TP_SNOW
 uniform sampler2D snC; uniform sampler2D snN; uniform sampler2D snO;
 uniform float snAmt; uniform float snSpark;
+#ifdef TP_EDGE
+uniform sampler2D edgeMap; uniform vec4 edgeWin;
+#endif
 #endif
 #ifdef TP_SPARK
 uniform float snSparkOnly;
@@ -215,11 +220,17 @@ void tpSample(sampler2D C, sampler2D Nm, sampler2D O, vec3 p, vec3 n, float sc, 
   w /= (w.x + w.y + w.z);
   vec3 q = p / sc;
   vec2 ux = vec2(q.z * sign(n.x), q.y), uy = vec2(q.x, q.z * sign(n.y)), uz = vec2(-q.x * sign(n.z), q.y);
+  #ifdef TP_TURN // boards that stand upright
+    ux = vec2(ux.y, -ux.x); uz = vec2(uz.y, -uz.x);
+  #endif
   col = vec3(0.0); orm = vec3(0.0);
   vec3 tx = vec3(0.0, 0.0, 1.0), ty = tx, tz = tx;
   if (w.x > 0.01) { col += texture2D(C, ux).rgb * w.x; orm += texture2D(O, ux).rgb * w.x; tx = texture2D(Nm, ux).xyz * 2.0 - 1.0; }
   if (w.y > 0.01) { col += texture2D(C, uy).rgb * w.y; orm += texture2D(O, uy).rgb * w.y; ty = texture2D(Nm, uy).xyz * 2.0 - 1.0; }
   if (w.z > 0.01) { col += texture2D(C, uz).rgb * w.z; orm += texture2D(O, uz).rgb * w.z; tz = texture2D(Nm, uz).xyz * 2.0 - 1.0; }
+  #ifdef TP_TURN
+    tx.xy = vec2(-tx.y, tx.x); tz.xy = vec2(-tz.y, tz.x);
+  #endif
   tx.xy *= nstr; ty.xy *= nstr; tz.xy *= nstr;
   tx.x *= sign(n.x); ty.y *= sign(n.y); tz.x *= -sign(n.z);
   // whiteout blend into world space
@@ -301,6 +312,10 @@ vec3 tpBare;
   vec3 wd = vec3(wp.x * 0.8 + wp.z * 0.6, wp.y, (wp.z * 0.8 - wp.x * 0.6) * 0.5);
   float drift = tpNoise(wd * 0.8) * 0.42 + tpNoise(wd * 2.9) * 0.28 + tpNoise(wd * 8.7) * 0.18 + tpNoise(wd * 26.0) * 0.12;
   float cover = tpUpN.y * snAmt + (drift - 0.5) * 0.5 + snAmt * 0.25 - 0.25 + (0.62 - tpOrm.b) * 0.16;
+  #ifdef TP_EDGE // snow creeps in over the sides of a path
+    vec2 eu = (wp.xz - edgeWin.xy) / edgeWin.zw;
+    cover += 1.05 * pow(1.0 - texture2D(edgeMap, vec2(eu.x, 1.0 - eu.y)).r, 1.6);
+  #endif
   float melt = 0.035 + min(fwidth(cover), 0.2) * 0.7;
   tpSnow = smoothstep(0.52 - melt, 0.52 + melt, cover);
   tpSnow *= step(0.15, tpUpN.y);
@@ -453,6 +468,7 @@ export function surface(name, opts = {}) {
   const defines = {};
   if (opts.object) defines.TP_OBJECT = '';
   if (opts.radial) defines.TP_RADIAL = '';
+  if (opts.turn) defines.TP_TURN = '';
   if (opts.slope) {
     const sl = opts.slope;
     const T = setOf(sl.name);
@@ -470,6 +486,7 @@ export function surface(name, opts = {}) {
     const T = setOf('snow');
     defines.TP_SNOW = '';
     Object.assign(u, { snC: { value: T.c }, snN: { value: T.n }, snO: { value: T.o }, snAmt: { value: opts.snow }, snSpark: { value: opts.sparkle ?? 1 } });
+    if (opts.edge) { defines.TP_EDGE = ''; Object.assign(u, edgeUniforms); }
   } else if (opts.sparkle) {
     defines.TP_SPARK = '';
     u.snSparkOnly = { value: opts.sparkle };
@@ -483,9 +500,15 @@ export function surface(name, opts = {}) {
     if (opts.drift) defines.TP_DRIFT = '';
   }
   m.userData.tpUniforms = u;
+  m.userData.tpArgs = [name, opts];
   patch(m, defines);
   surfCache.set(key, m);
   return m;
+}
+// The same material fixed to the object, so that the texture goes along when the object moves (a door).
+export function onObject(m) {
+  const a = m.userData?.tpArgs;
+  return !a || a[1].object || a[1].radial || a[1].edge ? m : surface(a[0], { ...a[1], object: true });
 }
 
 // Fine surface detail for plain painted/plastic materials (object space so it doesn't swim on moving parts).
@@ -499,6 +522,17 @@ export function addDetail(m, strength = 1, scale = 1.3) {
   return m;
 }
 
+// Whatever of a tree comes right in front of the camera dissolves (between a and b metres) instead of filling the picture
+export function nearFade(m, a, b, more) {
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
+      { float near = length(vViewPosition);
+        if (near < ${b.toFixed(2)} && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(${a.toFixed(2)}, ${b.toFixed(2)}, near)) discard; }`);
+    more?.(sh);
+  };
+  m.customProgramCacheKey = () => `near${a},${b},${more ? 1 : 0}`;
+  return m;
+}
 // Snow-covered evergreen branch cards (alpha tested)
 const cardCache = new Map();
 export function foliage(kind = 'needles', color = '#ffffff') {
@@ -508,10 +542,10 @@ export function foliage(kind = 'needles', color = '#ffffff') {
       map: tex(`${kind}.png`, true, false), color, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85,
     });
     // light passing through needles: soften the dark back faces a little
-    m.onBeforeCompile = (sh) => {
+    nearFade(m, 1.0, 2.3, (sh) => {
       sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>',
         '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse += diffuseColor.rgb * 0.04;');
-    };
+    });
     cardCache.set(key, m);
   }
   return cardCache.get(key);
