@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { mat, glow, makePresent, makeSleigh } from '../models.js';
 import { input } from '../input.js';
+import { touch } from '../touch.js';
 import { audio } from '../audio.js';
 import { ui } from '../ui.js';
 
@@ -178,7 +179,7 @@ export class Golf {
     this.wait -= dt;
     if (this.phase === 'title' && (this.wait <= 0 || press)) this.enter('aim');
     else if (this.phase === 'aim') {
-      const slow = k.down('ShiftLeft') || k.down('ShiftRight') ? 0.3 : 1, turn = (k.down('KeyA') || k.down('ArrowLeft')) - (k.down('KeyD') || k.down('ArrowRight'));
+      const slow = k.down('ShiftLeft') || k.down('ShiftRight') ? 0.3 : 1, turn = -k.right;
       this.yaw += (turn * dt * 0.9 - k.mouseDX * 0.0018) * slow;
       if (press) { this.charge += dt; const c = (this.charge / 1.25) % 2; this.power = Math.max(0.04, c < 1 ? c : 2 - c); this.draw(); } else if (this.charge > 0) { this.shot = this.power; this.phase = 'swing'; this.wait = 0.16; }
     } else if (this.phase === 'swing' && this.wait <= 0) {
@@ -273,10 +274,10 @@ export class Golf {
       const par = HOLES.reduce((s, h) => s + h.par, 0), sum = this.scores.reduce((s, n) => s + (n ?? MAX_STROKES + 1), 0);
       plate(290, 40, 700, 628); text('Scorecard', W / 2, 92, 54, '#ffd76a');
       HOLES.forEach((h, i) => { const y = 168 + i * 66, n = this.scores[i]; text(`${i + 1}  ${h.name}`, 330, y, 32, '#fff', 'left'); text(`Par ${h.par}`, 800, y, 28, '#b9cdea'); text(n ?? '–', 920, y, 36, n && n <= h.par ? '#8dffa0' : '#fff'); });
-      text(`Total ${sum}   Par ${par}`, W / 2, 520, 40); text('Space: play again     E: stop', W / 2, 610, 32, '#ffd76a');
+      text(`Total ${sum}   Par ${par}`, W / 2, 520, 40); text(touch.on ? 'Putt: play again     Stop: stop' : 'Space: play again     E: stop', W / 2, 610, 32, '#ffd76a');
     } else {
       plate(26, 22, 430, 104); text(`${this.index + 1}  ${hole.name}`, 50, 56, 34, '#ffd76a', 'left'); text(`Par ${hole.par}     Stroke ${this.strokes + (phase === 'aim' || phase === 'swing' || phase === 'title' ? 1 : 0)}`, 50, 98, 28, '#fff', 'left');
-      if (phase === 'title') { text(`Hole ${this.index + 1}`, W / 2, 250, 92, '#ffd76a'); text(hole.name, W / 2, 340, 56); if (!this.index) text('A D: aim     Hold Space: power     Let go: putt', W / 2, 440, 34); }
+      if (phase === 'title') { text(`Hole ${this.index + 1}`, W / 2, 250, 92, '#ffd76a'); text(hole.name, W / 2, 340, 56); if (!this.index) text(touch.on ? 'Stick: aim     Hold Putt: power     Let go: putt' : 'A D: aim     Hold Space: power     Let go: putt', W / 2, 440, 34); }
       if (phase === 'aim' && this.power) { const x = 1190, y0 = 610, h = 420; plate(x - 34, y0 - h - 22, 68, h + 44); const k = g.createLinearGradient(0, y0, 0, y0 - h); k.addColorStop(0, '#4fd06a'); k.addColorStop(0.6, '#ffd24a'); k.addColorStop(1, '#ff4a3a'); g.fillStyle = k; g.fillRect(x - 16, y0 - h * this.power, 32, h * this.power); }
       if (phase === 'done') {
         const d = this.strokes - hole.par, say = !this.holed ? 'Out of strokes' : this.strokes === 1 ? 'Hole in one!' : d <= -2 ? 'Eagle!' : d === -1 ? 'Birdie!' : d === 0 ? 'Par!' : `In the hole in ${this.strokes}`;

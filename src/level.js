@@ -5,6 +5,7 @@ import { makeFergs, animateFergs, makeBearGuard, makeChristmasTree, makePresent,
 import { Weather } from './weather.js';
 import { mergeStatic } from './merge.js';
 import { input } from './input.js';
+import { touch, phone } from './touch.js';
 import { ui, COMMON_CONTROLS } from './ui.js';
 import { audio } from './audio.js';
 import { makeSky, skyEnvironment } from './sky.js';
@@ -61,6 +62,7 @@ const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math
 const _dir = new THREE.Vector3(), _mx = new THREE.Vector3(), _my = new THREE.Vector3();
 const FAN = [0.05, 0.1, 0.16, 0.23, 0.31, 0.4, 0.5, 0.62, 0.76, 0.92, 1.1, 1.3, 1.5]; // radians either side of the view the camera checks for walls
 
+const SHADOW = phone ? 2048 : 4096; // the moon's shadow map
 const CONTROLS = [['W A S D', 'Move'], ['Mouse', 'Look (click to lock, Esc to free)'], ['Click / F', 'Fire the Jolly Blaster'], ['Shift', 'Sneak, hide in bushes'], ['Space', 'Jump'],
   ['E', 'Place the present, open doors, use elevators'], ['Q', 'Back to the sleigh'], ['I', 'Show / hide the location info'], ...COMMON_CONTROLS];
 const EXPLORING = CONTROLS.map(([key, what]) => [key, key === 'E' ? 'Open doors, use elevators' : key === 'Shift' ? 'Sneak' : what]);
@@ -105,7 +107,7 @@ export class Level {
     s.add(this.hemi);
     this.moon = new THREE.DirectionalLight(this.cfg.moonColor || '#a9c0ff', this.cfg.moon);
     this.moon.castShadow = true;
-    this.moon.shadow.mapSize.set(4096, 4096);
+    this.moon.shadow.mapSize.set(SHADOW, SHADOW);
     const sc = this.moon.shadow.camera;
     sc.left = -34; sc.right = 34; sc.top = 34; sc.bottom = -34; sc.near = 1; sc.far = 200;
     this.moon.shadow.bias = -0.0004;
@@ -727,7 +729,7 @@ export class Level {
     this.updateLightPool(dt);
     this.updateShade(dt);
     // keep the shadow camera centred on Fergs, texel-snapped so shadows don't shimmer
-    const snap = 68 / 4096;
+    const snap = 68 / SHADOW;
     const fc = this.state === 'intro' && this.introFocus && this.introT < this.intro.dur ? this.introFocus : this.pos;
     // (snapped along the axes of the shadow map itself, which is tilted like the moonlight)
     const mz = this.moonDir, mx = _mx.set(mz.z, 0, -mz.x).normalize(), my = _my.crossVectors(mz, mx), at = this.moon.target.position;
@@ -763,11 +765,7 @@ export class Level {
     this.camDist = THREE.MathUtils.clamp(this.camDist + k.wheel * 0.5, 2, 9);
 
     // movement input relative to the camera
-    let ix = 0, iz = 0;
-    if (k.down('KeyW') || k.down('ArrowUp')) iz += 1;
-    if (k.down('KeyS') || k.down('ArrowDown')) iz -= 1;
-    if (k.down('KeyA') || k.down('ArrowLeft')) ix -= 1;
-    if (k.down('KeyD') || k.down('ArrowRight')) ix += 1;
+    const ix = k.right, iz = k.ahead;
     this.sneaking = k.down('ShiftLeft') || k.down('ShiftRight') || k.down('KeyC');
     const fwd = new THREE.Vector3(-Math.sin(this.camYaw), 0, -Math.cos(this.camYaw));
     const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
@@ -1613,7 +1611,7 @@ export class Level {
       const c = b.pos.clone().setY(b.pos.y + 0.95), v = c.clone().sub(o), r = v.length(), v2 = c.clone().sub(chest), r2 = v2.length();
       if (r2 > 60) continue;
       const dy = Math.atan2(v.x, v.z) - yaw, off = Math.abs(Math.atan2(Math.sin(dy), Math.cos(dy)));
-      if (off > Math.max(0.07, 0.6 / r) || off > best || Math.abs(Math.asin(v.y / r) - pitch) > 0.25) continue;
+      if (off > Math.max(0.07, 0.6 / r) * (touch.on ? 1.8 : 1) || off > best || Math.abs(Math.asin(v.y / r) - pitch) > (touch.on ? 0.35 : 0.25)) continue;
       if (this.reachOf(chest, v2.divideScalar(r2), r2) < r2 - 0.4) continue;
       best = off; bear = b;
     }

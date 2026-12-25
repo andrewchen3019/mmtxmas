@@ -1,5 +1,7 @@
 // DOM helpers for the HUD and full-screen overlays.
 import { JOLLY, HEALTH } from './jolly.js';
+import { input } from './input.js';
+import { touch } from './touch.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -25,6 +27,8 @@ for (const id of FOLDS) {
 // with the mouse locked the panels can't be clicked: they show their keys
 document.addEventListener('pointerlockchange', () => $('hud').classList.toggle('locked', !!document.pointerLockElement));
 
+$('prompt').addEventListener('pointerdown', (e) => { if (e.currentTarget.classList.contains('use')) { e.preventDefault(); input.pressed.add('KeyE'); } });
+
 export const ui = {
   showHUD(on) { $('hud').classList.toggle('hidden', !on); },
   setTopLeft(html) { $('hud-top-left').innerHTML = html; },
@@ -37,7 +41,7 @@ export const ui = {
     $('hud-top-left').classList.toggle('hidden', !!def);
     if (!def) return;
     $('place-word').textContent = def.title;
-    $('place-body').innerHTML = `<p><b>${def.briefing}</b></p>${def.details}`;
+    $('place-body').innerHTML = touch.words(`<p><b>${def.briefing}</b></p>${def.details}`);
   },
   // Christmas Tree Sense: a word and how warm it is, from 0 to 1; null hides it
   setSense(word, heat = 0) {
@@ -56,13 +60,18 @@ export const ui = {
     this._controls = list;
     $('controls-body').innerHTML = list.map(([keys, what]) => `<span>${keys.split(' ').map((k) => (k === '/' ? '/' : `<kbd>${k}</kbd>`)).join(' ')}</span><span>${what}</span>`).join('');
   },
+  onMenu(fn) { $('menu').onclick = fn; },
   toggleInfo() { fold(this._place ? 'hud-place' : 'hud-info'); },
   toggleControls() { fold('hud-controls'); },
   // `hint`: a friendly tip instead of something urgent
   setPrompt(html, hint = false) {
     const p = $('prompt');
     if (!html) { p.classList.add('hidden'); return; }
-    if (p.innerHTML !== html) p.innerHTML = html;
+    // on a touch screen 'Press E to…' is a button itself
+    const use = touch.on && html.match(/^Press <kbd>E<\/kbd> to (.)(.*)$/s);
+    if (use) html = use[1].toUpperCase() + use[2];
+    p.classList.toggle('use', !!use);
+    if (this._prompt !== html) { this._prompt = html; p.innerHTML = html; }
     p.classList.toggle('hint', hint);
     p.classList.remove('hidden');
   },
@@ -175,7 +184,7 @@ export const ui = {
   // Lower-third info card shown during an establishing shot
   infoBox({ title, body, buttons = [] }) {
     const b = $('infobox');
-    b.innerHTML = `<h2>${title}</h2><div class="body">${body}</div><div class="buttons"></div>`;
+    b.innerHTML = `<h2>${title}</h2><div class="body">${touch.words(body)}</div><div class="buttons"></div>`;
     const box = b.querySelector('.buttons');
     for (const bt of buttons) {
       const el = document.createElement('button');

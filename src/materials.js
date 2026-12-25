@@ -7,15 +7,28 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { fbm } from './noise.js';
+import { phone } from './touch.js';
 
 const base = import.meta.env.BASE_URL + 'textures/';
 const loader = new THREE.TextureLoader();
 const cache = new Map();
 
+// A phone's browser gives up on a page that takes too much memory: there textures are halved, down to 512 pixels
+function shrink(t) {
+  const im = t.image, k = Math.max(0.5, 512 / Math.max(im.width, im.height));
+  if (k >= 1) return;
+  const c = document.createElement('canvas');
+  c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+  c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+  t.image = c; t.needsUpdate = true;
+}
+// whether a texture's picture has arrived
+export const arrived = (t) => !!t.image && (t.image instanceof HTMLCanvasElement || t.image.complete || !!t.image.naturalWidth);
+
 export function tex(file, srgb = false, repeat = true) {
   const key = file + srgb;
   if (cache.has(key)) return cache.get(key);
-  const t = loader.load(base + file);
+  const t = loader.load(base + file, phone ? shrink : undefined);
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = 8;
@@ -71,10 +84,10 @@ export async function preloadTextures(onProgress) {
   await Promise.all(files.map(([f, srgb]) => new Promise((res) => {
     const t = tex(f, srgb);
     const finish = () => { done++; onProgress?.(done / files.length); res(); };
-    if (t.image && t.image.complete) finish();
+    if (arrived(t)) finish();
     else {
       // TextureLoader has already started; poll the image element it created
-      const check = () => (t.image && (t.image.complete || t.image.naturalWidth) ? finish() : setTimeout(check, 30));
+      const check = () => (arrived(t) ? finish() : setTimeout(check, 30));
       check();
     }
   })));

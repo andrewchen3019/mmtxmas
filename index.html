@@ -2,13 +2,24 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#050816" />
   <title>Mini Fergs' Christmas Adventure</title>
   <meta name="claude:search" content="A 3D Christmas stealth adventure game. Fly a sleigh with Mini Fergs the frog high above a snowy night-time landscape, like a flight simulator, through snow, rain, embers and blizzards, then land to sneak past teddy-bear security guards in Santa hats and leave presents under hidden Christmas trees. Scenes include a twisting city skyscraper, a gothic university campus, a lava volcano observatory and a castle on a snowy mountain.">
   <link rel="stylesheet" href="./src/style.css" />
 </head>
 <body>
   <div id="app"></div>
+
+  <!-- Touch screens: the thumb stick, the buttons (touch.js) and the menu -->
+  <div id="touch" class="hidden">
+    <div id="stick"><i></i></div>
+    <div id="pad"></div>
+    <button id="menu" type="button" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
 
   <!-- Heads-up display -->
   <div id="hud" class="hidden">
@@ -68,7 +79,7 @@
   <!-- The home screen, over a live view of Fergs on his sleigh -->
   <div id="home" class="title-screen hidden">
     <h1><span>Mini Fergs’</span> Christmas Adventure</h1>
-    <button id="home-start" type="button">Start</button>
+    <div><button id="home-start" type="button">Start</button><p id="turn">Best with your phone held sideways</p></div>
   </div>
 
   <!-- The ending, over everybody celebrating -->

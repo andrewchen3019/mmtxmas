@@ -9,8 +9,12 @@ export const input = {
   wheel: 0,
   clicks: [], // {x, y} in normalized device coords
   pointerLocked: false,
+  stick: { x: 0, y: 0 }, // the thumb stick (touch.js): right and up are 1
 
   down(code) { return this.keys.has(code); },
+  // the way the player steers, from -1 to 1: to the right, and ahead
+  get right() { return this.stick.x || (this.down('KeyD') || this.down('ArrowRight')) - (this.down('KeyA') || this.down('ArrowLeft')); },
+  get ahead() { return this.stick.y || (this.down('KeyW') || this.down('ArrowUp')) - (this.down('KeyS') || this.down('ArrowDown')); },
   justPressed(code) { return this.pressed.has(code); },
   endFrame() {
     this.pressed.clear();
@@ -57,29 +61,5 @@ export function initInput(canvas) {
   document.addEventListener('pointerlockchange', () => {
     input.pointerLocked = document.pointerLockElement === canvas;
     if (!input.pointerLocked) input.firing = false;
-  });
-
-  // Touch: one finger drag = look
-  let lastTouch = null;
-  canvas.addEventListener('touchstart', (e) => {
-    const t = e.touches[0];
-    lastTouch = { x: t.clientX, y: t.clientY, sx: t.clientX, sy: t.clientY };
-  }, { passive: true });
-  canvas.addEventListener('touchmove', (e) => {
-    const t = e.touches[0];
-    if (lastTouch) {
-      input.mouseDX += t.clientX - lastTouch.x;
-      input.mouseDY += t.clientY - lastTouch.y;
-      lastTouch.x = t.clientX; lastTouch.y = t.clientY;
-    }
-  }, { passive: true });
-  canvas.addEventListener('touchend', () => {
-    if (lastTouch && Math.hypot(lastTouch.x - lastTouch.sx, lastTouch.y - lastTouch.sy) < 8) {
-      input.clicks.push({
-        x: (lastTouch.x / window.innerWidth) * 2 - 1,
-        y: -(lastTouch.y / window.innerHeight) * 2 + 1,
-      });
-    }
-    lastTouch = null;
   });
 }

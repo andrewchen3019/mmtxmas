@@ -254,3 +254,101 @@ kbd {
 #sled b { font-size: 24px; color: #ffd76a; }
 #sled .way { height: 8px; margin-top: 5px; border-radius: 5px; background: rgba(255, 255, 255, 0.18); overflow: hidden; } #sled .way u { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #8fd0ff, #ffd76a); }
 @media (max-width: 760px) { #sled { top: 76px; } }
+
+/* ---------------------------------------------------------------- phones and tablets (touch.js) */
+#touch, #turn { display: none; }
+body.touch { --l: max(12px, env(safe-area-inset-left)); --r: max(12px, env(safe-area-inset-right)); --t: max(10px, env(safe-area-inset-top)); --b: max(14px, env(safe-area-inset-bottom)); }
+body.touch, body.touch * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+body.touch { touch-action: none; overscroll-behavior: none; position: fixed; inset: 0; }
+body.touch button { touch-action: manipulation; }
+body.touch #place-body, body.touch #overlay-body, body.touch #infobox { touch-action: pan-y; }
+body.touch #app canvas { touch-action: none; }
+body.touch #touch { display: block; position: fixed; inset: 0; z-index: 2; pointer-events: none; }
+#stick { position: absolute; left: calc(var(--l) + 74px); width: 120px; height: 120px; margin: -60px; border-radius: 50%; background: rgba(10, 18, 40, 0.28); border: 2px solid rgba(255, 255, 255, 0.35); opacity: 0.7; }
+#stick:not(.held) { bottom: calc(var(--b) + 66px); }
+#stick.held { opacity: 1; }
+#stick i { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px; border-radius: 50%; background: rgba(255, 255, 255, 0.55); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45); }
+#pad button, #menu {
+  position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; pointer-events: auto; touch-action: none !important;
+  border: 2px solid rgba(255, 255, 255, 0.6); border-radius: 50%; background: rgba(10, 18, 40, 0.55); color: #fff; font: inherit; font-size: 10px; font-weight: bold; line-height: 1.1;
+}
+#pad button svg, #menu svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#pad .held { background: #ffd76a; color: #182040; border-color: #fff; }
+#pad .b1 { right: calc(var(--r) + 4px); bottom: calc(var(--b) + 4px); width: 82px; height: 82px; font-size: 12px; background: rgba(198, 40, 40, 0.72); }
+#pad .b1 svg { width: 32px; height: 32px; }
+#pad .b2 { right: calc(var(--r) + 98px); bottom: var(--b); width: 64px; height: 64px; }
+#pad .b3 { right: calc(var(--r) + 82px); bottom: calc(var(--b) + 78px); width: 60px; height: 60px; }
+#pad .b4 { right: calc(var(--r) + 6px); bottom: calc(var(--b) + 100px); width: 60px; height: 60px; }
+#pad .b1.held { background: #ffd76a; }
+#menu { right: var(--r); top: var(--t); width: 46px; height: 46px; }
+
+/* the menu has the music and the controls */
+body.touch #player, body.touch #hud-controls, body.touch #intro-skip kbd, body.touch .fold > button kbd { display: none !important; }
+body.touch #hud { z-index: 1; }
+body.touch .panel { font-size: 12px; backdrop-filter: none; }
+body.touch .fold > button { min-height: 40px; }
+body.touch #hud-top-left, body.touch #hud-place { top: var(--t); left: var(--l); }
+body.touch #hud-top-left { padding: 7px 11px; line-height: 1.35; }
+body.touch #hud-top-left h3 { font-size: 12px; margin-bottom: 3px; }
+body.touch .delivery .dot { width: 9px; height: 9px; }
+body.touch #hud-place { z-index: 2; }
+body.touch #hud-place.open { background: rgba(10, 18, 40, 0.94); }
+body.touch #place-body { max-height: calc(100dvh - 90px); }
+body.touch #hud-info { top: var(--t); right: calc(var(--r) + 56px); }
+body.touch #sense { top: var(--t); width: 200px; padding: 5px 11px 8px; }
+body.touch #sense .row { font-size: 11px; }
+body.touch #stats { right: auto; bottom: auto; left: var(--l); top: calc(var(--t) + 50px); width: 170px; padding: 6px 11px; }
+body.touch #stats .row { font-size: 12px; }
+body.touch #health { margin-bottom: 4px; }
+body.touch #jolly { font-size: 16px; }
+body.touch #jolly svg { width: 20px; height: 20px; }
+body.touch #stats.small { width: auto; left: 50%; top: var(--t); transform: translateX(-50%); padding: 5px 14px 5px 7px; }
+body.touch #prompt { bottom: calc(var(--b) + 14px); font-size: 14px; padding: 9px 16px; max-width: 40vw; text-align: center; }
+body.touch #prompt.use { pointer-events: auto; touch-action: none; padding: 14px 22px; font-size: 16px; bottom: calc(var(--b) + 8px); }
+body.touch #land { bottom: calc(var(--b) + 60px); padding: 13px 24px; font-size: 20px; }
+body.touch #toast { font-size: 21px; max-width: 80vw; }
+body.touch #speech { bottom: calc(var(--b) + 6vh); padding: 7px 16px 9px; font-size: 16px; }
+body.touch #intro-skip { right: var(--r); min-height: 44px; }
+body.touch #infobox { left: calc(var(--l) + 8px); padding: 12px 16px 14px; }
+body.touch #infobox h2 { font-size: 21px; }
+body.touch #infobox .body { font-size: 14px; }
+body.touch #sled { top: var(--t); width: 210px; padding: 5px 12px 8px; }
+body.touch #sled b { font-size: 19px; }
+body.touch #overlay-card { max-height: 94dvh; padding: 16px 20px; }
+body.touch #overlay-title { font-size: 23px; }
+body.touch #overlay-buttons button { font-size: 16px; padding: 10px 20px; }
+body.touch #overlay.menu #overlay-card { width: min(760px, 94vw); padding: 12px 18px; }
+body.touch #overlay.menu #overlay-buttons { margin-top: 10px; gap: 9px; }
+body.touch #overlay.menu #overlay-buttons button { font-size: 14px; padding: 9px 15px; border-width: 2px; }
+.help { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; text-align: left; font-size: 13px; line-height: 1.35; }
+.help b { color: #ffd76a; }
+body.touch #hoops .score, body.touch #pool .rackbar { top: var(--t); padding: 4px 12px; gap: 9px; }
+body.touch #hoops .score b { font-size: 21px; min-width: 24px; }
+body.touch #hoops .say, body.touch #pool .say { top: 74px; font-size: 19px; }
+body.touch #hoops .meter { top: 112px; }
+
+@media (orientation: portrait) {
+  body.touch #turn { display: block; margin: 14px 0 0; font-weight: bold; text-shadow: 0 2px 6px #000; }
+  body.touch #sense, body.touch #sled { left: var(--l); transform: none; top: calc(var(--t) + 50px); }
+  body.touch #stats { top: calc(var(--t) + 104px); }
+  body.touch #stats.small { left: var(--l); transform: none; top: calc(var(--t) + 118px); }
+  body.touch #prompt, body.touch #prompt.use { bottom: calc(var(--b) + 190px); max-width: 84vw; }
+  body.touch #land { bottom: calc(var(--b) + 200px); }
+  body.touch #hoops .score, body.touch #pool .rackbar { top: calc(var(--t) + 56px); }
+  body.touch #hoops .say, body.touch #pool .say { top: 160px; }
+  body.touch #hoops .meter { top: 225px; }
+}
+/* long names stay on one line, and what is open keeps clear of the buttons */
+body.touch #hud-place { max-width: min(230px, 50vw - 130px); }
+body.touch #hud-place.open { max-width: min(420px, 100vw - var(--l) - var(--r) - 60px); }
+body.touch #hud-place > button svg { flex: none; }
+body.touch #place-word { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.touch #sense { width: 226px; }
+body.touch #hud-info.open { right: calc(var(--r) + 150px); }
+body.touch:is([data-play="golf"], [data-play="pool"], [data-play="hoops"]) :is(#hud-place, #stats, #hud-info) { display: none; }
+@media (orientation: portrait) {
+  body.touch #hud-place { max-width: calc(100vw - var(--l) - var(--r) - 60px); }
+  body.touch #hud-info.open { right: var(--r); top: calc(var(--t) + 118px); }
+}
+body.touch:has(#hud-place.open) #stick:not(.held) { opacity: 0; }
+@media (orientation: landscape) { body.touch #stats.small { left: calc(var(--l) + 192px); transform: none; } }

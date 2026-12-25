@@ -227,7 +227,7 @@ export class SledRide {
     dt = Math.min(dt, 0.05); this.time += dt;
     const S = this.sled;
     if (this.state === 'ride') {
-      const steer = (k.down('KeyA') || k.down('ArrowLeft') ? 1 : 0) - (k.down('KeyD') || k.down('ArrowRight') ? 1 : 0), tuck = k.down('KeyW') || k.down('ArrowUp'), brake = k.down('KeyS') || k.down('ArrowDown');
+      const steer = -k.right, tuck = k.ahead > 0.35, brake = k.ahead < -0.5;
       this.steer = S.done ? 0 : steer; this.tuck = tuck && !S.done; this.brake = brake && !S.done;
       for (const e of S.step(dt, { steer, tuck, brake, hop: k.justPressed('Space') })) this.happen(e);
       this.hud();

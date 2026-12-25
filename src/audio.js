@@ -259,6 +259,12 @@ let liftL = null, ouchT = 0, croakT = 0;
 
 export const audio = {
   unlock() { unlocked = true; ensure(); box.wake(); },
+  // The page is out of sight (another app, a locked phone): not a sound until it is back
+  rest(on) {
+    if (!ctx) return;
+    box.rest(on);
+    if (on) { window.speechSynthesis?.cancel(); ctx.suspend(); } else ctx.resume();
+  },
   toggleMute() { muted = !muted; if (muted) window.speechSynthesis?.cancel(); if (master) master.gain.value = muted ? 0 : MASTER; return muted; },
   get muted() { return muted; },
   play, // for the scenes' own sounds

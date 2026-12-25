@@ -59,6 +59,7 @@ export function jukebox(out) {
       level = LEVEL[kind];
       resume();
     },
+    rest(on) { for (const d of [list, dirge]) { if (on) { d.held = !d.el.paused; d.el.pause(); } else if (d.held) { d.held = false; d.el.play().catch(() => {}); } } },
     wake() { resume(); }, // the browser lets the game make a sound now
     stop() { level = 0; mourning = false; list.stop(0.5); dirge.stop(0.5); J.onChange(); },
     toggle() { on = !on; store.set(SWITCH, on ? 'on' : 'off'); if (on) resume(); else { list.stop(0.3); J.onChange(); } },

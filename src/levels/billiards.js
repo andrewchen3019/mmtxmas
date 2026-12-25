@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { surface } from '../materials.js';
 import { glow } from '../models.js';
 import { input } from '../input.js';
+import { touch } from '../touch.js';
 import { audio } from '../audio.js';
 import { ui } from '../ui.js';
 import { A, C, R, SPOT, FOOT, POCKETS, CUSHIONS, rack, strike, moving, place, run, sight } from './billiardBalls.js';
@@ -114,8 +115,8 @@ export class Billiards {
     const k = input; if (k.justPressed('KeyE') || k.justPressed('KeyQ')) { this.stop(); return; }
     const held = k.down('Space') || k.firing, press = held && this.armed; if (!held) this.armed = true;
     if (this.phase === 'aim') {
-      const slow = k.down('ShiftLeft') || k.down('ShiftRight') ? 0.12 : 1; this.yaw += (((k.down('KeyD') || k.down('ArrowRight')) - (k.down('KeyA') || k.down('ArrowLeft'))) * dt * 0.8 + (press ? 0 : k.mouseDX * 0.0014)) * slow;
-      this.spin = clamp(this.spin + ((k.down('KeyW') || k.down('ArrowUp')) - (k.down('KeyS') || k.down('ArrowDown'))) * dt * 1.4, -1, 1);
+      const slow = k.down('ShiftLeft') || k.down('ShiftRight') ? 0.12 : 1; this.yaw += (k.right * dt * 0.8 + (press ? 0 : k.mouseDX * 0.0014)) * slow;
+      this.spin = clamp(this.spin + (Math.abs(k.ahead) >= Math.abs(k.right) ? k.ahead : 0) * dt * 1.4, -1, 1);
       if (press) { this.charge += dt; const c = (this.charge / 1.5) % 2; this.power = Math.max(0.03, c < 1 ? c : 2 - c); } else if (this.charge > 0) { this.phase = 'swing'; this.wait = 0.09; }
     } else if (this.phase === 'swing') {
       this.wait -= dt; if (this.wait <= 0) { strike(this.balls[0], this.yaw, 0.35 + 6.4 * this.power ** 1.5, this.spin); audio.putt(this.power); this.phase = 'roll'; this.rolled = 0; this.fell = []; this.shots++; }
@@ -162,7 +163,7 @@ export class Billiards {
     }
     const u = this.hud(); u.meter.classList.toggle('on', aim && this.charge > 0); u.fill.style.width = `${this.power * 100}%`; u.spin.classList.toggle('on', on); u.dot.style.top = `${50 - this.spin * 32}%`;
     if (this.said > 0 && (this.said -= dt) <= 0) u.say.classList.remove('on');
-    if (this.phase === 'over') { this.wait -= dt; if (this.wait <= 0 && this.end) { this.tell(`${this.end}\nSpace: play again     E: stop`, 1e9); this.end = null; } }
+    if (this.phase === 'over') { this.wait -= dt; if (this.wait <= 0 && this.end) { this.tell(`${this.end}\n${touch.on ? 'Shoot' : 'Space'}: play again     ${touch.on ? 'Stop' : 'E'}: stop`, 1e9); this.end = null; } }
   }
   // low behind the cue ball to aim, up and to one side to watch the balls run
   view(cam, dt) {

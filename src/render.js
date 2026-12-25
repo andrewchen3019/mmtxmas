@@ -8,13 +8,14 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { N8AOPass } from 'n8ao';
+import { phone } from './touch.js';
 import { SoftBloomPass } from './bloom.js';
 import { SHADE_GLSL, shadeUniforms } from './shade.js';
 
 // Quality: 'high' (AO + bloom + SMAA), 'medium' (MSAA + bloom), 'low' (no AO/bloom, lower resolution)
 const urlQ = new URLSearchParams(location.search).get('quality');
 export const quality = {
-  level: ['high', 'medium', 'low'].includes(urlQ) ? urlQ : 'high',
+  level: ['high', 'medium', 'low'].includes(urlQ) ? urlQ : phone ? 'medium' : 'high',
   forced: !!urlQ,
   listeners: new Set(),
   set(l) { this.level = l; this.listeners.forEach((f) => f(l)); },
@@ -97,7 +98,7 @@ export class Pipeline {
   build() {
     const r = this.renderer;
     const q = quality.level;
-    r.setPixelRatio(Math.min(devicePixelRatio, q === 'low' ? 1 : q === 'medium' ? 1.5 : 2));
+    r.setPixelRatio(Math.min(devicePixelRatio, q === 'low' ? (phone ? 1.25 : 1) : q === 'medium' ? 1.5 : 2));
     const size = r.getDrawingBufferSize(new THREE.Vector2());
     const w = size.x, h = size.y;
     const depth = () => (q === 'high' && this.opts.ao > 0 ? null : new THREE.DepthTexture(w, h, THREE.UnsignedIntType));

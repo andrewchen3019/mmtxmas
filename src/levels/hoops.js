@@ -5,6 +5,7 @@ import { makePlush, plushReady, animateResident, thinPlush, rigStanding, stand, 
 import { RESIDENTS } from '../residents.js';
 import { animateFergs } from '../models.js';
 import { input } from '../input.js';
+import { touch } from '../touch.js';
 import { audio } from '../audio.js';
 import { ui } from '../ui.js';
 import { Match, IDEAL, WIN, BALL_R } from './hoopsMatch.js';
@@ -76,7 +77,7 @@ export class Hoops {
       if (!shoot) this.free = true; if (shoot && this.free && this.overT <= this.t) { this.free = false; this.again(); return; }
     }
     // W is towards the basket, which lies to the west
-    const inp = { u: (k.down('KeyS') || k.down('ArrowDown')) - (k.down('KeyW') || k.down('ArrowUp')), v: (k.down('KeyA') || k.down('ArrowLeft')) - (k.down('KeyD') || k.down('ArrowRight')), shoot, steal: k.justPressed('KeyE') };
+    const inp = { u: -k.ahead, v: -k.right, shoot, steal: k.justPressed('KeyE') };
     for (let n = Math.max(1, Math.ceil(dt / 0.018)), i = 0; i < n; i++) { m.update(dt / n, i ? { ...inp, steal: false } : inp); }
     for (const e of m.events) this.hear(e); m.events.length = 0;
     this.pose(dt); this.meter();
@@ -94,7 +95,7 @@ export class Hoops {
   finish() {
     const win = this.match.winner === 'F', s = this.match.score, L = this.lvl; audio.buzzer(); this.free = false; this.overT = this.t + 0.8; this.joy = 1.6; let prize = '';
     if (win) { audio.success(); if (!this.paid) { this.paid = true; L.game.potions += PRIZE; audio.potion(); L.drink(); ui.setStats(L.game); prize = ` +${PRIZE} health potions.`; } }
-    this.draw(win ? 'FERGS WINS!' : 'DUKE BEAR WINS!'); this.tell(`${win ? 'You win' : 'Duke Bear wins'} ${Math.max(s.F, s.D)} to ${Math.min(s.F, s.D)}!${prize}\nSpace to play again, Q to stop`, 1e9, win);
+    this.draw(win ? 'FERGS WINS!' : 'DUKE BEAR WINS!'); this.tell(`${win ? 'You win' : 'Duke Bear wins'} ${Math.max(s.F, s.D)} to ${Math.min(s.F, s.D)}!${prize}\n${touch.on ? 'Shoot' : 'Space'} to play again, ${touch.on ? 'Stop' : 'Q'} to stop`, 1e9, win);
   }
   meter() {
     const h = this.ui, m = this.match, on = m.has === 'F' && m.charge > 0, w = m.window(); h.meter.classList.toggle('on', on); h.clock.textContent = m.phase === 'play' && m.has ? Math.max(0, Math.ceil(m.clock)) : '';

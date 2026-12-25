@@ -22,6 +22,17 @@ broadcasting booth, and Gogo cuts in from his lair with his Bear Soldiers. **Ski
 the sleigh. The script, with its camera shots and gestures, is in `src/introLines.js`. The browser's own speech reads
 the lines out until there are recordings of them (see `src/voices/README.md`).
 
+## On a phone or tablet
+
+Open the same address in the phone's browser and hold it sideways. The left thumb is a stick (walk, fly, steer the sled), dragging on the
+right looks around, and the buttons in the corner change with what Fergs is doing. Doors, elevators and presents get a red
+button of their own. The menu at the top right has the controls, sound, music, graphics quality, full screen and the way back
+to the sleigh. On an iPhone, **Share → Add to Home Screen** is the way to full screen.
+
+To try it from the computer you develop on, run `npm run dev -- --host` and open the "Network" address on a phone in the same Wi-Fi.
+`?touch=1` in the address shows the touch controls on a computer. It is all in `src/touch.js`. Phones start at medium
+graphics quality with smaller textures, to stay within their browser's memory.
+
 ## How to play
 
 **Health and jollyness**

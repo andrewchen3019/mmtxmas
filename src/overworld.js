@@ -9,7 +9,7 @@ import { Weather, WEATHER } from './weather.js';
 import { input } from './input.js';
 import { ui, COMMON_CONTROLS } from './ui.js';
 import { audio } from './audio.js';
-import { surface, tex, sparkTexture } from './materials.js';
+import { surface, tex, arrived, sparkTexture } from './materials.js';
 import { Coins, JOLLY } from './jolly.js';
 import { makeSky, skyEnvironment } from './sky.js';
 import { Pipeline } from './render.js';
@@ -62,7 +62,7 @@ export async function loadWorld(onProgress) {
   await Promise.all(files.map(([f, srgb]) => new Promise((res) => {
     const t = tex(f, srgb);
     const fin = () => { done++; onProgress?.(done / files.length); res(); };
-    const check = () => (t.image && (t.image.complete || t.image.naturalWidth) ? fin() : setTimeout(check, 30));
+    const check = () => (arrived(t) ? fin() : setTimeout(check, 30));
     check();
   })));
 }
@@ -968,12 +968,10 @@ export class Overworld {
     if (this.crash) { this.updateCrash(dt); return; }
     const k = input;
     // --- controls
-    let turn = 0;
-    if (k.down('KeyA') || k.down('ArrowLeft')) turn += 1;
-    if (k.down('KeyD') || k.down('ArrowRight')) turn -= 1;
+    let turn = -k.right;
     if (k.down('KeyW') || k.down('ArrowUp')) this.speed = Math.min(700, this.speed + dt * 160);
     if (k.down('KeyS') || k.down('ArrowDown')) this.speed = Math.max(70, this.speed - dt * 160);
-    let climb = 0;
+    let climb = k.stick.y; // the thumb stick climbs and descends; its buttons are the throttle
     if (k.down('Space')) climb += 1;
     if (k.down('KeyC') || k.down('ShiftLeft') || k.down('ShiftRight')) climb -= 1;
     if (k.justPressed('KeyV')) {

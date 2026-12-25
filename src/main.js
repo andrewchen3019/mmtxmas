@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { loadAssets } from './models.js';
 import { input, initInput } from './input.js';
+import { touch, phone, initTouch, canFill, fillScreen } from './touch.js';
 import { ui } from './ui.js';
 import { audio } from './audio.js';
 import { Overworld, DESTINATIONS, loadWorld } from './overworld.js';
@@ -29,6 +30,7 @@ quality.listeners.add((l) => {
 });
 document.getElementById('app').appendChild(renderer.domElement);
 initInput(renderer.domElement);
+initTouch(renderer.domElement);
 
 const PORTRAIT = `${import.meta.env.BASE_URL}death/funeral_portrait.png`; // of the death screen
 
@@ -70,6 +72,7 @@ const game = {
     this.entering = true;
     audio.unlock();
     audio.stopMusic();
+    if (phone) fillScreen();
     await ui.fade(true, 400);
     ui.home(null);
     ui.showHUD(false);
@@ -144,7 +147,7 @@ const game = {
     ui.cinema(true);
     ui.infoBox({
       title: 'Down the mountain!',
-      body: `${this.finished ? '' : 'The present is under the tree! Now ride Pika\'s sled down to the Mew Mew sleigh.<br>'}Steer with <kbd>A</kbd> <kbd>D</kbd>, lean forward with <kbd>W</kbd>, brake with <kbd>S</kbd> and hop over logs with <kbd>Space</kbd>.`,
+      body: `${this.finished ? '' : 'The present is under the tree! Now ride Pika\'s sled down to the Mew Mew sleigh.<br>'}${touch.on ? 'Steer with the stick: forward to go faster, back to brake. Hop over logs with <b>Hop</b>.' : 'Steer with <kbd>A</kbd> <kbd>D</kbd>, lean forward with <kbd>W</kbd>, brake with <kbd>S</kbd> and hop over logs with <kbd>Space</kbd>.'}`,
       buttons: [{ label: 'Ride!', onClick: () => { ui.hideInfoBox(); ui.cinema(false); document.activeElement?.blur(); ride.go(); } }],
     });
     this.paused = this.entering = false;
@@ -179,6 +182,26 @@ const game = {
     this.mode = this.overworld;
     this.overworld.enter(this.delivered, fromLevel);
     this.paused = false;
+  },
+
+  // On a touch screen: everything that has a key of its own on a keyboard
+  menu() {
+    if (this.paused || this.entering || ui.overlayOpen || !touch.kind) return;
+    const help = touch.help, m = this.mode, box = audio.jukebox;
+    const games = ['golf', 'pool', 'hoops'].includes(touch.kind);
+    this.paused = true;
+    const show = () => ui.overlay('Paused', `<div class="help">${help.map(([a, b]) => `<b>${a}</b><span>${b}</span>`).join('')}</div>`, [
+      { label: 'Resume', onClick: () => { ui.hideOverlay(); this.paused = false; } },
+      ...(m === this.overworld || games ? [] : [{ label: 'Back to the sleigh', secondary: true, onClick: () => this.backToOverworld() }]),
+      { label: audio.muted ? 'Sound: off' : 'Sound: on', secondary: true, onClick: () => { audio.toggleMute(); show(); } },
+      ...(box.songs.length ? [
+        { label: box.on ? 'Music: on' : 'Music: off', secondary: true, onClick: () => { box.toggle(); show(); } },
+        { label: 'Next song', secondary: true, onClick: () => { box.skip(1); ui.toast(box.song.title, 1200); show(); } },
+      ] : []),
+      { label: `Graphics: ${quality.level}`, secondary: true, onClick: () => { quality.cycle(); show(); } },
+      ...(canFill() ? [{ label: document.fullscreenElement ? 'Leave full screen' : 'Full screen', secondary: true, onClick: async () => { await fillScreen(!document.fullscreenElement); show(); } }] : []),
+    ], 'menu');
+    show();
   },
 
   confirmLeave() {
@@ -270,6 +293,7 @@ async function boot() {
 
 // Lock the mouse for looking around in the stealth scenes (only from a real click; may be refused)
 function lockPointer() {
+  if (touch.on) return;
   try {
     const p = renderer.domElement.requestPointerLock();
     p?.catch?.(() => {});
@@ -294,6 +318,17 @@ function soundKeys() {
   if (n) { box.skip(n); ui.toast(box.song.title, 1200); }
 }
 ui.player(audio.jukebox);
+ui.onMenu(() => game.menu());
+
+// What a touch screen has to show buttons for
+function playing() {
+  const m = game.mode;
+  if (!m || game.paused || game.entering || ui.overlayOpen) return null;
+  if (m === game.overworld) return m.atHome || m.crash ? null : 'fly';
+  if (m.sledding) return m.state === 'ride' ? 'sled' : null;
+  return { play: m.exploring ? 'explore' : 'foot', golf: 'golf', pool: 'pool', hoops: 'hoops' }[m.state] || null;
+}
+document.addEventListener('visibilitychange', () => audio.rest(document.hidden));
 
 const clock = new THREE.Clock();
 function frame() {
@@ -302,6 +337,7 @@ function frame() {
   const m = game.mode;
   if (m) {
     if (m.camera.aspect !== innerWidth / innerHeight) { m.camera.aspect = innerWidth / innerHeight; m.camera.updateProjectionMatrix(); }
+    touch.play(playing());
     if (!game.paused && !ui.overlayOpen) { m.update(dt); autoQ.tick(dt); }
     if (input.justPressed('KeyG')) quality.cycle();
     soundKeys();
