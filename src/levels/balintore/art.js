@@ -77,18 +77,57 @@ export function persian(field = '#8e1f22', border = '#1d2547', accent = '#c79a5a
     g.globalAlpha = 0.46; g.fillStyle = '#5b3a2a'; g.fillRect(0, 0, w, h); g.globalAlpha = 1; // faded with age
   })));
 }
+// A stag at gaze, nose to the right: outline (closed) and antlers, in units of a hundredth of its length
+const STAG = [[112, -60], [108, -53], [92, -51], [85, -38], [79, -14], [74, 6], [72, 22], [70, 45], [73, 70], [65, 70], [63, 46], [59, 22], [53, 13], [50, 40], [47, 68], [39, 68], [43, 42], [41, 14], [10, 13], [-20, 8], [-28, 20], [-24, 34], [-34, 52], [-31, 70], [-39, 70], [-42, 52], [-37, 34], [-46, 18], [-51, 30], [-60, 48], [-59, 68], [-67, 68], [-68, 46], [-61, 28], [-65, 8], [-67, -8], [-74, -6], [-69, -18], [-56, -25], [-20, -23], [20, -25], [44, -31], [58, -45], [67, -64], [73, -73], [62, -80], [79, -80], [91, -75], [103, -68]];
+const ANTLERS = [[[80, -77], [66, -96], [62, -114], [70, -134]], [[69, -92], [84, -104], [87, -112]], [[63, -110], [78, -122], [80, -132]], [[65, -124], [55, -136], [54, -144]], [[86, -77], [102, -94], [107, -112], [100, -134]], [[99, -90], [115, -99], [119, -108]], [[106, -108], [121, -118], [124, -128]], [[104, -122], [112, -136], [112, -144]]];
+// Woven verdure: a wood full of broad leaves, a glimpse of hills, a stag among the flowers, all in faded wool
 export function verdure(s = 1) {
-  return once('verdure' + s, () => cloth(paint(640, 512, (g, w, h) => {
-    const R = rng(s * 733 + 5); g.fillStyle = '#4b4a32'; g.fillRect(0, 0, w, h);
-    const sky = g.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, '#8d8a68'); sky.addColorStop(0.5, '#6a6a48'); sky.addColorStop(1, '#2d3222'); g.fillStyle = sky; g.fillRect(40, 40, w - 80, h - 80);
-    g.save(); g.beginPath(); g.rect(40, 40, w - 80, h - 80); g.clip();
-    for (let i = 0; i < 7; i++) { const x = 60 + i * 88 + R() * 30; g.fillStyle = '#33261a'; g.fillRect(x, h * 0.3, 9 + R() * 9, h * 0.6); }
-    for (let i = 0; i < 2600; i++) { const y = 40 + Math.pow(R(), 1.3) * (h - 80), d = y / h, c = [[74, 82, 46], [48, 62, 40], [108, 104, 60], [58, 74, 66], [90, 70, 40]][Math.floor(R() * 5)].map((q) => Math.round(q * (1.15 - d * 0.5))); g.fillStyle = `rgb(${c})`; g.beginPath(); g.ellipse(R() * w, y, 4 + R() * 9, 2 + R() * 4, R() * 3, 0, 7); g.fill(); }
-    g.fillStyle = '#7b5836'; g.beginPath(); g.ellipse(w * 0.55, h * 0.66, 58, 26, 0, 0, 7); g.fill(); for (const x of [-42, -28, 28, 42]) g.fillRect(w * 0.55 + x, h * 0.67, 7, 66); g.beginPath(); g.ellipse(w * 0.55 + 66, h * 0.54, 17, 11, 0.4, 0, 7); g.fill(); g.fillRect(w * 0.55 + 42, h * 0.54, 17, 50);
-    g.strokeStyle = '#b89a62'; g.lineWidth = 4; for (const q of [-1, 1]) { g.beginPath(); g.moveTo(w * 0.55 + 62, h * 0.53); g.quadraticCurveTo(w * 0.55 + 62 + q * 34, h * 0.46, w * 0.55 + 62 + q * 22, h * 0.36); g.stroke(); }
-    g.restore(); g.strokeStyle = '#7a3a28'; g.lineWidth = 26; g.strokeRect(22, 22, w - 44, h - 44); g.strokeStyle = '#b08c50'; g.lineWidth = 3; g.strokeRect(38, 38, w - 76, h - 76); g.strokeRect(7, 7, w - 14, h - 14);
-    for (let i = 0; i < 64; i++) { const t = i / 64; g.fillStyle = ['#b08c50', '#4c6248', '#c2ab74'][i % 3]; for (const y of [22, h - 22]) { g.beginPath(); g.arc(t * w + 5, y, 7, 0, 7); g.fill(); } }
-    for (let y = 0; y < h; y += 2) { g.fillStyle = 'rgba(0,0,0,.09)'; g.fillRect(0, y, w, 1); }
+  return once('verdure' + s, () => cloth(paint(1024, 820, (g, w, h) => {
+    const R = rng(s * 733 + 5), pick = (a) => a[Math.floor(R() * a.length)], M = 66;
+    const smooth = (P, close) => { const n = P.length; g.beginPath(); if (close) { g.moveTo((P[n - 1][0] + P[0][0]) / 2, (P[n - 1][1] + P[0][1]) / 2); for (let i = 0; i < n; i++) g.quadraticCurveTo(P[i][0], P[i][1], (P[i][0] + P[(i + 1) % n][0]) / 2, (P[i][1] + P[(i + 1) % n][1]) / 2); } else { g.moveTo(...P[0]); for (let i = 1; i < n - 1; i++) g.quadraticCurveTo(P[i][0], P[i][1], i === n - 2 ? P[i + 1][0] : (P[i][0] + P[i + 1][0]) / 2, i === n - 2 ? P[i + 1][1] : (P[i][1] + P[i + 1][1]) / 2); } };
+    // one leaf: a light half, a dark half and a pale rib
+    const leaf = (x, y, l, a, [c1, c2, c3], fat = 0.34) => {
+      g.save(); g.translate(x, y); g.rotate(a);
+      for (const q of [-1, 1]) { g.fillStyle = q < 0 ? c1 : c2; g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(l * 0.25, q * l * fat, l * 0.7, q * l * fat * 0.9, l, 0); g.lineTo(0, 0); g.fill(); }
+      if (l > 14) { g.strokeStyle = c3; g.lineWidth = Math.max(0.8, l * 0.03); g.beginPath(); g.moveTo(0, 0); g.lineTo(l * 0.93, 0); g.stroke(); if (l > 34) for (let k = 0.2; k < 0.85; k += 0.16) for (const q of [-1, 1]) { g.lineWidth = l * 0.014; g.beginPath(); g.moveTo(l * k, 0); g.lineTo(l * (k + 0.12), q * l * fat * 0.62 * Math.sin(k * Math.PI)); g.stroke(); } }
+      g.restore();
+    };
+    const FAR = [['#7f8464', '#6b7257', '#99997a'], ['#74795a', '#5f684f', '#8f8f6c'], ['#6d7a70', '#5b685f', '#8b9484']], MID = [['#66703f', '#48552f', '#8b8a55'], ['#556443', '#3a4a33', '#7d8559'], ['#7b7743', '#5b5a33', '#a29a62'], ['#4b6058', '#354843', '#74877a']], NEAR = [['#5c6b3c', '#37472a', '#9a9a60'], ['#476052', '#2c403a', '#7f9682'], ['#847a42', '#5d5730', '#b5a868'], ['#6d5a34', '#4a3d25', '#a08a55']];
+    g.save(); g.beginPath(); g.rect(M, M, w - 2 * M, h - 2 * M); g.clip();
+    const sky = g.createLinearGradient(0, M, 0, h * 0.6); sky.addColorStop(0, '#8f967f'); sky.addColorStop(1, '#c0b78f'); g.fillStyle = sky; g.fillRect(0, 0, w, h);
+    for (const [y, c, k] of [[0.42, '#8f9a8a', 34], [0.48, '#78866f', 22], [0.55, '#6a7450', 14]]) { const P = []; for (let x = -20; x <= w + 40; x += 60) P.push([x, h * y + Math.sin(x * 0.011 + y * 60) * k + (R() - 0.5) * k * 0.5]); smooth(P); g.lineTo(w + 40, h); g.lineTo(-20, h); g.fillStyle = c; g.fill(); }
+    { const x = w * 0.43, y = h * 0.43; g.fillStyle = '#b3a481'; g.fillRect(x, y - 44, 60, 52); g.fillRect(x - 14, y - 66, 18, 74); g.fillRect(x + 54, y - 58, 18, 66); g.fillStyle = '#77553f'; for (const [a, b, c] of [[x - 5, y - 92, 13], [x + 63, y - 82, 13], [x + 30, y - 66, 34]]) { g.beginPath(); g.moveTo(a, b); g.lineTo(a + c, b + 26); g.lineTo(a - c, b + 26); g.fill(); } g.fillStyle = '#5c4f3c'; for (let i = 0; i < 4; i++) g.fillRect(x + 6 + i * 14, y - 30, 5, 10); }
+    for (let i = 0; i < 500; i++) { const x = R() * w, y = h * (0.47 + R() * 0.12); leaf(x, y, 9 + R() * 8, R() * 6.3, pick(FAR)); }
+    const lawn = g.createLinearGradient(0, h * 0.56, 0, h); lawn.addColorStop(0, '#77794c'); lawn.addColorStop(1, '#39412a'); g.fillStyle = lawn; g.fillRect(0, h * 0.58, w, h);
+    // four trees whose crowns meet overhead, open towards the hills
+    for (const [x, lean, t] of [[0.13, 26, 26], [0.29, -14, 17], [0.72, 18, 18], [0.88, -30, 27]]) {
+      const X = x * w, P = (k) => X + lean * Math.sin(k * 2.2);
+      for (let q = 0; q < 3; q++) { g.strokeStyle = ['#3b2d1f', '#5d4a30', '#80694399'][q]; g.lineWidth = t * [1, 0.55, 0.14][q]; g.beginPath(); g.moveTo(P(1) - q * t * 0.14, h * 0.8); for (let k = 0.9; k >= 0; k -= 0.1) g.lineTo(P(k) - q * t * 0.14, h * (0.1 + 0.7 * k)); g.stroke(); }
+      for (let i = 0; i < 330; i++) { const a = R() * 6.3, r = Math.sqrt(R()); leaf(X + lean * 0.4 + Math.cos(a) * r * w * 0.17, h * 0.2 + Math.sin(a) * r * h * 0.21, 20 + R() * 20, Math.PI / 2 + (R() - 0.5) * 2.6, pick(i < 130 ? NEAR : MID)); }
+    }
+    { // the stag
+      const k = w * 0.00175, X = w * 0.49, Y = h * 0.665, at = (P) => P.map(([x, y]) => [X + x * k, Y + y * k]);
+      g.fillStyle = 'rgba(30,32,18,.45)'; g.beginPath(); g.ellipse(X, Y + 70 * k, 92 * k, 8 * k, 0, 0, 7); g.fill();
+      const coat = g.createLinearGradient(0, Y - 40 * k, 0, Y + 70 * k); coat.addColorStop(0, '#a87a48'); coat.addColorStop(0.5, '#8a5f37'); coat.addColorStop(1, '#5c4029');
+      smooth(at(STAG), true); g.fillStyle = coat; g.fill(); g.strokeStyle = '#3a291a'; g.lineWidth = 2.6; g.stroke(); g.save(); g.clip();
+      for (let i = 0; i < 420; i++) { const x = X + (R() * 200 - 80) * k, y = Y + (R() * 160 - 85) * k; g.strokeStyle = R() < 0.5 ? 'rgba(212,170,110,.35)' : 'rgba(52,34,20,.3)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 9 * k, y + 5 * k); g.stroke(); }
+      g.fillStyle = 'rgba(225,200,150,.5)'; g.beginPath(); g.ellipse(X + 8 * k, Y + 12 * k, 48 * k, 6 * k, 0, 0, 7); g.fill(); g.restore();
+      g.fillStyle = '#1c130c'; g.beginPath(); g.arc(X + 91 * k, Y - 67 * k, 2.1 * k, 0, 7); g.arc(X + 111 * k, Y - 60 * k, 2 * k, 0, 7); g.fill();
+      g.lineCap = 'round'; for (const [c, d] of [['#3a291a', 6.4], ['#c9ad78', 3.8]]) { g.strokeStyle = c; ANTLERS.forEach((A, i) => { smooth(at(A)); g.lineWidth = d * k * (i % 4 ? 0.62 : 0.85); g.stroke(); }); }
+    }
+    // undergrowth: broad leaves in tufts with flowers between them, over the hooves
+    for (let i = 0; i < 70; i++) { const y = h * (0.77 + 0.16 * i / 70), x = R() * w, n = 6 + Math.floor(R() * 4), l = 30 + 52 * i / 70, c = pick(NEAR); for (let j = 0; j < n; j++) leaf(x, y + l * 0.5, l * (0.8 + R() * 0.4), -Math.PI / 2 + (j / (n - 1) - 0.5) * 2.5, c, 0.2 + R() * 0.1); }
+    for (let i = 0; i < 90; i++) { const x = R() * w, y = h * (0.74 + R() * 0.18), r = 5 + R() * 5, c = pick(['#b6543f', '#d8c794', '#c98f55', '#7f8fa0', '#c4a3a0']); g.fillStyle = c; for (let j = 0; j < 5; j++) { const a = j * 1.257 + i; g.beginPath(); g.ellipse(x + Math.cos(a) * r * 0.7, y + Math.sin(a) * r * 0.7, r * 0.55, r * 0.4, a, 0, 7); g.fill(); } g.fillStyle = '#e0c46e'; g.beginPath(); g.arc(x, y, r * 0.3, 0, 7); g.fill(); }
+    g.restore();
+    // border: a running garland on madder red between gold bands
+    g.strokeStyle = '#6f2f24'; g.lineWidth = M - 12; g.strokeRect(M / 2, M / 2, w - M, h - M);
+    const walk = (f) => { const A = w - M, B = h - M, L = 2 * (A + B), n = 92; for (let i = 0; i < n; i++) { let d = i / n * L; const q = d < A ? [d, 0, 0] : (d -= A) < B ? [A, d, 1] : (d -= B) < A ? [A - d, B, 2] : [0, B - (d - A), 3]; f(M / 2 + q[0], M / 2 + q[1], q[2] * Math.PI / 2, i); } };
+    walk((x, y, a, i) => { for (const q of [-1, 1]) leaf(x, y, 25, a + q * 0.85, pick(MID), 0.3); if (i % 3 === 0) { g.fillStyle = ['#d1b477', '#c77a55', '#d9cba2'][(i / 3) % 3]; for (let j = 0; j < 6; j++) { g.beginPath(); g.arc(x + Math.cos(j * 1.047) * 7, y + Math.sin(j * 1.047) * 7, 5, 0, 7); g.fill(); } g.fillStyle = '#7a3a28'; g.beginPath(); g.arc(x, y, 4.5, 0, 7); g.fill(); } });
+    g.strokeStyle = '#b4935a'; for (const [o, t] of [[M - 5, 5], [M + 2, 2], [6, 6]]) { g.lineWidth = t; g.strokeRect(o, o, w - 2 * o, h - 2 * o); }
+    // the weave: ribs across, and warps that show a little between them
+    for (let y = 0; y < h; y += 3) { g.fillStyle = 'rgba(0,0,0,.13)'; g.fillRect(0, y, w, 1); g.fillStyle = 'rgba(255,240,205,.05)'; g.fillRect(0, y + 1, w, 1); }
+    for (let i = 0; i < 9000; i++) { g.fillStyle = R() < 0.5 ? 'rgba(0,0,0,.08)' : 'rgba(255,235,200,.07)'; g.fillRect(R() * w, Math.floor(R() * h / 3) * 3 + 1, 3 + R() * 9, 2); }
+    g.globalAlpha = 0.16; g.fillStyle = '#7a6446'; g.fillRect(0, 0, w, h); g.globalAlpha = 1;
   })));
 }
 // The pictures in the gilt frames are files, public/paintings/<id>.jpg, so that anyone can hang their own. A file of

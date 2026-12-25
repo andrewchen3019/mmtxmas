@@ -577,10 +577,10 @@ def marble():
 # ------------------------------------------------------------------ generic micro detail (applied to plain painted materials)
 def detail():
     n = N // 2
-    fine = noise(n, 1.1, 170, hi=160)
-    mid = noise(n, 1.7, 171, hi=18)
-    h = fine * 0.5 + mid * 0.5
-    col = np.ones((n, n, 3)) * (0.9 + 0.1 * mid[..., None])
+    fine = noise(n, 1.1, 170, lo=7, hi=160)
+    mid = noise(n, 1.7, 171, lo=7, hi=24)  # nothing broad: it would show as a pattern where the tile repeats
+    h = fine * 0.65 + mid * 0.35
+    col = np.ones((n, n, 3)) * (0.935 + 0.03 * mid[..., None])
     save('detail', col, h, 0.85 + 0.15 * fine, 1.4, ao=0.95 + 0.05 * h)
 
 

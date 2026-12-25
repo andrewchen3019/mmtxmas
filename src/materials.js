@@ -542,7 +542,8 @@ export function foliage(kind = 'needles', color = '#ffffff') {
       map: tex(`${kind}.png`, true, false), color, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85,
     });
     // light passing through needles: soften the dark back faces a little
-    nearFade(m, 1.0, 2.3, (sh) => {
+    const indoors = kind === 'needles'; // (a Christmas tree is there to be looked at from close by)
+    nearFade(m, indoors ? 0.3 : 1.0, indoors ? 0.8 : 2.3, (sh) => {
       sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>',
         '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse += diffuseColor.rgb * 0.04;');
     });
