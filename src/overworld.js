@@ -418,12 +418,20 @@ export class Overworld {
   buildCampus() {
     const U = WORLD.uni;
     const g = new THREE.Group();
-    const stone = surface('ashlar', { color: '#b8aa96', scale: 6 });
+    const stone = surface('ashlar', { color: '#b8aa96', scale: 6, emissive: '#3a2c1c', emissiveIntensity: 0.35 }); // a little lamplight from the walks
     const slate = surface('slate', { snow: 1.2, scale: 6 });
     const glass = new THREE.MeshStandardMaterial({ color: '#2a2016', emissive: '#ffb060', emissiveIntensity: 2.5 });
-    const base = heightAt(U.x, U.z);
+    const base = heightAt(U.x, U.z), panes = [];
     for (const b of U.buildings) {
       const x = b.x - U.x, z = b.z - U.z;
+      // rows of lancet windows on all four sides, some of them lit
+      if (b.kind !== 'tower') for (const [L, off, ry, nx, nz] of [[b.w, b.d / 2, 0, 0, 1], [b.w, b.d / 2, Math.PI, 0, -1], [b.d, b.w / 2, Math.PI / 2, 1, 0], [b.d, b.w / 2, -Math.PI / 2, -1, 0]]) {
+        const n = Math.floor((L - 3) / 4.2), floors = Math.max(1, Math.floor((b.h - 4) / 4.4));
+        for (let i = 0; i < n; i++) for (let f = 0; f < floors; f++) {
+          const u = (i - (n - 1) / 2) * 4.2, k = hash(b.x + u + nx * 7, b.z + f * 13 + nz * 5);
+          panes.push([x + nx * (off + 0.06) + nz * u, base + 2.6 + f * 4.4, z + nz * (off + 0.06) - nx * u, ry, k < 0.42 ? 0.5 + k * 1.6 : 0.02]);
+        }
+      }
       const walls = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.d), stone);
       walls.position.set(x, base + b.h / 2 - 1, z);
       this.addSolid(b.x, b.z, b.w, b.d, base + b.h * (b.kind === 'tower' ? 1.2 : 1.1));
@@ -460,6 +468,11 @@ export class Overworld {
         g.add(win);
       }
     }
+    const lancet = new THREE.Shape([[-0.75, -1.3], [0.75, -1.3], [0.75, 0.5], [0.45, 1.05], [0, 1.4], [-0.45, 1.05], [-0.75, 0.5]].map(([x, y]) => new THREE.Vector2(x, y)));
+    const lit = new THREE.InstancedMesh(new THREE.ShapeGeometry(lancet), new THREE.MeshBasicMaterial({ color: '#ffffff', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }), panes.length);
+    const o = new THREE.Object3D(), tint = new THREE.Color();
+    panes.forEach(([x, y, z, ry, k], i) => { o.position.set(x, y, z); o.rotation.y = ry; o.updateMatrix(); lit.setMatrixAt(i, o.matrix); lit.setColorAt(i, tint.set('#ffb869').multiplyScalar(k * 1.6)); });
+    lit.frustumCulled = false; g.add(lit);
     this.scene.add(g);
     this.wrapped.push([g, U.x, U.z]);
   }

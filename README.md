@@ -243,6 +243,8 @@ src/burn.js         Fergs burning up and dissolving when he touches lava
 src/materials.js    Triplanar PBR surfaces (snow, rock, brick, stone…), lava, foliage cards, rocks
 src/sky.js          Night sky shader (stars, Milky Way, moon) and the environment map built from it
 src/render.js       Post-processing pipeline, quality levels and automatic quality
+src/bloom.js        The glow round bright lights
+src/shade.js        Soft shadows on the ground under Fergs and the bears
 src/flora.js        Fir trees and shrubs made of needle and leaf cards
 public/textures/    Texture sets (colour, normal, AO/roughness/height)
 tools/export_characters.py  Converts the characters' .blend files to .glb and .fur
