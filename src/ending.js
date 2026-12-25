@@ -8,6 +8,7 @@ import { box, garland, candyCane, snowfall, confetti, spot, lamp, roomLight } fr
 import { makeConifer } from './flora.js';
 import { makeSky } from './sky.js';
 import { surface } from './materials.js';
+import { fbm } from './noise.js';
 import { mergeStatic } from './merge.js';
 import { Pipeline } from './render.js';
 import { ui } from './ui.js';
@@ -50,7 +51,14 @@ export class Ending {
     s.fog = new THREE.FogExp2('#22335c', 0.02);
 
     // the clearing in the forest
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(90, 48).rotateX(-Math.PI / 2), surface('snow', { scale: 3 }));
+    const ring = new THREE.RingGeometry(0.01, 90, 160, 120).rotateX(-Math.PI / 2), p = ring.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      // even where the party is, humps and banks towards the trees; rings close together in the middle
+      const r0 = Math.hypot(p.getX(i), p.getZ(i)), k = (r0 / 90) ** 1.5, x = p.getX(i) * k, z = p.getZ(i) * k, r = r0 * k, bank = THREE.MathUtils.smoothstep(r, 5.5, 12);
+      p.setXYZ(i, x, 0.035 * fbm(x * 0.9 + 3, z * 0.9 + 8) * THREE.MathUtils.smoothstep(r, 0.6, 3) - 0.02 + bank * 0.55 * (fbm(x * 0.17 + 5, z * 0.17 + 2) + 0.12), z);
+    }
+    ring.computeVertexNormals();
+    const ground = new THREE.Mesh(ring, surface('snow', { scale: 2.2, normal: 1.6, color: '#c3cede', sparkle: 1 }));
     ground.receiveShadow = true;
     s.add(ground);
     for (let i = 0; i < 46; i++) {
@@ -138,8 +146,8 @@ export class Ending {
     const moon = new THREE.DirectionalLight('#a9c0ff', 0.9);
     moon.position.copy(moonDir).multiplyScalar(40);
     s.add(moon);
-    spot(s, '#ffe2b8', 130, [3.4, 5.6, 6.5], [0, 0.8, -0.6], { angle: 0.75, shadow: true });
-    spot(s, '#ffc890', 60, [-4.5, 4, 5.5], [-0.5, 0.8, -0.6], { angle: 0.75 });
+    spot(s, '#ffe2b8', 95, [5.4, 4.2, 6.2], [0, 0.9, -0.6], { angle: 0.72, shadow: true });
+    spot(s, '#ffc890', 34, [-5.6, 3.2, 5.2], [-0.5, 1, -0.6], { angle: 0.75 });
     spot(s, '#ffd9a0', 90, [0, 4.2, 2.5], [0, 2.3, -3.3], { angle: 0.6 }); // on the tree
     for (const x of [-5.6, 5.6]) lamp(s, '#ffb060', 12, [x, 2.6, -1.4], 8);
   }

@@ -42,6 +42,24 @@ function hatFur(color = '#f2f0ea') {
     physical: { sheen: 1, sheenColor: new THREE.Color('#ffffff'), sheenRoughness: 0.8, roughness: 1 },
   });
 }
+// tufts: pushes a round surface in and out along its normals (points that share a place move together)
+function fluffy(geo, k) {
+  const p = geo.attributes.position, n = geo.attributes.normal, r = (v) => Math.round(v * 1e4) / 1e4;
+  for (let i = 0; i < p.count; i++) {
+    const x = r(p.getX(i)), y = r(p.getY(i)), z = r(p.getZ(i));
+    const d = k * (Math.sin(x * 47 + z * 31) * Math.sin(y * 43 + x * 29 + 1) + 0.7 * Math.sin(x * 97 + y * 83 + z * 61) + 0.5 * Math.sin(y * 171 - x * 139 + z * 113));
+    p.setXYZ(i, x + n.getX(i) * d, y + n.getY(i) * d, z + n.getZ(i) * d);
+  }
+  geo.computeVertexNormals();
+  // the seams of the sphere and the ring: same normal on both sides
+  const at = new Map(), m = geo.attributes.normal;
+  for (let i = 0; i < p.count; i++) { const key = `${r(p.getX(i))},${r(p.getY(i))},${r(p.getZ(i))}`; (at.get(key) ?? at.set(key, []).get(key)).push(i); }
+  for (const same of at.values()) if (same.length > 1) {
+    const v = new THREE.Vector3(); for (const i of same) v.add(new THREE.Vector3().fromBufferAttribute(m, i)); v.normalize();
+    for (const i of same) m.setXYZ(i, v.x, v.y, v.z);
+  }
+  return geo;
+}
 export function makeSantaHat(size = 1, { velvet, trim } = {}) {
   const g = new THREE.Group();
   const red = hatVelvet(velvet);
@@ -60,8 +78,8 @@ export function makeSantaHat(size = 1, { velvet, trim } = {}) {
   cone.computeVertexNormals();
   g.add(mesh(cone, red));
   const tip = line[18];
-  g.add(mesh(new THREE.SphereGeometry(0.13, 14, 10), white, tip.x, tip.y, 0));
-  const brim = mesh(new THREE.TorusGeometry(0.5, 0.12, 10, 28), white, 0, 0.06, 0);
+  g.add(mesh(fluffy(new THREE.SphereGeometry(0.13, 28, 20), 0.013), white, tip.x, tip.y, 0));
+  const brim = mesh(fluffy(new THREE.TorusGeometry(0.5, 0.115, 16, 84), 0.016), white, 0, 0.06, 0);
   brim.rotation.x = Math.PI / 2;
   g.add(brim);
   g.scale.setScalar(size);
@@ -112,10 +130,43 @@ const ribbonCache = new Map();
 function ribbonMat(color) {
   if (!ribbonCache.has(color)) {
     ribbonCache.set(color, new THREE.MeshPhysicalMaterial({
-      color, roughness: 0.3, metalness: 0.2, sheen: 1, sheenColor: new THREE.Color(color).multiplyScalar(1.4), sheenRoughness: 0.3,
+      color, side: THREE.DoubleSide, roughness: 0.3, metalness: 0.2, sheen: 1, sheenColor: new THREE.Color(color).multiplyScalar(1.4), sheenRoughness: 0.3,
     }));
   }
   return ribbonCache.get(color);
+}
+// A tied bow of flat ribbon, for a box of side 1: two loops, two notched tails lying on the lid, and the knot
+let bowGeo = null;
+function bowGeometry() {
+  if (bowGeo) return bowGeo;
+  const pos = [], idx = [];
+  const band = (line, width, notch = 0) => { // a ribbon along `line` (x, y, sideways), `width(u)` wide
+    const n = line.length, base = pos.length / 3;
+    line.forEach(([x, y, z], i) => {
+      const w = width(i / (n - 1)) / 2, cut = notch && i === n - 1 ? notch : 0;
+      for (let j = -2; j <= 2; j++) pos.push(x + (cut ? Math.sign(x) * cut * (Math.abs(j) / 2 - 1) : 0), y + 0.008 * (1 - (j / 2) ** 2), z + (j / 2) * w);
+    });
+    for (let i = 0; i < n - 1; i++) for (let j = 0; j < 4; j++) { const a = base + i * 5 + j; idx.push(a, a + 5, a + 1, a + 1, a + 5, a + 6); }
+  };
+  for (const side of [1, -1]) {
+    const loop = [];
+    for (let i = 0; i <= 22; i++) { // a teardrop: out over the top, back underneath
+      const a = (i / 22) * Math.PI * 2, r = Math.sin(a / 2);
+      loop.push([side * (0.015 + 0.27 * r ** 1.3 * (0.62 + 0.38 * Math.sin(a / 2))), 0.045 + 0.105 * r * (1 + Math.cos(a) * 0.9) * 0.9, side * 0.02 * r]);
+    }
+    band(loop, (u) => 0.055 + 0.085 * Math.sin(u * Math.PI) ** 0.7);
+    const tail = [];
+    for (let i = 0; i <= 12; i++) { const u = i / 12; tail.push([side * (0.02 + 0.33 * u), 0.04 * (1 - u) ** 2 + 0.008 + 0.022 * Math.sin(u * Math.PI * 2) ** 2 * (1 - u * 0.5), 0.02 + 0.15 * u * u + 0.05 * u]); }
+    band(tail, (u) => 0.05 + 0.06 * Math.min(1, u * 2.5), 0.045);
+  }
+  const knot = new THREE.SphereGeometry(1, 14, 10).scale(0.045, 0.036, 0.042).translate(0, 0.045, 0), k = knot.attributes.position, base = pos.length / 3;
+  for (let i = 0; i < k.count; i++) pos.push(k.getX(i), k.getY(i), k.getZ(i));
+  for (const i of knot.index.array) idx.push(base + i);
+  bowGeo = new THREE.BufferGeometry();
+  bowGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  bowGeo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2));
+  bowGeo.setIndex(idx); bowGeo.computeVertexNormals();
+  return bowGeo;
 }
 export function makePresent(size = 0.5, paletteIndex = 0) {
   const [box, ribbon, pattern] = presentPalettes[paletteIndex % presentPalettes.length];
@@ -129,15 +180,10 @@ export function makePresent(size = 0.5, paletteIndex = 0) {
   const rm = ribbonMat(ribbon);
   g.add(mesh(new THREE.BoxGeometry(s * 1.012, s * 0.812, s * 0.14), rm, 0, s * 0.4, 0));
   g.add(mesh(new THREE.BoxGeometry(s * 0.14, s * 0.812, s * 1.012), rm, 0, s * 0.4, 0));
-  for (const a of [0.7, -0.7]) {
-    const loop = mesh(new THREE.TorusGeometry(s * 0.15, s * 0.035, 8, 20), rm, a * s * 0.17, s * 0.85, 0);
-    loop.rotation.y = Math.PI / 2;
-    loop.rotation.x = a;
-    loop.scale.set(1, 1, 0.45);
-    g.add(loop);
-  }
-  const knot = mesh(new THREE.SphereGeometry(s * 0.06, 10, 8), rm, 0, s * 0.82, 0);
-  g.add(knot);
+  const bow = mesh(bowGeometry(), rm, 0, s * 0.806, 0);
+  bow.scale.setScalar(s);
+  bow.rotation.y = 0.45;
+  g.add(bow);
   return g;
 }
 
@@ -484,9 +530,10 @@ export function makeFergs(h = 1) {
   const box = new THREE.Box3().setFromObject(root);
   const wrapper = normalize(root, h);
   const scale = h / (box.max.y - box.min.y);
-  const hat = makeSantaHat(0.36 * h);
-  hat.position.set(0, h * 0.9, -0.02 * h);
-  hat.rotation.set(-0.3, 0, 0.18);
+  // (behind his eyes, which sit right on top)
+  const hat = makeSantaHat(0.3 * h);
+  hat.position.set(0.01 * h, h * 0.925, -0.105 * h);
+  hat.rotation.set(-0.42, 0, 0.14);
   wrapper.add(hat);
   wrapper.userData.limbs = limbs;
   wrapper.userData.scale = scale;

@@ -325,6 +325,18 @@ export function roomLight(renderer) {
   return room;
 }
 
+// an icicle of length 1, hanging down from the origin: rippled, a little crooked, thick at the root
+function icicle() {
+  const g = new THREE.CylinderGeometry(1, 1, 1, 10, 22, true).translate(0, -0.5, 0), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const u = -p.getY(i), a = Math.atan2(p.getZ(i), p.getX(i));
+    const r = 0.1 * (1 - u) ** 0.85 * (1 + 0.13 * Math.sin(u * 44) + 0.12 * Math.sin(a * 2 + u * 7)) + 0.09 * Math.exp(-u * 16) + 0.004 * (1 - u);
+    p.setXYZ(i, Math.cos(a) * r + 0.02 * Math.sin(u * 5), -u, Math.sin(a) * r + 0.014 * Math.sin(u * 8));
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
 // ---------------------------------------------------------------- Gogo's evil lair
 // A frozen cave where he hoards the Christmas things he has taken, lit by green and violet fires.
 function buildLair(renderer) {
@@ -350,8 +362,15 @@ function buildLair(renderer) {
   const rug = surface('fabric', { object: true, scale: 0.12, color: '#43206a' });
   add(put(new THREE.CylinderGeometry(1.85, 1.85, 0.03, 48), rug, 0, 0.545, -2), box(1.5, 0.02, 12, rug, 0, 0.015, 6.6));
   // icicles
-  const ice = new THREE.InstancedMesh(new THREE.ConeGeometry(0.12, 1, 9).rotateX(Math.PI).translate(0, -0.5, 0), new THREE.MeshPhysicalMaterial({ color: '#b9d4ff', roughness: 0.12, clearcoat: 1, transparent: true, opacity: 0.8 }), 150), d = new THREE.Object3D();
-  for (let i = 0; i < 150; i++) { const a = rnd() * 6.3, q = 0.25 + rnd() * 0.68, h = 7.3 * Math.sqrt(1 - q * q); d.position.set(Math.cos(a) * q * 11, h, Math.sin(a) * q * 12.4 + 3); const s = 0.6 + rnd() * 1.6; d.scale.set(s, s * (0.7 + rnd()), s); d.updateMatrix(); ice.setMatrixAt(i, d.matrix); }
+  const ice = new THREE.InstancedMesh(icicle(), new THREE.MeshPhysicalMaterial({ color: '#8fb0dc', roughness: 0.16, clearcoat: 1, transparent: true, opacity: 0.62 }), 230), ray = new THREE.Raycaster(), up = new THREE.Vector3(0, 1, 0), d = new THREE.Object3D();
+  shell.updateMatrixWorld();
+  for (let i = 0, a = 0, q = 0; i < 230; i++) {
+    // in clusters, a big one with smaller ones round it, each hanging from the rock above it
+    const big = i % 4 === 0; if (big) { a = rnd() * 6.3; q = 0.25 + rnd() * 0.66; }
+    const x = Math.cos(a) * q * 11 + (big ? 0 : (rnd() - 0.5) * 0.7), z = Math.sin(a) * q * 12.4 + 3 + (big ? 0 : (rnd() - 0.5) * 0.7);
+    ray.set(new THREE.Vector3(x, 1, z), up); const hit = ray.intersectObject(shell)[0], s = (big ? 1.5 : 0.8) * (0.7 + rnd() * 1.1);
+    d.position.set(x, (hit?.point.y ?? 9) + 0.12, z); d.rotation.set(0, rnd() * 6.3, 0); d.scale.set(s, hit ? s * (0.9 + rnd() * 1.1) : 0, s); d.updateMatrix(); ice.setMatrixAt(i, d.matrix);
+  }
   ice.frustumCulled = false; scene.add(ice);
   // his neon sign: Christmas, crossed out
   const sign = put(new THREE.PlaneGeometry(4.6, 1.15), screenMat(canvasTexture(1024, 256, (g) => {
