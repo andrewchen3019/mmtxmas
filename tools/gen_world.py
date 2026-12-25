@@ -339,7 +339,7 @@ print('forests…')
 fn = up(noise(NH, 1.9, 11, lo=3))
 fmask = fn + 0.22 * np.exp(-(duN / 4200) ** 2) + 0.15 * np.exp(-((dmN - 4500) / 2500) ** 2) - 0.25 * np.exp(-(dcN / 3600) ** 2)
 forest = sstep(0.55, 0.62, fmask) * (1 - sstep(950, 1150, Hn)) * (1 - waterN) * sstep(2600, 4200, dvN)
-forest *= 1 - sstep(1400, 900, duN)
+forest *= 1 - sstep(0.62, 0.38, np.clip((duN - 780) / 800, 0, 1) + (mid - 0.5) * 1.1 + (detail - 0.5) * 0.7)  # a clearing with a ragged edge
 crowns = norm(gaussian_filter(np.random.default_rng(16).random((N, N)).astype(np.float32), 0.9, mode='wrap'))
 canopy = np.array([0.035, 0.05, 0.045], np.float32) * (0.5 + 1.0 * crowns[..., None])
 snowcap = np.clip(crowns * 2.0 - 1.2, 0, 1)[..., None] * 0.35 + 0.08

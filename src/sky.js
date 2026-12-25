@@ -114,7 +114,8 @@ export function makeSky(opts = {}) {
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(500, 48, 32), mat);
   mesh.frustumCulled = false;
   mesh.renderOrder = -10;
-  mesh.onBeforeRender = (r, s, cam) => { mesh.position.copy(cam.position); };
+  // (the matrix too, or the sky would lag a frame behind and be missing altogether after a jump)
+  mesh.onBeforeRender = (r, s, cam) => { mesh.position.copy(cam.position); mesh.matrixWorld.setPosition(cam.position); };
   mesh.userData.update = (t) => { mat.uniforms.time.value = t; };
   return mesh;
 }

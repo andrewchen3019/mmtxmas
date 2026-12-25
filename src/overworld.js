@@ -9,14 +9,15 @@ import { Weather, WEATHER } from './weather.js';
 import { input } from './input.js';
 import { ui, COMMON_CONTROLS } from './ui.js';
 import { audio } from './audio.js';
-import { surface, tex, smokeTexture, sparkTexture } from './materials.js';
+import { surface, tex, sparkTexture } from './materials.js';
 import { Coins, JOLLY } from './jolly.js';
 import { makeSky, skyEnvironment } from './sky.js';
 import { Pipeline } from './render.js';
-import { facadeTextures, wallsRoofBox } from './levels/common.js';
+import { wallsRoofBox } from './levels/common.js';
 import { WORLD } from './worlddata.js';
 import { Terrain, heightAt, setHeights } from './terrain.js';
 import { Explosion } from './explosion.js';
+import { smoke, noiseTexture } from './levels/volcanoscape.js';
 
 const S = WORLD.size;              // world tile size in metres
 const HN = 1024;                   // water mask resolution
@@ -56,7 +57,7 @@ export async function loadWorld(onProgress) {
   setHeights(px);
   WATER = new Uint8Array(HN * HN);
   for (let k = 0; k < HN * HN; k++) WATER[k] = px[k * 4 + 2];
-  const files = [['world_c.jpg', true], ['world_l.jpg', true], ['world_n.jpg', false], ['detail_c.jpg', true]];
+  const files = [['world_c.jpg', true], ['world_l.jpg', true], ['world_n.jpg', false], ['rock_c.jpg', true], ['rock_n.jpg', false]];
   let done = 0;
   await Promise.all(files.map(([f, srgb]) => new Promise((res) => {
     const t = tex(f, srgb);
@@ -68,7 +69,7 @@ export async function loadWorld(onProgress) {
 
 // ------------------------------------------------------------------ ground shader
 const GROUND_FRAG = /* glsl */`
-uniform sampler2D cMap; uniform sampler2D lMap; uniform sampler2D nMap; uniform sampler2D dMap; uniform sampler2D wMap;
+uniform sampler2D cMap; uniform sampler2D lMap; uniform sampler2D nMap; uniform sampler2D dMap; uniform sampler2D rMap; uniform sampler2D wMap;
 uniform float uSize; uniform float time; uniform vec3 moonDir; uniform vec3 moonCol; uniform vec3 ambSky; uniform vec3 ambGround;
 uniform vec3 hazeCol; uniform float hazeDensity; uniform vec3 skyZenith; uniform float lightsK;
 uniform vec4 markers[4]; uniform vec3 markerCol[4]; uniform vec4 blast; uniform float scorch;
@@ -85,8 +86,13 @@ void main() {
   vec3 V = toCam / dist;
   // close-up detail so the ground doesn't turn to mush right under the sleigh
   float near = exp(-dist / 3500.0) * (1.0 - water);
-  float det = texture2D(dMap, vWorld.xz / 140.0).g * 0.55 + texture2D(dMap, vWorld.xz / 33.0).g * 0.45;
-  alb *= mix(1.0, 0.7 + det * 0.65, near);
+  // (trees, crags and drifts: how much relief depends on what the map shows)
+  float bare = 1.0 - smoothstep(0.25, 0.6, alb.g);
+  vec4 q1 = texture2D(dMap, vWorld.xz / 310.0), q2 = texture2D(dMap, vWorld.zx / 83.0);
+  vec2 r1 = texture2D(rMap, vWorld.xz / 310.0).xy - 0.5, r2 = texture2D(rMap, vWorld.zx / 83.0).yx - 0.5;
+  float det = (q1.g * 0.5 + q2.g * 0.5) / 0.143;
+  alb *= mix(1.0, mix(0.80 + 0.20 * det, 0.45 + 0.55 * det, bare), near);
+  N = normalize(N + vec3(r1.x + r2.x, 0.0, -(r1.y + r2.y)) * near * mix(0.35, 1.3, bare));
   float ndl = max(dot(N, moonDir), 0.0);
   vec3 col = alb * (moonCol * ndl + mix(ambGround, ambSky, N.y * 0.5 + 0.5));
   // where the sleigh crashed: scorched ground, lit by the fire (w)
@@ -115,7 +121,7 @@ void main() {
     vec2 d = vWorld.xz - markers[i].xy;
     d -= uSize * floor(d / uSize + 0.5);
     float r2 = dot(d, d);
-    lights += markerCol[i] * (exp(-r2 / (220.0 * 220.0)) * 1.2 + exp(-r2 / (60.0 * 60.0)) * 3.0);
+    lights += markerCol[i] * (exp(-r2 / (220.0 * 220.0)) * 0.45 + exp(-r2 / (60.0 * 60.0)) * 1.4);
   }
   lights += vec3(1.0, 0.42, 0.12) * blast.w * (exp(-b2 / 260.0) * 1.1 + exp(-b2 / 1800.0) * 0.12);
   float fd = dist * hazeDensity;
@@ -137,6 +143,24 @@ function beamMaterial(color) {
         gl_FragColor = vec4(color * a * 2.5, a); }`,
     transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false,
   });
+}
+
+// Puffs of moonlit cloud: ragged heaps, brighter where they face the moon (up and to the left)
+let puffs = null;
+function cloudTextures() {
+  if (puffs) return puffs;
+  const W = 256, H = 128, { data, width: n } = noiseTexture().image, at = (x, y) => data[(((Math.round(y) % n) + n) % n * n + ((Math.round(x) % n) + n) % n) * 4] / 255;
+  puffs = [[0, 0], [90, 130], [170, 40], [40, 200]].map(([ox, oy]) => {
+    const d = (x, y) => { const u = x / W * 2 - 1, v = 1 - y / H * 2 + 0.25, e = 1 - u * u * 1.25 - (v < 0 ? v * v * 4.5 : v * v * 0.95); return e * 0.95 + (at(x * 0.8 + ox, y * 0.95 + oy) - 0.5) * 1.5 + (at(x * 2.3 + oy, y * 2.6 + ox) - 0.5) * 0.45 - 0.22; };
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), im = g.createImageData(W, H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const q = d(x, y), a = THREE.MathUtils.smoothstep(q, 0, 0.75), light = THREE.MathUtils.clamp(0.62 + (q - d(x - 7, y - 8)) * 1.1 + (0.5 - y / H) * 0.35, 0.3, 1.15) * 220, k = (y * W + x) * 4;
+      const rim = Math.min(1, Math.min(x, W - 1 - x) / 18, Math.min(y, H - 1 - y) / 10);
+      im.data[k] = light; im.data[k + 1] = light; im.data[k + 2] = light * 1.03; im.data[k + 3] = a * rim * 255;
+    }
+    g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  });
+  return puffs;
 }
 
 // A wrapped object: keep it at the copy of its position nearest to the camera
@@ -190,7 +214,7 @@ export class Overworld {
     // soft fill from behind the camera so the sleigh isn't a silhouette
     this.fill = new THREE.DirectionalLight('#8fa4d8', 0.7);
     s.add(this.fill, this.fill.target);
-    this.sky = makeSky({ horizon: '#1b2640', zenith: '#02040b', moonDir, moonSize: 0.045, moonBright: 3.2, ground: '#1b2640', glow: '#ff9a55', glowAmt: 0.12 });
+    this.sky = makeSky({ horizon: '#1b2640', zenith: '#02040b', moonDir, moonSize: 0.045, moonBright: 3.2, ground: '#1b2640', glow: '#b58a72', glowAmt: 0.05 });
     s.add(this.sky);
     s.environment = skyEnvironment(this.renderer, this.sky, '#0e1424');
     s.environmentIntensity = 1.0;
@@ -209,13 +233,13 @@ export class Overworld {
 
   buildGround() {
     const wn = tex('water_n.jpg');
-    const dt = tex('detail_c.jpg', true);
+    const dt = tex('rock_c.jpg', true);
     const prep = (t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.flipY = false; t.needsUpdate = true; return t; };
     const cMap = prep(tex('world_c.jpg', true));
     const lMap = prep(tex('world_l.jpg', true));
     const nMap = prep(tex('world_n.jpg', false));
     this.groundUniforms = {
-      cMap: { value: cMap }, lMap: { value: lMap }, nMap: { value: nMap }, dMap: { value: dt }, wMap: { value: wn },
+      cMap: { value: cMap }, lMap: { value: lMap }, nMap: { value: nMap }, dMap: { value: dt }, rMap: { value: tex('rock_n.jpg') }, wMap: { value: wn },
       uSize: { value: S }, blast: { value: new THREE.Vector4() }, scorch: { value: 0 },
       time: { value: 0 }, moonDir: { value: this.moonDir }, moonCol: { value: new THREE.Color('#9fb0e0').multiplyScalar(0.55) },
       ambSky: { value: new THREE.Color('#33476f').multiplyScalar(0.32) }, ambGround: { value: new THREE.Color('#1a1f2c').multiplyScalar(0.3) },
@@ -228,30 +252,45 @@ export class Overworld {
     this.scene.add(this.ground);
   }
 
+  // Northern lights: tall curtains hung along folded ribbons far to the north. Each is brightest along its lower
+  // hem, breaks up into upright rays that run along the folds, and fades from green through blue into violet.
   buildAurora() {
-    this.aurora = new THREE.Group();
-    const ac = document.createElement('canvas');
-    ac.width = 256; ac.height = 64;
-    const ag = ac.getContext('2d');
-    const img = ag.createImageData(256, 64);
-    for (let y = 0; y < 64; y++) for (let x = 0; x < 256; x++) {
-      const v = y / 63, u = x / 255;
-      const a = Math.pow(Math.sin(Math.PI * u), 0.8) * Math.pow(v, 2) * (1 - v) * 6.75 * (0.7 + 0.3 * Math.sin(u * 40));
-      const k = (y * 256 + x) * 4;
-      img.data[k] = img.data[k + 1] = img.data[k + 2] = 255;
-      img.data[k + 3] = Math.max(0, Math.min(255, a * 255));
-    }
-    ag.putImageData(img, 0, 0);
-    const aTex = new THREE.CanvasTexture(ac);
-    for (let i = 0; i < 3; i++) {
-      const geo = new THREE.PlaneGeometry(90000, 14000, 60, 1);
-      const pos = geo.attributes.position;
-      for (let k = 0; k < pos.count; k++) pos.setZ(k, Math.sin(pos.getX(k) * 0.00012 + i) * 6000);
-      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: i === 1 ? '#7a6bff' : '#4dffb5', map: aTex, transparent: true, opacity: 0.12, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-      m.position.set(i * 6000 - 6000, 9000 + i * 1800, -62000 - i * 4000);
-      m.rotation.x = 0.15;
-      m.frustumCulled = false;
-      this.aurora.add(m);
+    this.aurora = new THREE.Group(); this.auroraTime = { value: 0 };
+    const geo = new THREE.PlaneGeometry(1, 1, 420, 10).translate(0.5, 0.5, 0);
+    for (const [az, span, r, hem, tall, k, seed] of [[-1.0, 1.25, 60000, 8200, 17000, 0.55, 1.7], [-0.35, 1.5, 66000, 11500, 21000, 0.4, 5.3], [0.25, 0.95, 57000, 9800, 15000, 0.3, 9.1]]) {
+      const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({
+        uniforms: { time: this.auroraTime, arc: { value: new THREE.Vector4(az, span, r, hem) }, tall: { value: tall }, k: { value: k }, seed: { value: seed } },
+        vertexShader: /* glsl */`
+          uniform float time, tall, seed; uniform vec4 arc; varying vec2 vU; varying float vEl;
+          void main() {
+            float u = uv.x, t = time * 0.035, in0 = smoothstep(0.0, 0.3, u) * smoothstep(1.0, 0.7, u);
+            // the folds: slow big bends with smaller curls running along them
+            float a = arc.x + arc.y * u + in0 * (0.055 * sin(u * 9.0 + seed + t) + 0.030 * sin(u * 23.0 - t * 1.7 + seed * 2.0) + 0.011 * sin(u * 57.0 + t * 2.6));
+            float r = arc.z + 5200.0 * sin(u * 7.0 + seed * 3.0 - t) + 2600.0 * cos(u * 23.0 - t * 1.7 + seed * 2.0);
+            float hem = arc.w + 1500.0 * sin(u * 5.0 + seed) + 520.0 * sin(u * 23.0 + seed + t * 1.3);
+            vec3 p = vec3(sin(a) * r, hem + uv.y * tall * (0.75 + 0.25 * sin(u * 13.0 + seed)), -cos(a) * r);
+            vU = uv; vEl = p.y / r;
+            gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(p, 1.0);
+          }`,
+        fragmentShader: /* glsl */`
+          uniform float time, k, seed; varying vec2 vU; varying float vEl;
+          float h1(float n) { return fract(sin(n * 127.1 + seed * 31.7) * 43758.5453); }
+          float n1(float x) { float i = floor(x), f = fract(x); return mix(h1(i), h1(i + 1.0), f * f * (3.0 - 2.0 * f)); }
+          void main() {
+            float u = vU.x, v = vU.y, t = time;
+            float rays = n1(u * 46.0 + t * 0.10) * 0.45 + n1(u * 150.0 - t * 0.16) * 0.35 + n1(u * 420.0 + t * 0.22) * 0.20;
+            rays = smoothstep(0.18, 0.86, rays);
+            float glow = 0.25 + 0.75 * smoothstep(0.25, 0.8, n1(u * 7.0 - t * 0.05) * 0.7 + n1(u * 19.0 + t * 0.07) * 0.3); // parts of it flare up in turn
+            float a = smoothstep(0.0, 0.045, v) * (exp(-v * mix(9.0, 3.2, rays)) * (0.35 + 0.9 * rays) + 0.35 * exp(-v * 26.0)) * smoothstep(1.0, 0.55, v);
+            vec3 c = mix(vec3(0.16, 1.0, 0.42), vec3(0.10, 0.62, 0.72), smoothstep(0.10, 0.36, v));
+            c = mix(c, vec3(0.42, 0.20, 0.80), smoothstep(0.28, 0.68, v));
+            c = mix(c, vec3(0.9, 0.35, 0.62), 0.35 * smoothstep(0.05, 0.0, v));
+            a *= glow * k * smoothstep(0.0, 0.16, u) * smoothstep(1.0, 0.84, u) * smoothstep(0.015, 0.16, vEl);
+            gl_FragColor = vec4(c * a, 1.0);
+          }`,
+        transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false,
+      }));
+      m.frustumCulled = false; m.renderOrder = -9; this.aurora.add(m);
     }
     this.scene.add(this.aurora);
   }
@@ -262,29 +301,50 @@ export class Overworld {
   buildCity() {
     const C = WORLD.city;
     const g = new THREE.Group();
-    const FW = 4, FH = 3.6, cols = 8, rows = 16;
-    const ft = facadeTextures(cols, rows, 0.42, 'office');
-    for (const t of [ft.map, ft.emissiveMap, ft.roughnessMap]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.needsUpdate = true; }
-    const facade = new THREE.MeshStandardMaterial({ map: ft.map, emissiveMap: ft.emissiveMap, roughnessMap: ft.roughnessMap, emissive: '#ffffff', emissiveIntensity: 2.2, metalness: 0.3, roughness: 1 });
+    // Offices and flats by night: every window is worked out in the shader, and from afar they melt into an even glow
+    const facade = new THREE.MeshStandardMaterial({ color: '#7d828c', metalness: 0.25, roughness: 0.6 });
     facade.onBeforeCompile = (sh) => {
-      sh.vertexShader = sh.vertexShader.replace('#include <fog_vertex>', `#include <fog_vertex>
-        vec4 fw = modelMatrix * instanceMatrix * vec4(position, 1.0);
-        vec3 fnrm = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
-        vec2 fuv = (abs(fnrm.x) > 0.5 ? vec2(fw.z, fw.y) : vec2(fw.x, fw.y)) / vec2(${(FW * cols).toFixed(1)}, ${(FH * rows).toFixed(1)});
-        #ifdef USE_MAP
-        vMapUv = fuv;
-        #endif
-        #ifdef USE_EMISSIVEMAP
-        vEmissiveMapUv = fuv;
-        #endif
-        #ifdef USE_ROUGHNESSMAP
-        vRoughnessMapUv = fuv;
-        #endif`);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vW; flat varying vec3 vB;')
+        .replace('#include <fog_vertex>', `#include <fog_vertex>
+        vec3 sc = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
+        vW = vec2((abs(normal.x) > 0.5 ? position.z * sc.z : position.x * sc.x) + 300.0, position.y * sc.y);
+        vB = vec3(fract(instanceMatrix[3].x * 0.137 + instanceMatrix[3].z * 0.071), sc.y, abs(normal.x) > 0.5 ? 1.0 : 0.0);`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec2 vW; flat varying vec3 vB; float gWin, gLit; vec3 gCol;
+        float oh(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+        {
+          float s = floor(vB.x * 997.0), r1 = oh(vec3(s, 1.0, 5.0)), r2 = oh(vec3(s, 2.0, 7.0)), r3 = oh(vec3(s, 3.0, 9.0));
+          vec2 size = vec2(r1 < 0.4 ? 1.7 : 3.2, 3.6), c = vW / size, f = max(fwidth(c), 1e-4), i = floor(c), q = fract(c);
+          vec2 lo = r1 < 0.4 ? vec2(0.05, 0.14) : vec2(0.20, 0.26), hi = r1 < 0.4 ? vec2(0.95, 0.90) : vec2(0.80, 0.80), aa = min(f, 0.5);
+          vec2 box = smoothstep(lo - aa, lo + aa, q) * (1.0 - smoothstep(hi - aa, hi + aa, q));
+          float win = box.x * box.y, area = (hi.x - lo.x) * (hi.y - lo.y);
+          // how many are still in: a few whole floors, otherwise people here and there; more of them at home than at work
+          float share = mix(0.05, 0.34, r2 * r2) + (vB.y < 70.0 ? 0.12 : 0.0), floorOn = step(oh(vec3(i.y, s, vB.z)), 0.07 + 0.08 * r3);
+          float room = r1 < 0.4 ? floor(i.x / 3.0) : i.x, h = oh(vec3(room, i.y, s + vB.z * 57.0));
+          float lit = max(step(h, share), floorOn * step(0.12, h)) * (0.35 + 0.9 * oh(vec3(i, s + 3.0)));
+          float far = smoothstep(0.28, 0.75, max(f.x * 0.8, f.y));
+          vec3 warm = h * 13.0 - floor(h * 13.0) < (vB.y < 70.0 ? 0.85 : 0.45) ? vec3(1.0, 0.64, 0.30) : vec3(0.92, 0.95, 1.0);
+          float street = smoothstep(4.6, 3.8, vW.y); // shops on the ground floor
+          gWin = mix(win, area, far); gCol = mix(warm, vec3(1.0, 0.78, 0.52), far);
+          // further off, clumps of light a couple of pixels wide, whatever the distance
+          float L = max(0.0, log2(max(f.x, f.y) * 2.5)), L0 = floor(L);
+          float clump = mix(oh(vec3(floor(c / exp2(L0)), s + L0)), oh(vec3(floor(c / exp2(L0 + 1.0)), s + L0 + 1.0)), L - L0);
+          gLit = mix(win * lit, area * (share + 0.06) * (0.06 + 0.95 * clump * clump * clump), far);
+          gLit = mix(gLit, mix(0.55, 0.3, far), street); gCol = mix(gCol, vec3(1.0, 0.80, 0.55), street);
+          // a floodlit crown on some of the tallest
+          float crown = step(170.0, vB.y) * step(0.55, r3) * smoothstep(vB.y - 13.0, vB.y, vW.y);
+          vec3 cc = r2 < 0.35 ? vec3(1.0, 0.18, 0.12) : r2 < 0.6 ? vec3(0.2, 0.9, 0.4) : vec3(1.0, 0.85, 0.6);
+          gCol = mix(gCol, cc, crown); gLit = mix(gLit, 0.42 * (1.0 - gWin * 0.6), crown);
+          diffuseColor.rgb *= mix(r3 < 0.3 ? vec3(0.62, 0.42, 0.34) : r3 < 0.6 ? vec3(0.85, 0.82, 0.76) : vec3(0.55, 0.60, 0.68), vec3(0.05, 0.065, 0.085), gWin);
+        }`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.85, 0.16, gWin);')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += gCol * gLit * 1.9;');
     };
-    const roof = new THREE.MeshStandardMaterial({ color: '#5a5e68', roughness: 0.95, envMapIntensity: 0.3 });
+    const roof = new THREE.MeshStandardMaterial({ color: '#c3cad8', roughness: 0.95, envMapIntensity: 0.3 }); // under snow
     const geo = wallsRoofBox(1, 1, 1);
     geo.translate(0, 0.5, 0);
-    const list = [];
+    const list = [], plant = [];
     const R = C.radius - 300;
     const n = Math.ceil(R / C.block);
     const tops = [];
@@ -307,8 +367,12 @@ export class Overworld {
             const w = k === 1 ? size * (0.55 + 0.35 * hash(bi, q)) : size * 0.42;
             const dd = k === 1 ? w : size * (0.4 + 0.5 * hash(q, bj));
             const h = 40 + core * (110 + 260 * Math.pow(hash(bi * 7 + q, bj * 3), 2.2));
-            const ox = k === 1 ? cx : x0 + (q === 0 ? w / 2 : size - w / 2);
-            list.push([ox, cz + (hash(q, bi) - 0.5) * (size - dd) * 0.8, w, h, dd]);
+            const ox = k === 1 ? cx : x0 + (q === 0 ? w / 2 : size - w / 2), oz = cz + (hash(q, bi) - 0.5) * (size - dd) * 0.8;
+            const s = hash(bi * 5 + q, bj * 11), up = h * (0.52 + 0.3 * s);
+            if (h > 110 && s < 0.6) { // the tower steps back on its way up, on a wider base
+              list.push([ox, oz, w, up, dd], [ox, oz, w * 0.74, h, dd * 0.74]);
+              if (s < 0.3) list.push([ox, oz, w * 0.46, h * 1.12, dd * 0.46]);
+            } else { list.push([ox, oz, w, h, dd]); plant.push([ox + w * 0.08, oz, w * 0.42, h + 7, dd * 0.36]); } // lift motors and plant on the roof
           }
         } else {
           // mid-rise blocks on the city's edge
@@ -318,6 +382,7 @@ export class Overworld {
             const ox = x0 + (q % 2) * size / 2 + w / 2 + 3, oz = z0 + Math.floor(q / 2) * size / 2 + dd / 2 + 3;
             const h = 12 + (core * 70 + 20) * hash(bi * 3 + q, bj * 5);
             list.push([ox, oz, w, h, dd]);
+            if (hash(q + bi, bj * 13) < 0.6) plant.push([ox - w * 0.15, oz + dd * 0.12, w * 0.24, h + 3.4, dd * 0.3]);
           }
         }
       }
@@ -335,6 +400,9 @@ export class Overworld {
     });
     inst.frustumCulled = false;
     g.add(inst);
+    const huts = new THREE.InstancedMesh(geo, [new THREE.MeshStandardMaterial({ color: '#4b5058', roughness: 0.8, metalness: 0.2 }), roof], plant.length);
+    plant.forEach(([x, z, w, h, d], i) => huts.setMatrixAt(i, m4.makeScale(w, h, d).setPosition(x, base - 2, z)));
+    huts.frustumCulled = false; g.add(huts);
     // blinking red aircraft-warning lights on the tallest towers
     const tg = new THREE.BufferGeometry();
     tg.setAttribute('position', new THREE.Float32BufferAttribute(tops, 3));
@@ -401,23 +469,14 @@ export class Overworld {
     const V = WORLD.volcano;
     const g = new THREE.Group();
     const top = heightAt(V.x, V.z);
-    this.plume = [];
-    const st = smokeTexture();
-    for (let i = 0; i < 34; i++) {
-      const m = new THREE.SpriteMaterial({ map: st, color: '#4a3c38', transparent: true, opacity: 0.0, depthWrite: false, fog: true });
-      const sp = new THREE.Sprite(m);
-      sp.userData.t = i / 34;
-      sp.userData.ox = (Math.random() - 0.5) * 120;
-      sp.userData.oz = (Math.random() - 0.5) * 120;
-      g.add(sp);
-      this.plume.push(sp);
-    }
+    this.plume = smoke({ scene: g, animated: [] }, [
+      { x: 0, y: top - 30, z: 0, n: 90, rise: 3000, spread: [95, 760], speed: 0.0045, wind: 2600, ash: 0.8, glow: 2.6 },
+    ], this.moonDir, { haze: { color: this.groundUniforms.hazeCol, density: this.groundUniforms.hazeDensity }, amb: 0.42 });
     const glowTex = sparkTexture();
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#ff5a1a', transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
     glow.scale.set(900, 900, 1);
     glow.position.set(0, top + 120, 0);
     g.add(glow);
-    this.plumeBase = top;
     this.scene.add(g);
     this.wrapped.push([g, V.x, V.z]);
   }
@@ -457,7 +516,7 @@ export class Overworld {
 
   // Scattered banks of cloud below cruising altitude (thicker over the mountains and the university)
   buildClouds() {
-    const st = smokeTexture();
+    const st = cloudTextures();
     this.clouds = [];
     const r = (() => { let a = 99; return () => ((a = (a * 1664525 + 1013904223) >>> 0) / 4294967296); })();
     const centres = [[WORLD.lodge.x, WORLD.lodge.z, 9000, 70], [WORLD.uni.x, WORLD.uni.z, 7000, 45], [WORLD.city.x + 4000, WORLD.city.z - 5000, 6000, 18], [S * 0.5, S * 0.95, 8000, 30], [S * 0.9, S * 0.4, 7000, 25]];
@@ -468,10 +527,10 @@ export class Overworld {
         const clusters = 3 + Math.floor(r() * 4);
         const y = 1500 + r() * 500 + Math.max(0, heightAt(x, z) - 900) * 0.6;
         for (let k = 0; k < clusters; k++) {
-          const m = new THREE.SpriteMaterial({ map: st, color: '#45506c', transparent: true, opacity: 0.3 + r() * 0.2, depthWrite: false, fog: true, rotation: r() * 6 });
+          const m = new THREE.SpriteMaterial({ map: st[Math.floor(r() * st.length)], color: '#66738f', transparent: true, opacity: 0.45 + r() * 0.3, depthWrite: false, fog: true, rotation: (r() - 0.5) * 0.3 });
           const sp = new THREE.Sprite(m);
           const sz = 500 + r() * 900;
-          sp.scale.set(sz * 1.6, sz, 1);
+          sp.scale.set(sz * 2.1, sz, 1);
           const bx = x + (r() - 0.5) * 900, bz = z + (r() - 0.5) * 900;
           sp.position.set(bx, y + (r() - 0.5) * 150, bz);
           this.scene.add(sp);
@@ -1008,16 +1067,9 @@ export class Overworld {
     this.fill.position.copy(cam).add(new THREE.Vector3(0, 6, 0));
     this.fill.target.position.copy(this.pos);
     this.sky.userData.update(this.time);
-    this.aurora.children.forEach((a, i) => { a.material.opacity = 0.1 + Math.sin(this.time * 0.4 + i) * 0.05; });
+    this.auroraTime.value = this.time;
     this.warn.material.opacity = Math.sin(this.time * 2) > 0.6 ? 1 : 0.05;
-    for (const sp of this.plume) {
-      const u = (sp.userData.t + this.time * 0.012) % 1;
-      const sz = 250 + u * 1500;
-      sp.scale.set(sz, sz, 1);
-      sp.position.set(sp.userData.ox + u * 900, this.plumeBase + 80 + u * 2200, sp.userData.oz - u * 400);
-      sp.material.opacity = Math.min(1, u * 8) * (1 - u) * 0.75;
-      sp.material.color.setRGB(0.28 + (1 - u) ** 6 * 0.7, 0.22 + (1 - u) ** 6 * 0.18, 0.21);
-    }
+    this.plume.userData.update(this.time);
 
     // --- weather + haze of the region below
     const reg = this.regionAt(this.pos.x, this.pos.z);

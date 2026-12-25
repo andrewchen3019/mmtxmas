@@ -82,7 +82,8 @@ export function clinker(B, material, count, place) {
 // Billowing puffs that rise, spread and bend with the wind. Each is shaded like a lumpy ball: moonlight
 // from the side, the lava's glow from underneath, dying away with height. vents: [{x, y, z, n, rise, spread:
 // [from, to], wind, speed, ash (0 steam .. 1 ash), glow}]
-export function smoke(B, vents, moonDir) {
+// `haze`: {color, density} uniforms of a world with distance fog, `place`: an object the smoke is to stay with
+export function smoke(B, vents, moonDir, { haze = null, amb = 1 } = {}) {
   const n = vents.reduce((a, v) => a + v.n, 0), A = new Float32Array(n * 4), C = new Float32Array(n * 4), D = new Float32Array(n * 4), E = new Float32Array(n * 3);
   let i = 0;
   for (const v of vents) for (let k = 0; k < v.n; k++, i++) {
@@ -96,19 +97,19 @@ export function smoke(B, vents, moonDir) {
   g.setAttribute('aVent', new THREE.InstancedBufferAttribute(A, 4)); g.setAttribute('aShape', new THREE.InstancedBufferAttribute(C, 4));
   g.setAttribute('aLook', new THREE.InstancedBufferAttribute(D, 4)); g.setAttribute('aSeed', new THREE.InstancedBufferAttribute(E, 3));
   g.instanceCount = n;
-  const u = { time: { value: 0 }, noiseT: { value: noiseTexture() }, moon: { value: moonDir } };
+  const u = { time: { value: 0 }, noiseT: { value: noiseTexture() }, moon: { value: moonDir }, hazeCol: haze?.color || { value: new THREE.Color(0) }, hazeK: haze?.density || { value: 0 }, amb: { value: amb } };
   const m = new THREE.ShaderMaterial({
     uniforms: u, transparent: true, depthWrite: false,
     vertexShader: /* glsl */`
       attribute vec4 aVent; attribute vec4 aShape; attribute vec4 aLook; attribute vec3 aSeed;
       uniform float time; uniform vec3 moon;
-      varying vec2 vQ; varying vec3 vSeed; varying vec4 vLook; varying float vK; varying vec3 vMoon; varying vec3 vUp; varying float vNear; varying float vRot;
+      varying vec2 vQ; varying vec3 vSeed; varying vec4 vLook; varying float vK; varying vec3 vMoon; varying vec3 vUp; varying float vNear; varying float vRot; varying float vDist;
       void main() {
         float k = fract(aVent.w + time * aShape.w);
         float h = pow(k, 0.85) * aShape.x, a = aSeed.x * 6.283 + k * 2.0;
         float size = mix(aShape.y, aShape.z, pow(k, 0.8)) * (0.55 + 0.8 * aSeed.y * aSeed.y + 0.25 * aSeed.x);
         vec3 p = aVent.xyz + vec3(aLook.x * k * k + cos(a) * size * (0.15 + 0.6 * aSeed.z), h, aLook.x * 0.35 * k * k + sin(a) * size * (0.15 + 0.6 * aSeed.z));
-        vec4 c = viewMatrix * vec4(p, 1.0);
+        vec4 c = viewMatrix * modelMatrix * vec4(p, 1.0); vDist = length(c.xyz);
         vNear = smoothstep(size * 0.3, size * 1.4, -c.z);   // no wall of smoke when the camera is inside a puff
         c.xy += position.xy * size;
         vQ = position.xy; vSeed = aSeed; vLook = aLook; vK = k; vRot = (aSeed.z - 0.5) * 0.5 * time * aShape.w * 6.0;
@@ -116,7 +117,7 @@ export function smoke(B, vents, moonDir) {
         gl_Position = projectionMatrix * c;
       }`,
     fragmentShader: /* glsl */`
-      uniform sampler2D noiseT; uniform float time;
+      uniform sampler2D noiseT; uniform float time; uniform vec3 hazeCol; uniform float hazeK, amb; varying float vDist;
       varying vec2 vQ; varying vec3 vSeed; varying vec4 vLook; varying float vK; varying vec3 vMoon; varying vec3 vUp; varying float vNear; varying float vRot;
       float bill(vec2 p) { return texture2D(noiseT, p, 1.2).r * 0.86 + texture2D(noiseT, p * 2.3 + 0.3, 1.0).r * 0.14; }
       void main() {
@@ -134,10 +135,11 @@ export function smoke(B, vents, moonDir) {
         float lit = pow(clamp(dot(N, normalize(vMoon)) * 0.5 + 0.5, 0.0, 1.0), 1.7);
         float below = clamp(-dot(N, vUp) * 0.55 + 0.45, 0.0, 1.0);
         vec3 alb = mix(vec3(0.62, 0.64, 0.68), vec3(0.2, 0.185, 0.18), vLook.y) * (0.62 + 0.55 * n);
-        vec3 col = alb * (vec3(0.10, 0.12, 0.17) + vec3(0.50, 0.56, 0.72) * lit);
+        vec3 col = alb * (vec3(0.10, 0.12, 0.17) + vec3(0.50, 0.56, 0.72) * lit) * amb;
         // lit from the crater: dull red smoke, deeper in the folds, and no moonlight reaches it there
         float hot = vLook.z * exp(-vK * 11.0) * (0.25 + 0.8 * below) * (0.25 + 1.1 * n);
         col = col * (1.0 - 0.75 * min(1.0, hot)) + (alb * 0.55 + 0.05) * mix(vec3(0.75, 0.10, 0.02), vec3(1.0, 0.34, 0.07), min(1.0, hot)) * hot;
+        float fd = vDist * hazeK; col = mix(hazeCol, col, exp(-fd * fd));
         gl_FragColor = vec4(col, a);
       }`,
   });
@@ -145,6 +147,7 @@ export function smoke(B, vents, moonDir) {
   mesh.frustumCulled = false; mesh.renderOrder = 4;
   mesh.userData.update = (t) => { u.time.value = t; };
   B.scene.add(mesh); B.animated.push(mesh);
+  return mesh;
 }
 
 // ---------------------------------------------------------------- the lower flanks
