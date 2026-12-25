@@ -100,8 +100,10 @@ export class Pipeline {
     r.setPixelRatio(Math.min(devicePixelRatio, q === 'low' ? 1 : q === 'medium' ? 1.5 : 2));
     const size = r.getDrawingBufferSize(new THREE.Vector2());
     const w = size.x, h = size.y;
-    const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: q === 'medium' ? 4 : 0, depthTexture: q === 'high' && this.opts.ao > 0 ? null : new THREE.DepthTexture(w, h, THREE.UnsignedIntType) });
+    const depth = () => (q === 'high' && this.opts.ao > 0 ? null : new THREE.DepthTexture(w, h, THREE.UnsignedIntType));
+    const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: q === 'medium' ? 4 : 0, depthTexture: depth() });
     const c = new EffectComposer(r, rt);
+    c.renderTarget2.depthTexture = depth(); // its own: a cloned one shares its pixels with the first, which would then be read while drawn into
     c.setPixelRatio(1);
     c.setSize(w, h);
     if (q === 'high' && this.opts.ao > 0) {
