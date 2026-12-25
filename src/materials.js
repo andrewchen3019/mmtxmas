@@ -752,15 +752,20 @@ export function rockGeometry(variant = 0) {
   const ball = new THREE.IcosahedronGeometry(1, 10); ball.deleteAttribute('uv'); ball.deleteAttribute('normal');
   const g = mergeVertices(ball, 1e-4), p = g.attributes.position, v = new THREE.Vector3(), q = variant * 5.3;
   const far = (x, y, z) => { // how far out the surface is in this direction
-    let sum = Math.exp(-20 * 1.1);
+    let sum = Math.exp(-20 * 0.98);
     for (const [a, b, c, d] of cuts) { const k = x * a + y * b + z * c; if (k > 0.2) sum += Math.exp((-20 * d) / k); }
     return -Math.log(sum) / 20 + (fbm(x * 1.6 + y * 0.9 + q, z * 1.6 - y * 1.1 + q, 3, 7) + fbm(x * 5 + y * 3.1 + q, z * 5 - y * 3.7, 4, 9) * 0.5) * 0.15;
   };
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i).normalize();
-    // below its widest part it goes straight down, so that on a slope no hollow shows under the downhill side
+    // below its widest part it spreads into a craggy foot, so that on a slope no hollow shows under the downhill side
     const h = Math.hypot(v.x, v.z), low = Math.max(0, -v.y);
-    if (low > 0 && h > 1e-4) { const w = far(v.x / h, 0, v.z / h) * (1 + 0.12 * low) * Math.min(1, (1 - low) * 5); v.set((v.x / h) * w, -low * 2.4, (v.z / h) * w); } else v.multiplyScalar(far(v.x, v.y, v.z));
+    if (low > 0 && h > 1e-4) {
+      const x = v.x / h, z = v.z / h, y = low * 2.4, k = Math.min(1, low * 5);
+      const crag = fbm(x * 2.2 + z * 0.7 + q, z * 2.2 - y * 1.3 + q, 4, 5) * 0.34 + Math.abs(fbm(x * 4.5 + q, z * 4.5 + y * 2.1, 3, 13)) * 0.22 - 0.05;
+      const w = far(x, 0, z) * (1 + 0.42 * low + crag * k) * Math.min(1, (1 - low) * 5);
+      v.set(x * w, -y, z * w);
+    } else v.multiplyScalar(far(v.x, v.y, v.z));
     p.setXYZ(i, v.x * 1.1, v.y * 0.85, v.z * 1.1);
   }
   g.computeVertexNormals();

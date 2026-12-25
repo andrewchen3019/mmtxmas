@@ -265,7 +265,7 @@ export default {
     smoke(B, [
       { x: 0, y: CRATER_Y + 1, z: 0, n: 74, rise: 105, spread: [4.2, 27], speed: 0.0125, wind: 88, ash: 0.85, glow: 1.5 },
       { x: 1, y: CRATER_Y, z: 1, n: 12, rise: 17, spread: [2.4, 6], speed: 0.05, wind: 7, ash: 0.35, glow: 1.6, opacity: 0.32 },
-      ...FUMAROLES.map(([x, z, k]) => ({ x, y: height(x, z) + 0.1, z, n: 11, rise: 7.5 * k, spread: [0.22 * k, 2.3 * k], speed: 0.09, wind: 3.6, ash: 0, glow: 0.05, opacity: 0.42 })),
+      ...FUMAROLES.map(([x, z, k]) => ({ x, y: height(x, z) + 0.1, z, n: 30, rise: 7.5 * k, spread: [0.36 * k, 2.3 * k], speed: 0.09, wind: 3.6, ash: 0, glow: 0.05, opacity: 0.27 })),
     ], MOON);
 
     // ------------------------------------------- the observatory (door facing south) and its outstations

@@ -17,14 +17,15 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
 await Promise.all(Object.entries(VIEWS).filter(([id]) => !only.length || only.includes(id)).map(async ([id, [from, look, fov]]) => {
   const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
   page.on('pageerror', (e) => console.log(id, e.message));
-  await page.goto(`${url}?quality=medium`);
+  await page.goto(`${url}?quality=high`);
   await page.waitForFunction(() => window.__game?.overworld, null, { timeout: 180000 });
-  await page.waitForSelector('#overlay-buttons button');
-  await page.evaluate((id) => { document.querySelector('#overlay').classList.add('hidden'); return window.__game.enterLevel(id); }, id);
+  await page.waitForSelector('#home:not(.hidden)');
+  await page.evaluate((id) => { document.querySelector('#home').classList.add('hidden'); return window.__game.enterLevel(id); }, id);
   const jpg = await page.evaluate(({ from, look, fov }) => {
     const g = window.__game, l = g.mode, c = l.camera;
     g.paused = true;
     l.fergs.visible = false;
+    for (const o of l.B.animated) o.userData.update?.(60, 1 / 60); // smoke has had time to rise
     const sky = l.sky.material.uniforms;
     sky.groundColor.value.copy(sky.horizon.value); // no dark band under the horizon
     c.clearViewOffset(); c.fov = fov; c.updateProjectionMatrix();

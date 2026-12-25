@@ -82,7 +82,7 @@ export function clinker(B, material, count, place) {
 // Billowing puffs that rise, spread and bend with the wind. Each is shaded like a lumpy ball: moonlight
 // from the side, the lava's glow from underneath, dying away with height. vents: [{x, y, z, n, rise, spread:
 // [from, to], wind, speed, ash (0 steam .. 1 ash), glow}]
-// `haze`: {color, density} uniforms of a world with distance fog, `place`: an object the smoke is to stay with
+// `haze`: {color, density} uniforms of a world with distance fog, `amb`: how much light there is
 export function smoke(B, vents, moonDir, { haze = null, amb = 1 } = {}) {
   const n = vents.reduce((a, v) => a + v.n, 0), A = new Float32Array(n * 4), C = new Float32Array(n * 4), D = new Float32Array(n * 4), E = new Float32Array(n * 3);
   let i = 0;
