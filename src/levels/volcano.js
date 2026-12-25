@@ -165,7 +165,7 @@ export default {
     <p>Glowing embers drift through the air around <b>Big Lion's Volcano</b>. High on its northern flank sits the
     <b>volcano observatory</b>, where scientists study the mountain. The Christmas tree
     stands inside, under the dome, and <b>Big Lion</b> is waiting next to it.</p>
-    <p><b>Hot lava is dangerous!</b> Rivers of lava wrap around the volcano — find the bridges, or jump across the rocks wandering about in the lava before they sink,
+    <p><b>Hot lava is dangerous!</b> Rivers of lava wrap around the volcano — find the bridges, or jump across the rocks wandering about in the lava. They flip over if Fergs lands on them too hard,
     with <kbd>Space</kbd>. Touch the lava and Fergs is vaporized: you have to start the whole climb again!</p>`,
   spawn: [0, 74, Math.PI],
   bounds: [-84, -84, 84, 84],
