@@ -10,6 +10,7 @@ import { ridged, fbm } from '../noise.js';
 import { buildCastle } from './castle.js';
 import { M } from './common.js';
 import { audio } from '../audio.js';
+import { makeSled } from './sled/model.js';
 
 const PLAT = { x: 2, z: -31, r: 31, h: 40 };   // the summit plateau the castle stands on
 // the trail: [x, z, height] switchbacks from the col to the castle forecourt
@@ -80,14 +81,16 @@ function height(x, z) {
 export default {
   id: 'mountain',
   resident: 'pika',
+  sled: true, // the way home is down the mountain on Pika's sled (./sled)
   title: "Pika's Castle",
-  briefing: "Go up the switchbacks to find Pika's Castle. Then go up to the 2nd floor to find the Christmas Tree.",
+  briefing: "Go up the switchbacks to find Pika's Castle. Then go up to the 2nd floor to find the Christmas Tree. Once the present is there, ride the sled down the mountain!",
   details: `<p class="facts">1:40 AM · −17 °C · Light snow, gusting wind · Pika's Castle, 3,050 m</p>
     <p>High on a jagged, wind-scoured peak above the <b>Frostpaw</b> range stands <b>Pika's Castle</b> — a
     Scottish-baronial tower house of weathered brown sandstone, all turrets, crow-stepped gables and candle-snuffer roofs.</p>
     <p>Follow the <b>switchback trail</b> up the mountain; it's a long way down from the edges. Open the doors with <kbd>E</kbd>; the round
     stair in the great tower climbs to the bedrooms, and the little gate tower leads to the kitchen court. The tree is in the
     <b>blue bedroom</b>, at the far end of the gallery upstairs, and <b>Pika</b> is waiting next to it.</p>
+    <p>With the present under the tree, <b>Pika's sled</b> is the way home: a wild ride down the far side of the mountain.</p>
     <p>Fresh snow everywhere — you'll leave footprints!</p>`,
   spawn: [0, 84, Math.PI],
   bounds: [-75, -78, 75, 92],
@@ -240,6 +243,16 @@ export default {
     B.snowman(-8.5, -15.5, oy);
     for (const [x, z, h] of [[-25, -16, 9], [27.5, -14, 8], [-26, -44, 11], [28, -46, 10], [6, -57, 12], [-10, -57, 9], [19, -56, 10], [30.5, -34, 8]]) B.fir(x, z, h, height(x, z) - 0.2);
     B.box(-5.6, oy, -13.5, 1.6, 0.35, 0.7, surface('planks', { color: '#a0302a', scale: 0.7, snow: 1 }), { occlude: false, surf: 'wood' });
+
+    // ------------------------------------------ Pika's sled, waiting by the gate
+    {
+      const x = 9.6, z = -8.2, s = makeSled(); s.position.set(x, height(x, z), z); s.rotation.y = 0.5; B.scene.add(s);
+      B.oblock(x, z, 0.65, 1.5, 0.5, oy, oy + 0.45);
+      B.interactables.push({
+        prompt: (l) => (Math.hypot(l.pos.x - x, l.pos.z - z) > 1.9 || Math.abs(l.pos.y - oy) > 1.5 ? null : l.exploring ? 'Press <kbd>E</kbd> to ride the sled down the mountain' : "Pika's sled! First the present has to go under the tree"),
+        act: (l) => { if (l.exploring) l.game.rideDown(); },
+      });
+    }
 
     // ------------------------------------------ the tree in the blue bedroom, and Pika beside it
     B.tree(C.tree.x, C.tree.z, 0, C.tree.y);

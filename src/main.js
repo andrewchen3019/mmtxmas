@@ -11,6 +11,7 @@ import { Ending, loadEnding } from './ending.js';
 import { loadPlush } from './plush.js';
 import { RESIDENTS } from './residents.js';
 import { LEVELS } from './levels/index.js';
+import { SledRide } from './levels/sled/ride.js';
 import { preloadTextures } from './materials.js';
 import { quality, AutoQuality } from './render.js';
 
@@ -39,6 +40,7 @@ const game = {
   health: HEALTH.max, // full again in every scene
   potions: 0,        // health potions Fergs carries, from scene to scene
   jolly: JOLLY.start, // the Jolly Blaster's ammunition, carried between the sleigh and the scenes
+  sledDue: false,    // the present is under Pika's tree, but Fergs still has to get down the mountain
   paused: true,
 
   // The home screen: Fergs on his sleigh in the night sky, the title and the start button
@@ -99,6 +101,7 @@ const game = {
   // Fade out, build the scene, then play a short establishing shot with an info card
   async enterLevel(id) {
     if (this.entering) return;
+    if (this.sledDue && LEVELS[id].sled) return this.rideDown();
     this.entering = true;
     const def = LEVELS[id];
     new Image().src = PORTRAIT; // at hand, just in case
@@ -127,6 +130,37 @@ const game = {
     ui.fade(false, 900);
   },
 
+  // Down the mountain on Pika's sled: the end of that scene, and after the ending as often as Fergs likes
+  async rideDown() {
+    if (this.entering) return;
+    this.entering = this.paused = true;
+    if (document.pointerLockElement) document.exitPointerLock();
+    audio.stopMusic();
+    await ui.fade(true, 450);
+    ui.hideOverlay(); ui.setLand(null); ui.showHUD(false);
+    this.mode.exit();
+    const ride = this.mode = new SledRide(renderer, this);
+    ride.update(0.016);
+    ui.cinema(true);
+    ui.infoBox({
+      title: 'Down the mountain!',
+      body: `${this.finished ? '' : 'The present is under the tree! Now ride Pika\'s sled down to the Mew Mew sleigh.<br>'}Steer with <kbd>A</kbd> <kbd>D</kbd>, lean forward with <kbd>W</kbd>, brake with <kbd>S</kbd> and hop over logs with <kbd>Space</kbd>.`,
+      buttons: [{ label: 'Ride!', onClick: () => { ui.hideInfoBox(); ui.cinema(false); document.activeElement?.blur(); ride.go(); } }],
+    });
+    this.paused = this.entering = false;
+    ui.fade(false, 900);
+  },
+  // at the foot of the mountain; `id`: the place whose present is now delivered
+  rideDone(id, body) {
+    this.sledDue = false;
+    if (id) { this.levelComplete(id, body); return; }
+    this.paused = true;
+    ui.overlay('What a ride!', body, [
+      { label: 'Ride again', onClick: () => this.rideDown() },
+      { label: 'Back to the sleigh', secondary: true, onClick: () => this.backToOverworld() },
+    ]);
+  },
+
   startLevel(lvl) {
     ui.hideInfoBox();
     ui.cinema(false);
@@ -152,7 +186,7 @@ const game = {
     this.paused = true;
     if (document.pointerLockElement) document.exitPointerLock();
     ui.overlay('Leave this place?', '<p>Fly back to the sleigh?</p>', [
-      { label: this.finished ? 'Keep exploring' : 'Keep sneaking', onClick: () => { ui.hideOverlay(); this.paused = false; } },
+      { label: this.mode.sledding ? 'Keep riding' : this.finished ? 'Keep exploring' : 'Keep sneaking', onClick: () => { ui.hideOverlay(); this.paused = false; } },
       { label: 'Back to the sleigh', secondary: true, onClick: () => this.backToOverworld() },
     ]);
   },
@@ -167,22 +201,29 @@ const game = {
     const flying = m === this.overworld;
     this.paused = true;
     const why = cause === 'lava' ? 'Mini Fergs touched the lava and was vaporized.'
+      : cause === 'sled' ? 'Mini Fergs crashed the sled once too often.'
       : cause === 'crash' ? 'The Mew Mew sleigh crashed and exploded, with Mini Fergs on board.'
       : "The bears' Grinch guns drained all of Mini Fergs' health.";
     audio.funeral();
     ui.overlay('YOU DIED', `<img id="portrait" src="${PORTRAIT}" alt="In loving memory of Mini Fergs"><p>${why}</p>`, [
-      { label: flying ? 'Restart the flight' : 'Restart the scene', onClick: () => {
+      { label: flying ? 'Restart the flight' : m.sledding ? 'Restart the ride' : 'Restart the scene', onClick: () => {
         ui.hideOverlay(); ui.setAlert(0); m.restart(); this.paused = false;
-        if (!flying) { audio.startMusic('sneak'); lockPointer(); }
+        if (m.sledding) audio.startMusic('sleigh'); else if (!flying) { audio.startMusic('sneak'); lockPointer(); }
       } },
     ], 'died');
   },
 
-  levelComplete(id) {
+  // the present is under the tree; from Pika's Castle Fergs still has to get down
+  presentPlaced(id) {
+    if (!LEVELS[id].sled) { this.levelComplete(id); return; }
+    this.sledDue = true;
+    this.rideDown();
+  },
+  levelComplete(id, body = '') {
     this.delivered.add(id);
     this.paused = true;
     const all = this.delivered.size === DESTINATIONS.length;
-    ui.overlay('Present delivered!', '', [
+    ui.overlay('Present delivered!', body, [
       { label: all ? 'See the ending' : 'Back to the sleigh', onClick: () => (all ? this.ending() : this.backToOverworld(id)) },
     ]);
   },
@@ -223,7 +264,8 @@ async function boot() {
   loadIntro().catch(() => {}).then(() => loadPlush(Object.keys(RESIDENTS))).catch(() => {});
   game.overworld = new Overworld(renderer, game);
   game.mode = game.overworld;
-  if (new URLSearchParams(location.search).get('play') === 'basketball') { ui.hideOverlay(); game.playBasketball(); } else game.home();
+  const play = new URLSearchParams(location.search).get('play'); // for testing
+  if (play === 'basketball') { ui.hideOverlay(); game.playBasketball(); } else if (play === 'sled') game.rideDown(); else game.home();
 }
 
 // Lock the mouse for looking around in the stealth scenes (only from a real click; may be refused)
@@ -234,7 +276,7 @@ function lockPointer() {
   } catch { /* drag to look still works */ }
 }
 renderer.domElement.addEventListener('click', () => {
-  if (game.mode && game.mode !== game.overworld && !game.mode.cutscene && !game.paused && !document.pointerLockElement) lockPointer();
+  if (game.mode && game.mode !== game.overworld && !game.mode.cutscene && !game.mode.sledding && !game.paused && !document.pointerLockElement) lockPointer();
 });
 
 window.addEventListener('resize', () => {

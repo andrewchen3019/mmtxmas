@@ -1085,7 +1085,7 @@ export class Level {
     if (!said) return;
     T.over = true;
     ui.speech(null); ui.cinema(false);
-    this.game.levelComplete(this.def.id);
+    this.game.presentPlaced(this.def.id);
   }
   // A shot of the resident with the tree, over Fergs' shoulder if there is room, while they say thank you
   cutToThanks() {

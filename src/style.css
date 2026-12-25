@@ -247,3 +247,10 @@ kbd {
 #pool .meter { position: absolute; bottom: 60px; left: 50%; width: min(320px, 60vw); height: 20px; transform: translateX(-50%); border: 3px solid #fff; border-radius: 12px; background: rgba(0, 0, 0, 0.55); overflow: hidden; visibility: hidden; } #pool .meter.on { visibility: visible; } #pool .meter u { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #4fd06a, #ffd24a, #ff4a3a); background-size: min(320px, 60vw) 100%; }
 #pool .spin { position: absolute; bottom: 48px; right: calc(50% + min(190px, 34vw)); width: 46px; height: 46px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #d8d2c0); box-shadow: 0 2px 8px #000; visibility: hidden; } #pool .spin.on { visibility: visible; } #pool .spin s { position: absolute; left: 50%; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: #c81e1e; }
 @media (max-width: 760px) { #pool .rackbar { top: 76px; } #pool .say { top: 134px; font-size: 21px; } }
+
+/* ---- the sled run ---- */
+#sled { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); width: min(300px, 60vw); padding: 8px 16px 11px; border-radius: 14px; background: rgba(10, 18, 40, 0.78); border: 2px solid #ffd76a; color: #fff; font-weight: 700; }
+#sled .row { display: flex; justify-content: space-between; align-items: baseline; font-variant-numeric: tabular-nums; }
+#sled b { font-size: 24px; color: #ffd76a; }
+#sled .way { height: 8px; margin-top: 5px; border-radius: 5px; background: rgba(255, 255, 255, 0.18); overflow: hidden; } #sled .way u { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #8fd0ff, #ffd76a); }
+@media (max-width: 760px) { #sled { top: 76px; } }

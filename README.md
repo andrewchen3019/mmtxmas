@@ -153,6 +153,11 @@ Christmas tree is. Press **Start sneaking** when you're ready.
    drawing room, dining room, library and serving room, then climb the round stair to the bedroom floor
    and look down into the hall from the gallery. The kitchen offices can only be seen from outside.
    Plans of it are in `floorplans/`.
+   Once the present is under the tree, Fergs has to get home: he rides **Pika's sled** down the far side of the
+   mountain (`src/levels/sled/`), 1.4 km of bends between lanterns, to where the Mew Mew sleigh is parked. Steer with `A` `D`, lean
+   forward with `W`, brake with `S` and hop over logs with `Space`. Trees, rocks and logs cost health, ramps send him flying
+   and snowmen burst. Leave with `Q` and the ride is waiting the next time you land. After the ending
+   the sled by the castle gate can be ridden as often as you like. `?play=sled` goes straight to it, for testing.
 
 **Music**
 
@@ -229,6 +234,7 @@ src/levels/observatory.js  The volcano observatory: drum, dome, telescope, contr
 src/levels/volcanoscape.js  Round the volcano: broken rock, smoke and steam, lower flanks, sea of cloud, distant peaks
 src/levels/hoops.js  One-on-one basketball with Duke Bear in Cameron Indoor (rules, ball and Duke Bear's play: hoopsMatch.js)
 src/levels/duke/    West Campus: gothic building kit, buildings and Chapel, West Union and its plaza, traffic circle, surveyed footprints
+src/levels/sled/    The sled run down from Pika's Castle: course.js (slope, obstacles, physics), ride.js (the scene), model.js
 src/levels/balintore/  Pika's Castle: geometry kit, exterior, interior, furniture and painted textures
 src/models.js       Procedural models (bear guards, Santa hats, Christmas trees, presents) and the GLB loading
 src/weather.js      Snow, blizzard, rain, embers, sand and frost particles
