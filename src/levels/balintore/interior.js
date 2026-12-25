@@ -209,7 +209,7 @@ export function buildInterior(K) {
     const e = 526 * P; railing(K, [[cx + Math.sin(e) * 0.2, F1, cz + Math.cos(e) * 0.2], [cx + Math.sin(e) * (r - 0.02), F1, cz + Math.cos(e) * (r - 0.02)]]);
     // rope handrail on the wall
     { const c = new THREE.CatmullRomCurve3(Array.from({ length: 40 }, (_, i) => { const t = i / 39, a = (214 + t * 250) * P; return new THREE.Vector3(cx + Math.sin(a) * (r - 0.06), PF + 1.05 + t * (F1 - PF), cz + Math.cos(a) * (r - 0.06)); })); K.add(new THREE.TubeGeometry(c, 160, 0.02, 8), T.cloth('#8c1f22', 0.1)); }
-    for (let i = 0; i < 24; i++) { const a = 7.5 + i * 15, q = a * P, R = r + 0.24, seg = (y0, y1) => K.obb(cx + Math.sin(q) * R, cz + Math.cos(q) * R, 0.56, 0.44, q, y0, y1, true); if (a < 150 || a > 210) seg(PF - 0.5, CP); if (a < 118 || a > 165) seg(CP, 11); }
+    for (let i = 0; i < 24; i++) { const a = 7.5 + i * 15, q = a * P, R = r + 0.24, seg = (y0, y1) => K.obb(cx + Math.sin(q) * R, cz + Math.cos(q) * R, 0.56, 0.44, q, y0, y1, true); if (a < 150 || a > 210) seg(PF - 0.5, CP); if (a < 110 || a > 165) seg(CP, 11); } // the gap at the top is the way out to the gallery: the segment at 112.5° would jut into it
     // windows to the front, lit by the moon
     for (const [y, h] of [[Y(832), 1.7], [Y(734), 1.85]]) { const F = K.faceM(cx + 0.7, cz + r - 0.09, cx - 0.7, cz + r - 0.09); F.glass(nightGlass(), headPts(0.7, y, 0.95, h, 'seg'), 0.02); F.sash(0.7, y, 0.95, h, 'seg', 0.06, { mat: T.oak() }); for (const s of [-1, 1]) F.box(T.oak(), 0.7 + s * 0.52 - 0.06, 0.7 + s * 0.52 + 0.06, y - 0.05, y + h + 0.05, -0.1, 0.05); F.box(T.oak(), 0.12, 1.28, y - 0.1, y, -0.1, 0.1); F.box(T.oak(), 0.12, 1.28, y + h, y + h + 0.1, -0.1, 0.05); }
     // passage from the Great Hall, and the way out to the bedroom floor
