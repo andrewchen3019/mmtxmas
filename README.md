@@ -144,7 +144,7 @@ Christmas tree is. Press **Start sneaking** when you're ready.
    fork mount, the volcanologists' control desk, drum seismographs that are still drawing, and instrument racks. Around it stand
    the seismic vault, the generator hut, a lattice mast, a dish and GNSS stations on the slopes; fumaroles steam and the crater's plume bends with the wind. Rivers of lava run round it in carved channels,
    with rafts of dark crust drifting and cracking open over the glowing melt, and the
-   crater and the hottest pools erupt in lava fountains. Cross on railed stair-bridges or jump across the rocks drifting down each river on the current (`rafts.js`), which carry Fergs along and flip over if he lands on them too hard. Boulders are solid to their exact shape. Touching lava is deadly: Fergs burns up, and the "You Died" screen
+   crater and the hottest pools erupt in lava fountains. Jump across the rocks circling in an eddy of each river (`rafts.js`; the middle river also has a railed stair-bridge). They carry Fergs along and flip over if he lands on them too hard. Boulders are solid to their exact shape. Touching lava is deadly: Fergs burns up, and the "You Died" screen
    makes you restart the scene. The guards won't step in it either.
 4. **Pika's Castle.** Balintore Castle in Angus (William Burn, 1860), rebuilt at full size on the summit
    of a jagged, snowy mountain. Climb the switchback trail and go in through the Jacobean doorway. Room

@@ -1,9 +1,9 @@
 // Scene 3: Big Lion's Volcano — deliver to a scientific observatory high on an active volcano.
-// Rivers of lava wrap around the mountain; cross on bridges, or on rocks that roam about in them (rafts.js).
+// Rivers of lava wrap around the mountain; cross on rocks that circle in them (rafts.js), or on the one bridge.
 import * as THREE from 'three';
 import { Builder } from '../builder.js';
 import { surface, lavaMaterial, lavaLit, lavaSprayMaterial } from '../materials.js';
-import { rafts } from './rafts.js';
+import { rafts, BASIN } from './rafts.js';
 import { noise2, fbm, ridged } from '../noise.js';
 import { observatory, hut, mast, dish, station, ropeFence, bollard, PRINT } from './observatory.js';
 import { brokenRock, clinker, smoke, flanks, cloudSea, peaks } from './volcanoscape.js';
@@ -17,9 +17,9 @@ const OBS_H = 26;
 
 // lava rings: [radius, half-width, gap angle centers] — each ring wraps most of the way around
 const RINGS = [
-  { r: 58, w: 2.6, crossings: [{ a: -0.6, type: 'bridge' }, { a: 2.2, type: 'stones' }] },
+  { r: 58, w: 2.6, crossings: [{ a: 2.2, type: 'stones' }] },
   { r: 43, w: 2.2, crossings: [{ a: 1.0, type: 'stones' }, { a: -2.3, type: 'bridge' }] },
-  { r: 33.5, w: 1.9, crossings: [{ a: -1.16, type: 'stones' }, { a: 0.4, type: 'bridge', out: 2 }] },
+  { r: 33.5, w: 1.9, crossings: [{ a: -1.16, type: 'stones' }] },
 ];
 const POOLS = [
   { x: 16, z: 50, r: 4 }, { x: -22, z: 44, r: 3.5 }, { x: 21, z: 21, r: 3.2 }, { x: -36, z: 6, r: 3.5 },
@@ -51,7 +51,7 @@ function slope(x, z) {
 }
 
 // Signed distance to a flow's shore in metres (negative on the lava). The streams meander and their width varies.
-const WIDER = 1.5, meander = (a, ring) => Math.sin(a * 5 + ring.r) * 0.35 + Math.sin(a * 11 + ring.r * 2) * 0.2;
+const WIDER = 1.8, meander = (a, ring) => Math.sin(a * 5 + ring.r) * 0.35 + Math.sin(a * 11 + ring.r * 2) * 0.2;
 function ringShore(x, z, ring) {
   const r = Math.hypot(x, z), a = Math.atan2(z, x), s = ring.r;
   const mid = ring.r + meander(a, ring);
@@ -91,7 +91,13 @@ function lava(x, z) {
     const v = (i ? 1 : -1) * (1.2 + i * 0.25) * (0.25 + 0.75 * THREE.MathUtils.smoothstep(-di, 0, ring.w));
     // nearly level at the top crossing, where the mountainside is too steep for rafts to lie on
     const flat = i === 2 ? Math.exp(-((angDiff(Math.atan2(z, x), ring.crossings[0].a) / 0.36) ** 4)) : 0;
-    add(di, c + (h - c) * TILT * (1 - 0.65 * flat) - 0.35, (-z / r) * v, (x / r) * v);
+    let along = v, out = 0; // at a rock crossing the current turns in an eddy, like the rafts in it
+    for (const q of ring.crossings) if (q.type === 'stones') {
+      const da = Math.atan2(z, x) - q.a, s = Math.atan2(Math.sin(da), Math.cos(da)) * ring.r, k = Math.exp(-((s / (BASIN + 1)) ** 6)), way = i ? 1 : -1;
+      const p = THREE.MathUtils.clamp((ring.r + meander(q.a + da, ring) - r) / ((ring.w + WIDER) * 0.63), -1, 1);
+      along += (way * 0.95 * p - along) * k; out = 0.95 * s / BASIN * k;
+    }
+    add(di, c + (h - c) * TILT * (1 - 0.65 * flat) - 0.35, (-z * along + x * out) / r, (x * along + z * out) / r);
   }
   for (const p of POOLS) {
     const di = poolShore(x, z, p);
@@ -165,7 +171,7 @@ export default {
     <p>Glowing embers drift through the air around <b>Big Lion's Volcano</b>. High on its northern flank sits the
     <b>volcano observatory</b>, where scientists study the mountain. The Christmas tree
     stands inside, under the dome, and <b>Big Lion</b> is waiting next to it.</p>
-    <p><b>Hot lava is dangerous!</b> Rivers of lava wrap around the volcano — find the bridges, or jump across the rocks drifting down the stream. They flip over if Fergs lands on them too hard,
+    <p><b>Hot lava is dangerous!</b> Rivers of lava wrap around the volcano — jump across the rocks circling in the lava. Only the middle river has a bridge. They flip over if Fergs lands on them too hard,
     with <kbd>Space</kbd>. Touch the lava and Fergs is vaporized: you have to start the whole climb again!</p>`,
   spawn: [0, 74, Math.PI],
   bounds: [-84, -84, 84, 84],
@@ -224,11 +230,11 @@ export default {
         const x = Math.cos(c.a) * ring.r, z = Math.sin(c.a) * ring.r;
         const y = lava(x, z).y;
         if (c.type === 'bridge') {
-          stairBridge(B, ring, c.a, c.out);
+          stairBridge(B, ring, c.a);
           const sign = new THREE.PointLight('#ffcc80', 5, 10, 1.5);
           sign.position.set(x, y + 3.6, z); B.scene.add(sign);
         } else {
-          // rafts of cooled lava drift through it on the current (jump!)
+          // rafts of cooled lava go round in the eddy there (jump!)
           const i = RINGS.indexOf(ring), way = i ? 1 : -1, off = (ring.w + WIDER) * 0.63;
           rafts(B, { off, level: (px, pz) => lava(px, pz).y, lane: (k, s) => { const r = ring.r - k * off, a = c.a + way * s / r, m = r + meander(a, ring); return [Math.cos(a) * m, Math.sin(a) * m]; } });
           const glowMark = new THREE.PointLight('#ffd27a', 4, 8, 1.5);
@@ -280,7 +286,7 @@ export default {
     // ------------------------------------------- bear guards
     B.patrol([[ox - 8, oz + 10, 1.5], [ox + 8, oz + 10, 1.5]]);          // in front of the observatory
     B.patrol([[ox, oz + 4.5, 0], [ox - 3.1, oz + 1.6, 1.5], [ox + 2.9, oz + 1.9, 1.5]]);  // inside
-    B.patrol([[ox + 16.5, oz - 4, 1], [ox + 16.5, oz + 9, 1]]);          // east sheds
+    B.patrol([[ox + 16.5, oz - 0.5, 1], [ox + 16.5, oz + 9, 1]]);          // east sheds
     B.patrol([[ox - 15.5, oz - 2.5, 1], [ox - 15.5, oz + 11, 1]]);         // west sheds
     B.patrol([[-12, 47, 1], [8, 47, 1]]);                                // lower slope, between rings 1 and 2
     B.patrol([[-8, 10, 1], [10, 8, 1], [14, -4, 1], [9, -12, 0], [-12, -7, 1], [-13, 2, 0]]); // around the crater rim
