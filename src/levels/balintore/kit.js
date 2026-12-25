@@ -29,10 +29,12 @@ let seed = 7;
 export const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
 const double = (m) => { m.shadowSide = THREE.DoubleSide; return m; };
+// dressed stone wins where it lies flush with the rubble of a wall
+const flush = (m) => Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
 export const MAT = {
   stone: () => double(surface('balintore', { snow: 0.62, sparkle: 0.3 })),
-  dress: () => double(surface('sandstone', { snow: 0.8, sparkle: 0.3 })),
-  dressDark: () => double(surface('sandstone', { color: '#c9bfb2', snow: 0.8, sparkle: 0.3, scale: 1.2 })),
+  dress: () => flush(double(surface('sandstone', { snow: 0.8, sparkle: 0.3 }))),
+  dressDark: () => flush(double(surface('sandstone', { color: '#c9bfb2', snow: 0.8, sparkle: 0.3, scale: 1.2 }))),
   slate: () => double(surface('slate', { color: '#cdd6de', snow: 0.8, sparkle: 0.5, scale: 1.9 })),
   cone: () => double(surface('slate', { color: '#cdd6de', snow: 1.0, sparkle: 0.5, scale: 1.3 })),
   lead: () => double(surface('metal', { color: '#747c84', metalness: 0.45, roughness: 0.8, snow: 0.8, sparkle: 0.3 })),

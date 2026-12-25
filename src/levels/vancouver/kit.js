@@ -30,6 +30,18 @@ function fern(i) {
   });
   return fernGeos[i % 3];
 }
+// the same fern, its fronds bending back where they would grow through a wall or a pane: `room` is the free space
+// [-x, +x, -z, +z] around it (m), for a fern turned by `ry` and scaled by `sc`
+function fernIn(i, ry, sc, room) {
+  const g = fern(i).clone(), p = g.attributes.position, c = Math.cos(ry), s = Math.sin(ry);
+  const bend = (d, lim) => { const soft = lim * 0.6; return d <= soft ? d : soft + (lim - soft) * Math.tanh((d - soft) / (lim - soft)); };
+  for (let k = 0; k < p.count; k++) {
+    const x = p.getX(k) * sc[0], z = p.getZ(k) * sc[2], X = x * c + z * s, Z = z * c - x * s;
+    const A = X < 0 ? -bend(-X, room[0]) : bend(X, room[1]), B = Z < 0 ? -bend(-Z, room[2]) : bend(Z, room[3]);
+    if (A !== X || B !== Z) p.setXYZ(k, (A * c - B * s) / sc[0], p.getY(k) + (Math.hypot(X, Z) - Math.hypot(A, B)) * 0.35 / sc[1], (B * c + A * s) / sc[2]);
+  }
+  return g;
+}
 const fernM = (k) => mat(['#4d7a38', '#3d6a34', '#6a8a3c', '#2f5a34'][k % 4], { side: THREE.DoubleSide, roughness: 0.65 });
 
 const blackM = () => mat('#141516', { roughness: 0.42, metalness: 0.35 });
@@ -310,7 +322,8 @@ export class Kit {
     tr.computeVertexNormals(); this.mesh(tr, surface('bark', { color: '#d08a62', scale: 0.9, normal: 1.4 }), cu, cv, 0.3 + (H - 0.3) / 2);
     for (let k = 0; k < 24; k++) {
       const a = k * 2.399, r = 0.62 + 0.75 * hash(k, 3), uu = Math.min(u1 - 0.4, Math.max(u0 + 0.4, cu + Math.cos(a) * r * (u1 - u0) / 2.8)), vv = Math.min(v1 - 0.4, Math.max(v0 + 0.4, cv + Math.sin(a) * r * (v1 - v0) / 2.8));
-      const f = 0.62 + hash(k, 4) * 0.45; this.mesh(fern(k), fernM(k), uu, vv, 0.4, { ry: a, s: [f, f, f] });
+      const f = 0.62 + hash(k, 4) * 0.45; const x = this.X(uu), z = this.Z(vv), xs = [this.X(u0), this.X(u1)], zs = [this.Z(v0), this.Z(v1)], gap = 0.07;
+      this.mesh(fernIn(k, a, [f, f, f], [x - Math.min(...xs) - gap, Math.max(...xs) - x - gap, z - Math.min(...zs) - gap, Math.max(...zs) - z - gap]), fernM(k), uu, vv, 0.4, { ry: a, s: [f, f, f] });
       if (k % 3 === 0) this.mesh(new THREE.IcosahedronGeometry(0.17 + hash(k, 6) * 0.12, 1), surface('rock', { color: '#7d7f7c', scale: 1 }), uu + 0.2, vv - 0.15, 0.46);
     }
     for (const [a, b] of [[0.2, 0.2], [0.8, 0.75]]) this.light(u0 + (u1 - u0) * a, v0 + (v1 - v0) * b, 1.75, '#ffe6c0', 9, 7);
@@ -328,6 +341,14 @@ export class Kit {
       while (x < a + (e - a) * fill) { const t = 0.022 + hash(x * 31, j) * 0.03, hh = 0.2 + hash(x * 17, k) * 0.11; const [p, q] = f(0.2 + hash(x * 7, j) * 0.06, 0.035); this.G.box(cols[Math.floor(hash(x * 13, j, k) * 7)], x, p, h, x + t, q, h + hh, { skip: 'b' }); x += t + 0.002; }
     }
   }
-  plant(u, v, r = 0.45) { this.mesh(new THREE.CylinderGeometry(0.3, 0.22, 0.45, 24), concrete('#5c5b59'), u, v, 0.225); this.mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.02, 24), mat('#1d1510', { roughness: 1 }), u, v, 0.45); for (let k = 0; k < 2; k++) this.mesh(fern(k + Math.floor(u)), fernM(k + Math.floor(v)), u, v, 0.42, { ry: k + u, s: [r * 1.7, r * (2.1 + k * 0.7), r * 1.7] }); this.B.cyl(this.X(u), this.Z(v), 0.32, this.y, this.y + 1.1, false, 'leaves'); }
+  plant(u, v, r = 0.45) { this.mesh(new THREE.CylinderGeometry(0.3, 0.22, 0.45, 24), concrete('#5c5b59'), u, v, 0.225); this.mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.02, 24), mat('#1d1510', { roughness: 1 }), u, v, 0.45); 
+    const x = this.X(u), z = this.Z(v), y = this.y + 0.9, room = [9, 9, 9, 9]; // up to the nearest wall or window on each side
+    for (const { min, max } of this.B.colliders) {
+      if (!min || min.y > y || max.y < y) continue;
+      if (min.z < z + 0.2 && max.z > z - 0.2) { if (max.x <= x) room[0] = Math.min(room[0], x - max.x); if (min.x >= x) room[1] = Math.min(room[1], min.x - x); }
+      if (min.x < x + 0.2 && max.x > x - 0.2) { if (max.z <= z) room[2] = Math.min(room[2], z - max.z); if (min.z >= z) room[3] = Math.min(room[3], min.z - z); }
+    }
+    for (let k = 0; k < 2; k++) { const ry = k + u, sc = [r * 1.7, r * (2.1 + k * 0.7), r * 1.7]; this.mesh(fernIn(k + Math.floor(u), ry, sc, room.map((q) => Math.max(0.25, q - 0.03))), fernM(k + Math.floor(v)), u, v, 0.42, { ry, s: sc }); }
+    this.B.cyl(this.X(u), this.Z(v), 0.32, this.y, this.y + 1.1, false, 'leaves'); }
 }
 export { blackM, stoneTop, linen };

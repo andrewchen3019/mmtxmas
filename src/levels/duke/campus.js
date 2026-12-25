@@ -768,6 +768,7 @@ function pathEdges(strokes, areas) {
 function grounds(B, T) {
   // the walks are cleared, but the snow on either side creeps back over their edges
   const stone = surface('flagstone', { color: '#f4f6f8', snow: 0.2, sparkle: 0.2, edge: true }), tar = surface('asphalt', { color: new THREE.Color(2.3, 2.3, 2.35), snow: 0.18, sparkle: 0.2, edge: true });
+  for (const m of [stone, tar]) Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }); // thin layers: far off the lawn would flicker through
   const strokes = [], areas = [], EDGE = 0.2;
   walkCells.clear();
   const mark = (x, z, w, s) => { for (let a = -w; a <= w; a += 0.7) for (let b = -w; b <= w; b += 0.7) if (a * a + b * b <= w * w) { const k = Math.floor(x + a) + ',' + Math.floor(z + b); if (walkCells.get(k) !== 'stone') walkCells.set(k, s); } };

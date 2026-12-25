@@ -408,12 +408,12 @@ function steel(B, T, S) {
 export function buildKville(B, T, up, tar) {
   const paving = surface('flagstone', { color: '#d08a72', scale: 0.8, snow: 0.35, sparkle: 0.2 }), brick = G.brick(), cap = G.trim();
   const flat = (m, x0, z0, x1, z1, y) => T.poly(m, [[x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0]]);
-  flat(paving, -465.4, 72, -444, 115.6, 0.022); flat(paving, -590, 65, -575, 106, 0.022); flat(paving, -564, 108, -551, 140, 0.022); flat(tar, -434, 125.6, -341, 180.6, 0.018);
+  flat(paving, -465.4, 72, -444, 115.6, 0.022); flat(paving, -590, 65, -575, 106, 0.022); flat(paving, -564, 108, -551, 140, 0.022); flat(tar, -434, 125.6, -341, 180.6, 0.045); // over the snowy edges of the drives that lead into it
   // low brick walls with stone caps
   const low = (x0, z0, x1, z1, h = 0.8) => { T.box(brick, x0, 0, z0, x1, h, z1); T.box(cap, x0 - 0.06, h, z0 - 0.06, x1 + 0.06, h + 0.12, z1 + 0.06); B.block(x0, 0, z0, x1, h + 0.12, z1, false, 'stone'); };
   low(-441, 60, -440.5, 113.5); low(-441, 113, -428, 113.5); low(-466, 71, -444.5, 71.5); low(-440.6, 122.5, -440.1, 146); low(-440.6, 150, -440.1, 180);
   // the parking lot, empty over Christmas
-  const white = lit('#c8ccd0', 0.05, 0.9); for (const z of [127.6, 136.4, 141.9, 158.4, 163.9, 177.9]) for (let x = -425.4; x < -352; x += 2.75) flat(white, x - 0.05, z - 2.4, x + 0.05, z + 2.4, 0.026);
+  const white = lit('#c8ccd0', 0.05, 0.9); for (const z of [127.6, 136.4, 141.9, 158.4, 163.9, 177.9]) for (let x = -425.4; x < -352; x += 2.75) flat(white, x - 0.05, Math.max(125.9, z - 2.4), x + 0.05, Math.min(180.3, z + 2.4), 0.052);
 }
 // the tents of K-ville, in rows on the lawn, with snow on them
 export function tents(B, up) {

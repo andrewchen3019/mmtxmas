@@ -19,7 +19,7 @@ const beamMat = new THREE.ShaderMaterial({
     uniform vec3 color; uniform float strength;
     varying vec3 vN; varying vec3 vV; varying float vH;
     void main() {
-      float edge = pow(abs(dot(normalize(vN), normalize(vV))), 1.6);
+      float edge = pow(abs(dot(normalize(vN), normalize(vV))), 3.8) * 1.15; // thins out to nothing at the sides
       float a = edge * pow(vH, 1.4) * strength;
       gl_FragColor = vec4(color * a, 1.0);
     }`,

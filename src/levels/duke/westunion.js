@@ -392,8 +392,8 @@ function glassHall(B, T) {
   { const F = W(Z0 + 0.3, Z1 - 0.3, M0); F.quad(T, gl, 0, F.L, 4.95, 5.9, 0.02); F.box(T, M.rail(), 0, F.L, 5.9, 5.96, -0.03, 0.04, true); F.box(T, st, 0, F.L, 4.5, 4.92, 0, 0.05); }
   slab(X0, Z0, X1, Z1, TOP, 0.45, M.paving()); T.box(st, X0 - 0.06, TOP - 0.5, Z0 - 0.06, X1, TOP - 0.02, Z1 + 0.06);
   for (const [a, b] of [[za, Z0], [Z1, zb]]) { slab(LX, a, X1, b, 8.5, 0.35, G.lead()); T.box(st, LX - 0.05, 8.1, a, LX + 0.2, 8.6, b); }
-  // back wall of timber slats
-  { const F = W(za, zb, X1 - 0.02); for (const [y0, y1] of [[LOW, -0.4], [0, 4.5], [4.9, 8.9]]) { F.quad(T, wood, 0, F.L, y0, y1); for (let u = 0.2; u < F.L; u += 0.45) F.box(T, wood, u - 0.05, u + 0.05, y0, y1, 0, 0.1); } }
+  // back wall of timber slats, standing on the stone plinth of the building behind (0.66 high)
+  { const F = W(za, zb, X1 - 0.02); for (const [y0, y1] of [[LOW, -0.4], [0.64, 4.5], [4.9, 8.9]]) { F.quad(T, wood, 0, F.L, y0, y1); for (let u = 0.2; u < F.L; u += 0.45) F.box(T, wood, u - 0.05, u + 0.05, y0, y1, 0, 0.1); } }
   // curtain wall: close horizontal glazing bars, few uprights
   const curtain = (F, y0, y1, bar = 0.92, post = 3.2, gap = null) => {
     const spans = gap ? [[0, gap[0]], [gap[1], F.L]] : [[0, F.L]];
