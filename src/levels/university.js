@@ -17,6 +17,7 @@ import { inCameron, onCourt, tents, WOODS, CZ } from './duke/cameron.js';
 import { wilsonPlants } from './duke/wilson.js';
 import { Hoops } from './hoops.js';
 import { insideOf, keeper } from './duke/interiors.js';
+import { dormPlanting } from './duke/planting.js';
 import campusData from './duke/campus.json';
 
 const trimM = () => G.trim();
@@ -239,6 +240,8 @@ function furniture(B) {
   for (const [x, z] of [[-28, 60], [28, 60]]) if (!paved(x, z)) B.bush(x, z, 0.9);
   wreath(B, -0.4, 3, 46.45); wreath(B, 1.5, 3, 46.45);
   B.lights(new THREE.Vector3(-3, 12.2, 48.2), new THREE.Vector3(4.1, 12.2, 48.2), 18, 0.5);
+  const gardens = dormPlanting(B, { oak: (x, z, h) => oak(B, x, z, h, Math.floor(rnd() * 1e6) + 1, false), magnolia: (x, z, h) => magnolia(B, x, z, h) });
+  for (const [x, z] of gardens.seats) { const p = [[3, 0], [-3, 0], [0, 3], [0, -3]].map(([a, b]) => [x + a, z + b]).find(([a, b]) => !paved(a, b) && !inBuilding(a, b, 1)); if (p && lamps.every((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) > 12)) { lamps.push(p); B.lamp(...p, 3.8, '#ffe0a0', null, 8); } }
   foundationPlanting(B);
   B.snowman(-196, 190); B.snowman(9, 170);
 }
@@ -334,7 +337,7 @@ function plankBench(B, x, z, rot = 0, color = '#8a7358', legs = false) {
 // evergreen shrubs along the foot of the walls facing the two main quads and Abele Quad
 function foundationPlanting(B) {
   let n = 0;
-  for (const b of campusData.buildings) for (const ring of [b.pts]) for (let i = 0; i < ring.length; i++) {
+  for (const b of campusData.buildings) if (!/^res\d|^Keohane|^craven/.test(b.name)) for (const ring of [b.pts]) for (let i = 0; i < ring.length; i++) {
     const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % ring.length], L = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / L, nz = (bx - ax) / L;
     if (L < 6) continue;
     for (let k = 2; k < L - 1.5; k += 3.4) {

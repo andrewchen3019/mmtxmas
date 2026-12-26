@@ -13,7 +13,7 @@ const CHUNK = 170;
 const SLATE = new THREE.Color(4.0, 3.6, 2.5), OAK = new THREE.Color(3.4, 2.7, 1.3), RED = new THREE.Color(2.3, 1.15, 0.6);
 let lanternM = null;
 export const G = {
-  stone: () => surface('dukestone', { color: '#d6cdc6', variation: 0.3, emissive: '#2c261e', emissiveIntensity: 0.35 }),
+  stone: () => surface('dukestone', { color: '#ecd4ae', variation: 0.42, emissive: '#30261a', emissiveIntensity: 0.35 }),
   trim: () => surface('plaster', { color: '#c4baa6', scale: 1.4, variation: 0.35, snow: 0.6, sparkle: 0.3, emissive: '#3a362c', emissiveIntensity: 0.3 }),
   slate: () => surface('slate', { color: SLATE, scale: 2.4, variation: 0.4, snow: 0.45, sparkle: 0.3 }),
   lead: () => surface('metal', { color: '#6d7478', roughness: 0.8, metalness: 0.3, snow: 0.9, sparkle: 0.3 }),
@@ -347,6 +347,32 @@ export function doorway(T, F, u, o = {}) {
     F.box(T, G.stone(), a - 0.24, a + 0.24, 0, 0.5, 0.35, 2.35, true); F.box(T, G.flag(), a - 0.32, a + 0.32, 0.5, 0.6, 0.3, 2.43, true);
     T.B.oblock(c[0], c[2], 0.6, 2.1, Math.atan2(-F.rz, F.rx), F.y, F.y + 0.6, false, 'stone');
   }
+}
+// The door of a residential house, after the photograph of Kilgo: a shallow bay of stone with a single oak door in a
+// pointed arch, set in a square limestone frame with carved spandrels; one lantern over it, and above that the tall
+// window of the staircase in two tiers with a limestone panel between them
+export const BAY = 1.75, BAY_OUT = 0.3;
+export function houseDoor(T, F, u, eave, w, h, glass) {
+  const s = G.stone(), t = G.trim(), E = BAY_OUT, P = Object.assign(Object.create(Object.getPrototypeOf(F)), F, { x: F.x + F.nx * E, z: F.z + F.nz * E }), W = w / 2 + 0.42, H = h + 0.5, top = eave - 0.34;
+  for (const q of [-1, 1]) { const a = u + q * W, b = u + q * BAY; F.box(T, s, Math.min(a, b), Math.max(a, b), 0, H, 0, E); F.box(T, t, Math.min(a, b), Math.max(a, b), 0, 0.55, E, E + 0.1); }
+  F.box(T, s, u - BAY, u + BAY, H, top, 0, E, true);
+  F.box(T, t, u - BAY - 0.05, u + BAY + 0.05, top, top + 0.14, 0, E + 0.08, true);
+  archBand(T, F, t, u, 0, w, h, 0.1, -0.5, 0.02); archBand(T, F, t, u, 0, w + 0.06, h + 0.04, 0.1, 0, E - 0.08); archBand(T, F, t, u, 0, w + 0.2, h + 0.12, 0.1, 0, E); archBand(T, F, t, u, 0, w + 0.38, h + 0.22, 0.07, 0, E + 0.06);
+  const A = archPts(w + 0.3, h + 0.17, 7); // spandrels up to the square frame, with a carved rose in each
+  for (let i = 0; i < A.length - 1; i++) T.poly(t, [P.at(u + A[i][0], A[i][1], 0), P.at(u + A[i][0], H, 0), P.at(u + A[i + 1][0], H, 0), P.at(u + A[i + 1][0], A[i + 1][1], 0)]);
+  for (const q of [-1, 1]) {
+    const c = u + q * (W - 0.24), y = H - 0.26; for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, x = c + Math.cos(a) * 0.075, v = y + Math.sin(a) * 0.075; P.box(T, t, x - 0.05, x + 0.05, v - 0.05, v + 0.05, 0, 0.045, true); }
+    P.box(T, t, Math.min(u + q * (w / 2 + 0.15), u + q * W), Math.max(u + q * (w / 2 + 0.15), u + q * W), 0, H - 0.6, -0.01, 0.0); P.box(T, t, u + q * W - 0.06, u + q * W + 0.06, 0, H, 0, 0.09);
+  }
+  P.box(T, t, u - W - 0.1, u + W + 0.1, H, H + 0.12, 0, 0.14, true);
+  F.box(T, t, u - W, u + W, 0, 0.1, 0, 1.25); // the step, and an iron rail beside it
+  wallLantern(T, P, u, H + 0.3);
+  P.box(T, G.iron(), u + W + 0.2, u + W + 0.36, 1.45, 1.67, 0, 0.02);  // the number of the house
+  for (const q of [-1, 1]) for (const d of [0.12, 0.95]) P.box(T, G.iron(), u + q * (W + 0.12) - 0.02, u + q * (W + 0.12) + 0.02, 0, 0.92, d - 0.02, d + 0.02);
+  for (const q of [-1, 1]) P.box(T, G.iron(), u + q * (W + 0.12) - 0.025, u + q * (W + 0.12) + 0.025, 0.9, 0.94, 0.08, 1.0, true);
+  const y0 = H + 1.05, y1 = Math.min(top - 0.35, y0 + 4.3), mid = y0 + (y1 - y0) * 0.44;
+  if (y1 - y0 > 2.6) { P.box(T, t, u - 0.8, u + 0.8, mid - 0.1, mid + 0.55, 0, 0.05); for (const q of [-0.6, -0.2, 0.2, 0.6]) P.box(T, t, u + q - 0.03, u + q + 0.03, mid, mid + 0.5, 0.05, 0.09); mullioned(T, P, u, y0, 1.25, mid - 0.15 - y0, 2, glass, { cusp: true }); mullioned(T, P, u, mid + 0.6, 1.25, y1 - mid - 0.6, 2, glass); }
+  if (T.B) for (const q of [-1, 1]) { const c = F.at(u + q * (W + BAY) / 2, 0, E / 2); T.B.oblock(c[0], c[2], BAY - W, E, Math.atan2(-F.rz, F.rx), F.y, F.y + eave, true, 'stone'); }
 }
 // Iron-framed amber lantern on a wall bracket
 export function wallLantern(T, F, u, y, w = 0) {

@@ -12,6 +12,7 @@ import { mat, glow } from '../../models.js';
 import { frontDoor, groundHeight } from './campus.js';
 import { hang } from './shields.js';
 import { Interior } from './interiors.js';
+import { restrooms, isPartition, inWashroom } from './restroom.js';
 import { G, Batch, frame, pickGlass, mullioned, crenels, buttress, octagon, chimney, gable, archWall, archBand, archFill, archPts, wallLantern } from './gothic.js';
 
 export const UP = 1.5;                 // level of the terrace houses E and F stand on
@@ -48,6 +49,8 @@ for (const f of [1, 2, 3]) {
   const D = plan.doors[f], blind = ([x, z, ax, s]) => plan.walls[f].some((w) => (ax === 'z' ? w[0] < x + 0.2 && w[2] > x - 0.2 && w[1] < Math.max(z + s * 0.12, z + s * 0.75) && w[3] > Math.min(z + s * 0.12, z + s * 0.75) : w[1] < z + 0.2 && w[3] > z - 0.2 && w[0] < Math.max(x + s * 0.12, x + s * 0.75) && w[2] > Math.min(x + s * 0.12, x + s * 0.75)));
   for (const d of D) d[6] = blind(d);
   for (const d of D) if (d[6] && d[5]) { const n = D.filter((e) => !e[6] && !e[5] && e[1] === d[1] && Math.abs(e[0] - d[0]) < 2.6)[0]; if (n) { n[5] = d[5]; d[5] = ''; } }
+  if (f < 3) plan.walls[f] = plan.walls[f].filter((w) => !isPartition(f, w, zOut));
+  if (f === 1) { const d = D.find((e) => e[5] === 'F101T'); d.splice(0, 7, -220.08, 217.565, 'x', -1, 0.8, 'F101T'); D.splice(D.findIndex((e) => e[0] === -226.28), 1); } // the plan enters it from the side of a niche: the arcs in the corridor are fire doors laid open against the wall
   plan.partitions[f] = surveyed.partitions[f].map(([a, b, c, d]) => [a, zOut(b), c, zOut(d)]);
 }
 const RINGS = plan.rings.map((r) => r.flatMap((a, i) => {
@@ -59,7 +62,7 @@ const RINGS = plan.rings.map((r) => r.flatMap((a, i) => {
 export const outline = plan.rings;
 export const treeRoom = plan.clear[2].find((r) => r[0] === 'F209');
 // other entrances round the quad (stair doors and the arches through it)
-export const DOORS = [[-104.1, 214.7], [-131.5, 214.7], [-181.6, 210.4], [-207.2, 241.4], [-196.9, 241.4], [-162.9, 233.3], [-170.9, 258.9]];
+export const DOORS = [[-104.1, 214.7], [-131.5, 214.7], [-181.6, 210.4], [-207.2, 241.4], [-196.9, 241.4], [-162.9, 233.3], [-170.9, 258.9], [-161.2, 214.7], [-92.37, 218.3], [-196.78, 229.6], [-181, 259.78]];
 
 const inR = (r, x, z, e = 0) => x > r[0] - e && x < r[2] + e && z > r[1] - e && z < r[3] + e;
 // parts that rise a full storey higher than the eaves-with-dormers ranges: [x0, z0, x1, z1, eave]
@@ -147,7 +150,7 @@ export function buildCraven(B, T) {
   const W = T.wins; T.wins = null;
   for (const [mine, name] of [[(x) => x < -183.2, 'Craven Quad, Houses X to AA'], [(x) => x >= -183.2, 'Craven Quad, Houses A to D and R to V']]) {
     const doors = real.filter((d) => d.y !== undefined && mine(d.x)); T.entries.push(...doors);
-    new Interior({ name, kind: 'dorm', pts: plan.rings[0], holes: plan.rings.slice(1), doors, wins: W, Y: mine(-200) ? [0.12, 2.95, 5.7, UP + 6.7] : [0.12, 4.71, 7.25], skip: (x, z) => !mine(x) || (x < -183.2 && z < 224.7) || inR(GATE, x, z, 0.1) });
+    new Interior({ sheet: ['Craven'], name, kind: 'dorm', pts: plan.rings[0], holes: plan.rings.slice(1), doors, wins: W, Y: mine(-200) ? [0.12, 2.95, 5.7, UP + 6.7] : [0.12, 4.71, 7.25], skip: (x, z) => !mine(x) || (x < -183.2 && z < 224.7) || inR(GATE, x, z, 0.1) });
   }
   houses(B);
 }
@@ -352,7 +355,7 @@ function houses(B) {
       if (hall && z0 < 215) T.poly(m.brick, [[x0, y0, z1 + 0.006], [x1, y0, z1 + 0.006], [x1, top, z1 + 0.006], [x0, top, z1 + 0.006]]);
       else if (hall) T.poly(m.brick, [[x1, y0, z0 - 0.006], [x0, y0, z0 - 0.006], [x0, top, z0 - 0.006], [x1, top, z0 - 0.006]]);
     }
-    for (const [x0, z0, x1, z1] of plan.partitions[f]) if (f < 3 && z0 > 216.5 && !(z1 - z0 < 0.02 && Math.abs(x1 - x0 - 1.04) < 0.03)) { // (those are the heaters under the windows)
+    for (const [x0, z0, x1, z1] of plan.partitions[f]) if (f < 3 && z0 > 216.5 && !inWashroom(f, (x0 + x1) / 2, z0, zOut) && !(z1 - z0 < 0.02 && Math.abs(x1 - x0 - 1.04) < 0.03)) { // (those are the heaters under the windows)
       const e = 0.02; box(m.steel, x0 - e, y + 0.1, z0 - e, x1 + e, y + 2, z1 + e, { occlude: false }); }
     doorways(B, T, f, box);
     lights(B, T, f);
@@ -367,7 +370,7 @@ function houses(B) {
   stairs(B, T, box);
   entries(B, T, box);
   for (const c of COMMONS) glazing(B, T, box, c);
-  furnishRooms(B, T, box);
+  furnishRooms(B, T, box); restrooms(B, T, FLOOR, CEIL, plan.walls, zOut);
   T.emit(B);
 }
 // anything lying in the thickness of the outer wall is drawn by the shell instead
@@ -523,6 +526,7 @@ function furnishRooms(B, T, box) {
     const y = FLOOR[f], w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; k++;
     const l = new THREE.PointLight('#ffe2b8', 2.4, 7, 1.6); l.position.set(cx, y + CEIL - 0.45, cz); B.scene.add(l);
     T.box(m.strip, cx - Math.min(0.65, w / 3), y + CEIL - 0.08, cz - 0.09, cx + Math.min(0.65, w / 3), y + CEIL - 0.01, cz + 0.09);
+    if (/^F.*T$/.test(name)) continue; // fitted out in restroom.js
     if (/T$/.test(name)) { T.poly(m.tile, [[x0, y + 0.01, z1], [x1, y + 0.01, z1], [x1, y + 0.01, z0], [x0, y + 0.01, z0]]); continue; }
     if (name === 'F209') continue; // furnished below
     // twin beds with their heads to the window wall and desks along the sides, never in the way of the door

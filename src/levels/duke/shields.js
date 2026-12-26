@@ -57,16 +57,18 @@ function draw(quad) {
   return c;
 }
 export function shieldM(quad) {
-  if (!cache.has(quad)) { const t = new THREE.CanvasTexture(draw(quad)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; cache.set(quad, new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.5, roughness: 0.8, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.3 })); }
+  if (!cache.has(quad)) { const t = new THREE.CanvasTexture(draw(quad)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; cache.set(quad, new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.5, roughness: 0.8, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.24 })); }
   return cache.get(quad);
 }
+let board_ = null; const board = () => (board_ ||= new THREE.MeshStandardMaterial({ color: '#14161a', roughness: 0.5 }));
 // on wall F, its middle at u and its foot at height y
 export function shield(T, F, quad, u, y, w = 1.9) {
-  const h = w * 592 / 512; T.poly(shieldM(quad), [F.at(u - w / 2, y, 0.1), F.at(u + w / 2, y, 0.1), F.at(u + w / 2, y + h, 0.1), F.at(u - w / 2, y + h, 0.1)], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+  const h = w * 592 / 512, e = 0.05, d = 0.115; F.box(T, board(), u - w / 2 - e, u + w / 2 + e, y - e, y + h + e, 0, d - 0.01, true); // a near-black board, as the houses' own signs have
+  T.poly(shieldM(quad), [F.at(u - w / 2, y, d), F.at(u + w / 2, y, d), F.at(u + w / 2, y + h, d), F.at(u - w / 2, y + h, d)], [[0, 0], [1, 0], [1, 1], [0, 1]]);
 }
 // the free piece of wall nearest above a door, looking past the windows [x, z, y, w, h]
-export function hang(T, F, quad, u0, y0, wins, top = 99, reach = 1.6) {
-  for (const w of [1.9, 1.5, 1.15, 1]) for (let d = 0; d <= 4.5; d += 0.25) for (const e of d ? [-1, 1] : [1]) for (let y = y0; y < y0 + reach; y += 0.2) {
+export function hang(T, F, quad, u0, y0, wins, top = 99, reach = 1.6, sizes = [1.3, 1.15, 1], from = 0) {
+  for (const w of sizes) for (let d = from; d <= from + 6; d += 0.25) for (const e of d ? [-1, 1] : [1]) for (let y = y0; y < y0 + reach; y += 0.05) {
     const u = u0 + e * d, h = w * 592 / 512; if (u < w / 2 + 0.3 || u > F.L - w / 2 - 0.3 || y + h > top) continue;
     if (wins.some(([x, z, b, a, k]) => { const v = (x - F.x) * F.rx + (z - F.z) * F.rz, n = (x - F.x) * F.nx + (z - F.z) * F.nz; return Math.abs(n) < 0.8 && Math.abs(v - u) < (a + w) / 2 + 0.15 && F.y + y < b + k + 0.15 && F.y + y + h > b - 0.15; })) continue;
     shield(T, F, quad, u, y, w); return true;

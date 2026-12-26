@@ -9,8 +9,7 @@ import data from './campus.json';
 import { surface, edgeUniforms } from '../../materials.js';
 import {
   G, Batch, frame, pickGlass, glassMat, archFill, archBand, archPts, mullioned, traceried, crenels, buttress, octagon,
-  pinnacle, archWall, chimney, gable, wallDormer, doorway, porch, loggia, wallLantern, seen,
-} from './gothic.js';
+  pinnacle, archWall, chimney, gable, wallDormer, doorway, porch, loggia, wallLantern, seen, houseDoor, BAY } from './gothic.js';
 import { buildCraven, outline as CRAVEN, GATE, DOORS as CRAVEN_DOORS, UP } from './craven.js';
 import { buildWestUnion, trimWays, lowGround, onPlaza, PLAZA, ROAD } from './westunion.js';
 import { buildCircle } from './circle.js';
@@ -85,7 +84,7 @@ const inside = (pts, x, z) => {
   }
   return c;
 };
-const inB = (b, x, z) => inside(b.pts, x, z) && !b.holes.some((h) => inside(h, x, z));
+const inB = (b, x, z) => boxed(b, x, z) && inside(b.pts, x, z) && !b.holes.some((h) => inside(h, x, z));
 const inR = (r, x, z, e = 0) => x > r[0] - e && x < r[2] + e && z > r[1] - e && z < r[3] + e;
 
 // ---------------------------------------------------------------- what stands on each footprint
@@ -141,10 +140,10 @@ const SPEC = {
   'Rubenstein Hall': { eave: 11, style: 'tan' },
   // no photographs of these to go by: footprints from the map, heights by the number of floors
   'Sanford School of Public Policy': { eave: 11, style: 'tan' }, 'Teer Engineering Building': { eave: 11.6, style: 'brick' },
-  'Keohane 4A': { eave: 13.8, wings: [[-227.6, 324.6, -206.8, 338.3, 'x'], [-219.8, 338, -206.6, 380.1, 'z']] },
-  'Keohane 4B': { eave: 13.8, wings: [[-206.6, 324.9, -124.4, 337.7, 'x'], [-195.2, 317.4, -181.2, 341, 'z']] },
-  'Keohane 4D': { eave: 13.8, wings: [[-114, 339, -100.7, 400, 'z'], [-116.2, 400, -97.6, 417.4, 'x']] },
-  'Keohane 4E': { eave: 13.8, wings: [[-199.6, 389.9, -142.8, 404.4, 'x'], [-156.3, 382, -126.2, 397.4, 'x']] },
+  'Keohane 4A': { eave: 14.2, wings: [[-227.6, 324.6, -206.8, 338.3, 'x'], [-219.8, 338, -206.6, 380.1, 'z']] },
+  'Keohane 4B': { eave: 21, wings: [[-206.6, 324.9, -124.4, 337.7, 'x'], [-195.2, 317.4, -181.2, 341, 'z']] },
+  'Keohane 4D': { eave: 10.8, wings: [[-114, 339, -100.7, 400, 'z'], [-116.2, 400, -97.6, 417.4, 'x']] },
+  'Keohane 4E': { eave: 14.2, wings: [[-199.6, 389.9, -142.8, 404.4, 'x'], [-156.3, 382, -126.2, 397.4, 'x']] },
   'Card Gymnasium': { eave: 8.5, style: 'big', plain: true, face: (F) => (F.L > 12 ? 'gymhall' : 'big'), pitch: 0.62, wings: [[-501.2, 135.5, -471.4, 177.4, 'z']] },
   'Krzyzewski Center': { eave: 10, style: 'glass', blocks: [[-528, -8, -482, 22, 13.5]] },
   'Schwartz-Butters Athletic Center': { eave: 9, style: 'big', towers: [[-460, 42.2, -440, 59.8, 19, {}]] },
@@ -157,16 +156,16 @@ const LINK = { x: -238.4, z0: 212.2, z1: 220.2, w: 2, h: 3.3 }, CROWELL_DOOR = 2
 
 // doorways: the nearest wall bay to each point gets a carved entrance
 const DOORS = [
-  [-60, 214.3], [-228.5, 159], [-165.4, 160], [-122.8, 157.3], [-299.5, 170], [-289, 198], [-270, 215], [-268, 164.5],
-  [-268, 204.5], [-250.6, 172],
-  // every house has a door of its own on the quad or its courtyard, about twenty to thirty metres from the next
-  [-203, 158.9], [-177.5, 157.8], [-151, 153.9], [-137, 153.9], [-191, 110.7], [-196.1, 128], [-163.3, 125],
-  [-102, 214.3], [-116.5, 214.3], [-147.5, 214.5], [-168.5, 208.5], [-215, 210.3], [-232, 210.3], [-69, 224.8], [-51.8, 242], [-142, 225.2], [-225.5, 224.9],
-  [-198, 242], [-163, 243], [-180, 270.1], [-153.3, 243], [-96.8, 234], [-240.5, 270.6], [-285, 270.6], [-250, 256], [-284, 256],
-  [-111.1, 285.5], [-53.5, 276], [-83, 311.9], [-83, 259], [-115, 256.9], [-99.2, 285.5], [-64.2, 285.5], [-81.5, 269.6], [-41.5, 235], [-262, 270.7], [-131, 270.3], [-105, 317.6],
-  [-35.6, 91.46], [60.5, 157], [36.2, 108], [46.4, 160.3], [92, 161.6], [118, 155.1], [102, 161.6], [202.2, 159.1], [178, 164.9], [222, 165.2],
-  [44, 214.1], [39.3, 240], [39.3, 265.85], [112, 214.7], [134.6, 209.9], [196, 211.3], [220, 203.8], [32.6, 79], [48, 93.4], [191.6, 116.6], [145.8, 88], [-211.9, 324.5], [-219.9, 362],
-];
+  // the dormitories: where the floor plans show a door, nearly always at the foot of a staircase; the letter is the way it looks
+  [-191, 110.7, 's'], [-179.7, 110.9, 's'], [-196.4, 132.2, 'e'], [-197.6, 157.8, 's'], [-177.5, 157.8, 's'], [-157.2, 153.7, 's'], [-132.7, 153.7, 's'], // Kilgo
+  [-288.6, 167, 'e'], [-266.5, 164.5, 's'], [-288.6, 200.8, 'e'], [-268, 204.5, 'n'], [-240.8, 162.3, 'e'],                       // Crowell
+  [-54.2, 214.3, 'n'], [-54.2, 224.8, 's'], [-41.8, 239, 'e'], [-64, 285.5, 'w'], [-65.8, 301.5, 'n'], [-99.6, 273.7, 'e'], [-123.5, 257, 'n'],                                 // Few,
+  [-92.3, 259, 'n'], [-92.3, 269.2, 's'], [-92.7, 301.5, 'n'], [-92.7, 311.9, 's'],                                                                                             // and both ends of its two passages
+  [-270.9, 254.2, 'n'], [-252.9, 254.2, 'n'], [-228.8, 254.2, 'n'], [-262, 270.7, 's'],                                                                                         // Wannamaker
+  [-227.6, 332.8, 'w'], [-216, 380.1, 's'], [-204.2, 338, 's'], [-130.5, 338, 's'], [-100.8, 364.2, 'e'], [-100.8, 384, 'e'], [-189.3, 404.4, 's'], [-152, 382, 'n'], [-126, 385, 'e'], // Keohane
+  [-35.6, 91.46], [60.5, 157], [36.2, 108], [46.4, 160.3], [118, 155.1], [102, 161.6], [202.2, 159.1], [178, 164.9], [222, 165.2],
+  [44, 214.1], [39.3, 240], [39.3, 265.85], [112, 214.7], [134.6, 209.9], [196, 211.3], [220, 203.8], [32.6, 79], [191.6, 116.6], [145.8, 88],
+], FACING = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] };
 
 export const nearDoor = (x, z, r) => [...DOORS, ...CRAVEN_DOORS, [-71.7, 157], [-56.2, 154], [-47.7, 155], [-41.2, 138.5], [-198.9, 210.4], [-223.5, 210.4], [-241.8, CROWELL_DOOR], [LINK.x, LINK.z0]].some(([a, b]) => Math.hypot(a - x, b - z) < r) || Math.hypot(x - 244, z - 184.8) < 5;
 // Entrances with a projecting porch or a loggia, and faces modelled by hand (matched by a point on them)
@@ -209,8 +208,12 @@ function prepare() {
     for (const base of bases) {
       const other = quads ? (x, z) => (onTerrace(x, z) ? UP : 0) !== base : null;
       if (quads && !F.some((f) => { const p = f.at(f.L / 2, 0, -1); return !other(p[0], p[2]); })) continue;
-      const doors = [], add = (f, u, x, z) => { const p = f.at(u, 0, 0), special = Math.hypot(x - 244, z - 184.8) < 1 ? [2.4, 3.1] : Math.hypot(x + 241.8, z - CROWELL_DOOR) < 1 ? [1.5, 2.45] : Math.abs(x + 108.555) < 0.1 && Math.abs(z - 10.95) < 0.1 ? [1.5, 2.5] : PORCHES.some((q) => Math.hypot(q[0] - x, q[1] - z) < 1) ? [1.8, 2.9] : style === 'hall' ? [2.2, 3.1] : gothic ? [1.9, 3] : [2, 2.5]; const d = { x: p[0], z: p[2], nx: f.nx, nz: f.nz, w: special[0], h: special[1], arch: gothic, y: base, style, out: x === 244 ? 0.5 : 0 }; doors.push(d); out.push(d); };
-      for (const f of F) for (const [x, z] of [...DOORS, ...taken]) { const u = (x - f.x) * f.rx + (z - f.z) * f.rz, w = (x - f.x) * f.nx + (z - f.z) * f.nz, p = f.at(u, 0, -1); if (Math.abs(w) < 0.7 && u > 1.8 && u < f.L - 1.8 && !other?.(p[0], p[2])) add(f, u, x, z); }
+      const doors = [], add = (f, u, x, z) => { const p = f.at(u, 0, 0), special = Math.hypot(x - 244, z - 184.8) < 1 ? [2.4, 3.1] : Math.hypot(x + 241.8, z - CROWELL_DOOR) < 1 ? [1.5, 2.45] : Math.abs(x + 108.555) < 0.1 && Math.abs(z - 10.95) < 0.1 ? [1.5, 2.5] : PORCHES.some((q) => Math.hypot(q[0] - x, q[1] - z) < 1) ? [1.8, 2.9] : style === 'hall' ? [2.2, 3.1] : gothic && (quads || kind === 'dorm') ? [1.3, 2.6] : gothic ? [1.9, 3] : [2, 2.5]; const d = { single: special[0] === 1.3, x: p[0], z: p[2], nx: f.nx, nz: f.nz, w: special[0], h: special[1], arch: gothic, y: base, style, out: x === 244 ? 0.5 : 0 }; doors.push(d); out.push(d); };
+      for (const [x, z, q] of DOORS) if (q) { // the wall of the plan may stand a little off the surveyed one
+        let best = null, bv = 2.4; for (const f of F) { const [a, c] = FACING[q], u = (x - f.x) * f.rx + (z - f.z) * f.rz, w = Math.abs((x - f.x) * f.nx + (z - f.z) * f.nz), p = f.at(u, 0, -1); if (f.nx * a + f.nz * c > 0.9 && u > 0.2 && u < f.L - 0.2 && w < bv && !other?.(p[0], p[2])) { bv = w; best = [f, Math.min(f.L - 1.7, Math.max(1.7, u))]; } }
+        if (best) add(best[0], best[1], x, z);
+      }
+      for (const f of F) for (const [x, z, q] of [...DOORS, ...taken]) { if (q) continue; const u = (x - f.x) * f.rx + (z - f.z) * f.rz, w = (x - f.x) * f.nx + (z - f.z) * f.nz, p = f.at(u, 0, -1); if (Math.abs(w) < 0.7 && u > 1.8 && u < f.L - 1.8 && !other?.(p[0], p[2])) add(f, u, x, z); }
       // buildings whose real entrances were not recorded get theirs where a path comes nearest
       const size = b.pts.reduce((s, a, i) => { const q = b.pts[(i + 1) % b.pts.length]; return s + a[0] * q[1] - q[0] * a[1]; }, 0) / 2, want = quads ? 1 : Math.abs(size) > 3000 ? 3 : Math.abs(size) > 900 ? 2 : 1;
       while (doors.length < want) {
@@ -228,12 +231,13 @@ function prepare() {
       // ground of the terrace that lies higher than these floors, and the covered way under the link beside House F
       const mound = quads ? (x, z) => other(x, z) || groundHeight(x, z) > base + 0.1 || (x > LINK.x - 1.6 && x < LINK.x + 1.6 && z > LINK.z0 - 1 && z < LINK.z1 + 1) : null;
       const Y = o.Y || Array.from({ length: n + 1 }, (_, i) => (i === n ? eave - 0.35 : 0.12 + i * step));
-      if (quads || kind === 'dorm') for (const d of doors) d.quad = (o.name || dormName(b.name, base)).split(' ')[0];
-      b.inside.push(new Interior({ name: o.name || (quads || kind === 'dorm' ? dormName(b.name, base) : b.name), pts: b.pts, holes: b.holes, doors, kind, skip: mound, posts, Y: Y.map((y) => y + base), halls: (o.halls || []).map(([a, c, d, e, k, floor, tall, below, more]) => ({ r: [a, c, d, e], kind: k, floor, tall, below, ...more })) }));
+      if (quads || kind === 'dorm') for (const d of doors) d.quad = b.name === 'res1' && d.x > -214 ? 'Kilgo' : (o.name || dormName(b.name, base)).split(' ')[0];
+      b.inside.push(new Interior({ sheet: quads || kind === 'dorm' ? sheetOf(o.name || dormName(b.name, base)) : null, name: o.name || (quads || kind === 'dorm' ? dormName(b.name, base) : b.name), pts: b.pts, holes: b.holes, doors, kind, skip: mound, posts, Y: Y.map((y) => y + base), halls: (o.halls || []).map(([a, c, d, e, k, floor, tall, below, more]) => ({ r: [a, c, d, e], kind: k, floor, tall, below, ...more })) }));
     }
   }
   return out;
 }
+const sheetOf = (n) => (n.endsWith('4E') ? ['KE'] : n.startsWith('Keohane') ? ['KABD'] : n.startsWith('Crowell') ? ['Crowell', 'Kilgo'] : [n.split(' ')[0]]);
 const dormName = (n, base) => ({ res0: 'Wannamaker Hall', res1: base ? 'Crowell Quad' : 'Kilgo Quad', res2: base ? 'Crowell Quad' : 'Few Quad', res3: 'Few Quad' })[n] || 'Residence hall';
 // the solid part of an outer wall: half a metre thick just inside its face, open at the doors
 function wallStrip(B, F, u0, u1, y0, y1, holes = [], d = 0.5) {
@@ -248,6 +252,18 @@ function wallStrip(B, F, u0, u1, y0, y1, holes = [], d = 0.5) {
 export function frontDoor(B, F, d) {
   const W = d.w / 2, e = -0.4, lift = B._T?.dy || 0;
   const [a, b] = [F.at(d.u + W, 0, e), F.at(d.u - W, 0, e)];
+  if (d.single) { // one oak door with panels and a small pane, as at Kilgo
+    F.box(B._T, G.trim(), d.u - W, d.u + W, 0, 0.1, -0.5, 0.02, true);
+    return addDoor(B, { leaves: [{ at: [a[0], a[2]], w: d.w - 0.03, shut: Math.atan2(F.rz, -F.rx), swing: -1.5 }], y: F.y + lift + 0.1, h: d.h - 0.12, name: 'the front door', reach: 2.8, build(g) {
+      const L = new Batch(), w = d.w - 0.03, h = d.h - 0.12, c = w / 2;
+      for (const [K, k] of [[frame([0, 0.03], [w, 0.03]), 1], [frame([w, -0.03], [0, -0.03]), -1]]) {
+        archFill(L, K, G.oak(), c, 0, w, h, 0);
+        for (const x of [-0.3, 0.3]) for (const [y0, y1] of [[0.2, 0.7], [0.8, 1.3], [1.4, 1.75]]) { K.box(L, G.oak(), c + x - 0.22, c + x + 0.22, y0, y1, 0, 0.014, true); K.box(L, G.oak(), c + x - 0.15, c + x + 0.15, y0 + 0.07, y1 - 0.07, 0.014, 0.026, true); }
+        K.quad(L, pickGlass('rect', () => 0, 1), c - 0.13, c + 0.13, 1.72, 2.12, 0.03); K.box(L, G.iron(), c - 0.15, c + 0.15, 1.69, 1.72, 0, 0.035); K.box(L, G.iron(), c + k * (w / 2 - 0.13) - 0.03, c + k * (w / 2 - 0.13) + 0.03, 0.95, 1.25, 0, 0.05);
+      }
+      L.emit({ scene: g });
+    } });
+  }
   if (d.arch === false || !d.arch) for (const q of [-1, 1]) { F.box(B._T, G.iron(), d.u + q * W - 0.06, d.u + q * W + 0.06, 0, d.h, -0.5, 0.06, true); if (q > 0) F.box(B._T, G.iron(), d.u - W - 0.06, d.u + W + 0.06, d.h - 0.05, d.h + 0.1, -0.5, 0.06, true); }
   else F.box(B._T, G.trim(), d.u - W, d.u + W, 0, 0.1, -0.5, 0.02, true);
   addDoor(B, { leaves: [{ at: [a[0], a[2]], w: W - 0.02, shut: Math.atan2(F.rz, -F.rx), swing: -1.5 }, { at: [b[0], b[2]], w: W - 0.02, shut: Math.atan2(-F.rz, F.rx), swing: 1.5 }], y: F.y + lift + 0.1, h: d.h - 0.12, name: 'the doors', reach: 2.8, glass: !d.arch, build(g) {
@@ -371,7 +387,7 @@ function building(B, T, b, sp) {
     const fr = FRONTS.find(([q]) => near(F, q[0], q[1], 0.3)); if (fr) { if (!fr[2]) for (const { x, z } of holes) doorway(T, F, (x - F.x) * F.rx + (z - F.z) * F.rz); fr[1](T, F, eave); }
     if (fr && !fr[2]) continue;
     if (own) own[1](T, F, sp.raised && own[1] === grayBay ? sp.raised[0][4] : eave); else windows(T, F, b, sp, sp.face ? sp.face(F) : style, eave, fr?.[2]);
-    for (const d of holes) if (d.quad) hang(T, F, d.quad, d.u, 4.05, [...T.wins, ...T.bays], eave - 0.35); // the quad's shield over the door
+    for (const d of holes) if (d.quad) hang(T, F, d.quad, d.u, 3.06, [...T.wins, ...T.bays], eave - 0.35, 0.5, [1.15, 1], BAY + 0.9) || hang(T, F, d.quad, d.u, 3.06, [...T.wins, ...T.bays], eave - 0.35, 5, [1.15, 1, 0.85], BAY + 0.7); // the quad's shield over the door
   }
   for (const h of b.inside) h.wins = T.wins;
   T.wins = null;
@@ -420,16 +436,16 @@ function windows(T, F, b, sp, style, eave, bare) {
     const front = L > 6 && L < 13.5 && n <= 3;               // the end of a projecting wing
     const st = Math.round((eave - 0.6) / 3.4), glass = () => pickGlass('rect', rnd, 0.42);
     // doorways first
-    for (const { x, z } of T.entries) {
+    for (const { x, z, single, w: dw, h: dh } of T.entries) {
       const u = (x - F.x) * F.rx + (z - F.z) * F.rz, w = (x - F.x) * F.nx + (z - F.z) * F.nz;
-      if (Math.abs(w) < 0.7 && u > 1.8 && u < L - 1.8) (PORCHES.some((q) => Math.hypot(q[0] - x, q[1] - z) < 1) ? porch : doorway)(T, F, u);
+      if (single) { if (near(F, x, z, 0.35)) houseDoor(T, F, u, eave, dw, dh, glass); } else if (Math.abs(w) < 0.7 && u > 1.8 && u < L - 1.8) (PORCHES.some((q) => Math.hypot(q[0] - x, q[1] - z) < 1) ? porch : doorway)(T, F, u);
     }
+    const house = T.entries.filter((d) => d.single && near(F, d.x, d.z, 0.35)).map((d) => (d.x - F.x) * F.rx + (d.z - F.z) * F.rz), tight = (u) => Math.min(9, ...house.map((h) => 2 * (Math.abs(u - h) - BAY - 0.4))); // room for a window beside the bay of a door
     for (let i = 0; i < n; i++) {
       const u = (i + 0.5) * p;
       for (let f = 0; f < st; f++) {
         const y = 1.15 + f * 3.4; if (clear(u)) continue;
-        if (f === 0 && onDoor(u)) continue;
-        if (f === 1 && !(front && style === 'house' && i === (n >> 1)) && T.entries.some((d) => d.quad && near(F, d.x, d.z) && Math.abs((d.x - F.x) * F.rx + (d.z - F.z) * F.rz - u) < 2.3)) continue; // the shield hangs here
+        if (tight(u) < 0.9 || (f === 0 && !house.length && onDoor(u))) continue;
         if (front && n === 3 && i !== 1) { mullioned(T, F, u, y, 0.75, 1.6, 1, glass, { hood: f === 0 }); continue; }
         if (front && style === 'house' && i === (n >> 1) && f === 1) { oriel(T, F, u, y - 0.25, Math.min(3, p * 0.75), 3.4 + 1.9, glass); continue; }
         if (front && style === 'house' && i === (n >> 1) && f === 2) continue; // covered by the oriel
@@ -442,7 +458,7 @@ function windows(T, F, b, sp, style, eave, bare) {
           if (f === st - 1) traceried(T, F, u, y, 1.5, 2.1, 2, glass, { flat: 0.5, thick: 0.16 }); else mullioned(T, F, u, y, 1.5, 1.85, 2, glass, { cusp: true });
           continue;
         }
-        if (w + 0.9 > p) { const v = Math.max(0.6, p - 1.2); mullioned(T, F, u, y, v, 1.7, Math.max(1, Math.round(v / 0.7)), glass); } else mullioned(T, F, u, y, w, 1.75, lights, glass, { hood: style === 'big' && f === st - 1, cusp: style === 'big' });
+        if (tight(u) < w) { const v = tight(u); mullioned(T, F, u, y, v, 1.75, Math.max(1, Math.round(v / 0.7)), glass); } else if (w + 0.9 > p) { const v = Math.max(0.6, p - 1.2); mullioned(T, F, u, y, v, 1.7, Math.max(1, Math.round(v / 0.7)), glass); } else mullioned(T, F, u, y, w, 1.75, lights, glass, { hood: style === 'big' && f === st - 1, cusp: style === 'big' });
       }
       if (style === 'big' && i > 0 && L > 14 && !onDoor(i * p) && !clear(i * p)) buttress(T, F, i * p, eave, { d: 0.7, w: 0.7 });
     }
@@ -890,9 +906,11 @@ function chapel(B, T) {
 const WIDTH = { footway: 2.4, steps: 2.6, path: 2, pedestrian: 5, service: 5.5, residential: 7.5, unclassified: 6.5, tertiary: 8, secondary: 9, cycleway: 2.4 };
 const walkCells = new Map(); // 1 m grid of paved ground, for footsteps and tree planting
 export const paved = (x, z) => walkCells.get(Math.floor(x) + ',' + Math.floor(z));
+const boxOf = (b) => (b.box ||= [Math.min(...b.pts.map((p) => p[0])), Math.min(...b.pts.map((p) => p[1])), Math.max(...b.pts.map((p) => p[0])), Math.max(...b.pts.map((p) => p[1]))]);
+function boxed(b, x, z, e = 0) { const q = boxOf(b); return x > q[0] - e && x < q[2] + e && z > q[1] - e && z < q[3] + e; }
 export function inBuilding(x, z, e = 0) {
   if (inR([-27, -42, 30, 53], x, z, e) || inR([-252.6, 179.7, -240.2, 190.7], x, z, e) || inR([-299.4, 179.6, -288.5, 189.6], x, z, e) || inR([-115.4, 146.2, -103.4, 152.2], x, z, e) || inR([-44, 91, -39.5, 99.5], x, z, e) || ARCHES.some((a) => inR(a, x, z, e))) return true;
-  return data.buildings.some((b) => (e ? [[0, 0], [e, 0], [-e, 0], [0, e], [0, -e]] : [[0, 0]]).some(([a, c]) => inside(b.pts, x + a, z + c) && !b.holes.some((h) => inside(h, x + a, z + c))));
+  return data.buildings.some((b) => boxed(b, x, z, e) && (e ? [[0, 0], [e, 0], [-e, 0], [0, e], [0, -e]] : [[0, 0]]).some(([a, c]) => inside(b.pts, x + a, z + c) && !b.holes.some((h) => inside(h, x + a, z + c))));
 }
 
 // Draws how far inside a walk each point of the campus lies, for the snow along the edges (see TP_EDGE)
@@ -911,6 +929,20 @@ function pathEdges(strokes, areas) {
     edgeTex = new THREE.CanvasTexture(c); edgeTex.format = THREE.RedFormat; edgeTex.generateMipmaps = false; edgeTex.minFilter = THREE.LinearFilter;
   }
   edgeUniforms.edgeMap.value = edgeTex; edgeUniforms.edgeWin.value.set(x0, z0, x1 - x0, z1 - z0);
+}
+// the shortest way over open ground from a door to the nearest walk, in a few straight stretches
+function wayTo(x, z, rise) {
+  const open = new Map(), key = (i, j) => i * 4096 + j, X = Math.round(x), Z = Math.round(z), ok = (a, b) => { const k = key(a + 2048, b + 2048); if (!open.has(k)) open.set(k, walkCells.has(a + ',' + b) || !inBuilding(a, b, 1.15)); return open.get(k); };
+  const from = new Map([[X + ',' + Z, null]]), queue = [[X, Z]]; let end = null;
+  for (let q = 0; q < queue.length && !end; q++) {
+    const [i, j] = queue[q]; if (walkCells.has(i + ',' + j)) { end = [i, j]; break; }
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const k = (i + a) + ',' + (j + b); if (from.has(k) || Math.abs(i + a - X) > 75 || Math.abs(j + b - Z) > 75 || !ok(i + a, j + b) || Math.abs(rise(i, j) - rise(i + a, j + b)) > 0.4) continue; from.set(k, [i, j]); queue.push([i + a, j + b]); }
+  }
+  if (!end) return null;
+  const P = [end]; for (let p = from.get(end.join()); p; p = from.get(p.join())) P.push(p); P.reverse(); P[0] = [x, z];
+  const see = ([a, b], [c, d]) => { const L = Math.hypot(c - a, d - b); for (let k = 0; k <= L; k += 0.7) if (!ok(Math.round(a + (c - a) * k / L), Math.round(b + (d - b) * k / L))) return false; return true; };
+  const out = [P[0]]; for (let i = 0; i < P.length - 1;) { let j = P.length - 1; while (j > i + 1 && !see(P[i], P[j])) j--; out.push(P[j]); i = j; }
+  return out;
 }
 function grounds(B, T) {
   // the walks are cleared, but the snow on either side creeps back over their edges
@@ -964,6 +996,7 @@ function grounds(B, T) {
   ribbon([[-189.3, 203.4], [-189.3, 187.6], [-187, 187.6]], 2, stone, 0.033, 'stone');
   ribbon([[-237, 163.5], [-194, 166.4]], 2, stone, 0.031, 'stone');
   ribbon([[-187.2, STEPS_Z], [-181, STEPS_Z]], 2.9, stone, 0.03, 'stone');
+  for (const [x, z] of [...T.entries.filter((d) => d.quad).map((d) => [d.x + d.nx * 1.4, d.z + d.nz * 1.4]), ...CRAVEN_DOORS.map(([x, z]) => [[1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4]].map(([a, b]) => [x + a, z + b]).find((p) => !inBuilding(...p, 0.5)))]) { if (x === undefined) continue; const p = wayTo(x, z, rise); if (p) ribbon(p, 1.7, stone, 0.03, 'stone'); else mark(x, z, 0.9, 'stone'); } // (in a closed court the doors are joined to one another)
   for (const k of walkCells.keys()) { const [x, z] = k.split(',').map(Number); if (onPlaza(x + 0.5, z + 0.5)) areas.push([[x, z], [x + 1, z], [x + 1, z + 1], [x, z + 1]]); }
   pathEdges(strokes, areas);
 }

@@ -145,7 +145,7 @@ Christmas tree is. Press **Start sneaking** when you're ready.
    Every building on campus can be entered and explored from the ground floor to the top one: the Chapel
    (`chapel.js`), the Great Hall of West Union, the libraries, the pool and courts of Wilson, lecture halls, labs, offices and
    dorm rooms. `src/levels/duke/interiors.js` lays the rooms out inside each surveyed outline when Fergs comes near and
-   `rooms.js` furnishes them; apart from Craven E and F these are invented, not Duke's real floor plans. Fronts picked out
+   `rooms.js` furnishes them; the dormitories follow their floor plans storey by storey (`dorms.json`: rooms, corridors, stairs and door swings on a half-metre grid), Craven E and F are built from theirs by hand with washrooms fixture by fixture (`restroom.js`), and every other building's rooms are invented. Beds, hedges, courtyard trees and garden chairs round the dormitories come from `planting.js`. Fronts picked out
    from photographs are in `details.js`. No usable photographs were found for Sanford, Teer, Keohane 4, Wilkinson, Fitzpatrick, Hudson, the
    Telecommunications and Intramural buildings: their outlines are surveyed, their walls and heights estimated.
    Across Towerview Road, past the tents of Krzyzewskiville, stands **Cameron Indoor Stadium** (`cameron.js`), with Card Gymnasium and Wilson Recreation Center (`wilson.js`) next door: surveyed
