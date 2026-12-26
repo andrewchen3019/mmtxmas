@@ -67,6 +67,9 @@ const CONTROLS = [['W A S D', 'Move'], ['Mouse', 'Look (click to lock, Esc to fr
   ['E', 'Place the present, open doors, use elevators'], ['Q', 'Back to the sleigh'], ['I', 'Show / hide the location info'], ...COMMON_CONTROLS];
 const EXPLORING = CONTROLS.map(([key, what]) => [key, key === 'E' ? 'Open doors, use elevators' : key === 'Shift' ? 'Sneak' : what]);
 
+// how far the snow packed underfoot in a bank holds somebody up. Banks lie at street level: on the floors below it there is none
+const packed = (depth, y) => (depth > 0 && Math.abs(y) < 0.4 ? Math.max(0, depth * 0.28 - y) : 0);
+
 export class Level {
   constructor(renderer, game, def) {
     this.renderer = renderer;
@@ -1018,14 +1021,14 @@ export class Level {
   updateWading(sp, dt) {
     const all = this.onGround ? this.def.snowDepth?.(this.pos.x, this.pos.z) || 0 : 0, ease = 1 - Math.exp(-10 * dt);
     let d = 0;
-    if (all > 0.12 && this.pos.y < 0.4) {
+    if (all > 0.12 && Math.abs(this.pos.y) < 0.4) {
       d = this.tracks.wade(this.pos.x, 0, this.pos.z, 0.3, all);
       if (sp > 0.5 && d) this.tracks.crumbs.kick(3, this.pos.x + this.vel.x * 0.05, all * 0.7, this.pos.z + this.vel.z * 0.05, this.vel.x * 0.5, this.vel.z * 0.5, 1.3, 0.2);
       const ahead = sp > 0.1 ? this.tracks.looseAt(this.pos.x + (this.vel.x / sp) * 0.25, this.pos.z + (this.vel.z / sp) * 0.25) : true;
       d = ahead ? all : 0;
     }
     this.wading += (d - this.wading) * ease;
-    this.sunk += (Math.max(0, all * 0.28 - this.pos.y) - this.sunk) * ease;
+    this.sunk += (packed(all, this.pos.y) - this.sunk) * ease;
   }
 
   placePresent() {
@@ -1468,9 +1471,9 @@ export class Level {
         this.tracks.add(FOOT.bear, b.pos.x + Math.cos(b.yaw) * side * 0.17, b.pos.y, b.pos.z - Math.sin(b.yaw) * side * 0.17, b.yaw + side * 0.1, (run ? 0.075 : 0.065) * (this.def.deepSnow ? 1.2 : 1), { side });
       }
     }
-    const bank = speed > 0.1 && b.pos.y < 0.4 ? this.def.snowDepth?.(b.pos.x, b.pos.z) || 0 : 0;
+    const bank = speed > 0.1 && Math.abs(b.pos.y) < 0.4 ? this.def.snowDepth?.(b.pos.x, b.pos.z) || 0 : 0;
     if (bank > 0.12) this.tracks.wade(b.pos.x, 0, b.pos.z, 0.38, bank);
-    b.sunk = (b.sunk || 0) + (Math.max(0, bank * 0.28 - b.pos.y) - (b.sunk || 0)) * Math.min(1, dt * 10);
+    b.sunk = (b.sunk || 0) + (packed(bank, b.pos.y) - (b.sunk || 0)) * Math.min(1, dt * 10);
     m.position.y += b.sunk;
     m.userData.body.position.y = Math.abs(s) * 0.06;
     m.userData.body.rotation.z = b.stun > 0 ? Math.sin(this.time * 40) * 0.09 : s * 0.08;
