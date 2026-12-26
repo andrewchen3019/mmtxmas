@@ -183,7 +183,7 @@ function entrance(B, T, F, u) {
   F.box(T, t, u - 1.05, u + 1.05, 0, 0.08, 0, 1.0);
   archBand(T, F, t, u, 0, w - 0.12, h - 0.06, 0.06, -0.46, -0.38); // the stop it shuts against
   // the leaf: oak boards with six leaded panes above, hung at the inner face of the wall and opening into the lobby
-  addDoor(B, { at: F.at(u + w / 2 - 0.02, 0, -0.5), y: F.y + 0.08, shut: Math.atan2(F.rz, -F.rx), swing: -1.54, w: w - 0.04, h: h - 0.14, name: 'the front door', build(g) {
+  addDoor(B, { at: F.at(u + w / 2 - 0.02, 0, -0.5), y: F.y + 0.08, shut: Math.atan2(F.rz, -F.rx), swing: -1.54, w: w - 0.04, h: h - 0.14, name: 'the front door', reach: 2.8, build(g) {
     const L = new Batch(), W = w - 0.04, c = W / 2;
     for (const [K, k] of [[frame([0, 0.03], [W, 0.03]), 1], [frame([W, -0.03], [0, -0.03]), -1]]) {
       archFill(L, K, G.oak(), c, 0, W, h - 0.14, 0);

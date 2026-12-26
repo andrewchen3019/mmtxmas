@@ -92,6 +92,7 @@ export default {
       ground: 'snow', floorSurface: 'tile',
     };
 
+    B.selfOpening = true; // doors
     B.terrainFn = groundHeight;
     campusGround(B);
     buildCampus(B);
