@@ -9,12 +9,16 @@ import { input } from '../input.js';
 import { touch } from '../touch.js';
 import { audio } from '../audio.js';
 import { ui } from '../ui.js';
-import { Match, LEVELS, IDEAL, WIN, BALL_R } from './hoopsMatch.js';
+import { Match, LEVELS, SKILLS, MARK, rated, levelOf, IDEAL, WIN, BALL_R } from './hoopsMatch.js';
 import { Tape } from './hoopsReplay.js';
 
 const PRIZE = 3, HOME = [3.6, 0]; // where Duke Bear waits, from the middle of the court
 export const HOOPS_CONTROLS = [['W A S D', 'Move'], ['Space', 'Hold to shoot, let go in the green. On the run: floater. Backing away: fadeaway'], ['Space', 'Tap: pump fake'], ['Space', 'Close to the basket: dunk, or a layup if moving sideways'], ['E', 'With the ball: crossover, with W a spin, with S a step-back, standing still behind the back'], ['Space', 'Without the ball: jump to block or to grab a rebound'], ['E', 'On defense: steal the ball'], ['R', 'Instant replay'], ['Q', 'Stop playing']];
-const KEPT = 'fergs-hoops-level'; // the level chosen last time
+const KEPT = 'fergs-hoops-level'; // the ratings chosen last time
+// what was kept: ratings, or the name of a level from an older version
+function kept() {
+  try { const v = localStorage.getItem(KEPT); if (MARK[v]) return rated(MARK[v]); const o = JSON.parse(v), r = rated(50); for (const k in r) if (o[k] >= 0 && o[k] <= 100) r[k] = Math.round(o[k]); return r; } catch { return rated(50); }
+}
 const ABOUT = { easy: 'A wide green zone, and Duke Bear takes it slowly.', normal: 'A fair game.', hard: 'He is faster, shoots better and goes for the ball.', allstar: 'He hardly misses. Good luck!' };
 const { clamp, lerp } = THREE.MathUtils;
 const SHOW = { cross: 'Crossover', behind: 'Behind the back', spin: 'Spin move', back: 'Step-back' };
@@ -23,7 +27,7 @@ const NAMES = { two: 'Two-hand slam!', tomahawk: 'Tomahawk dunk!', windmill: 'Wi
 export class Hoops {
   constructor(B, floor) {
     this.B = B; this.arena = B.arena; this.floor = floor + 0.045; this.rim = B.arena.rim; this.lvl = null; this.joy = 0; this.t = 0; this.paid = false; this.swish = 0; this.tape = new Tape(this);
-    try { this.level = localStorage.getItem(KEPT); } catch { /* private window */ } if (!LEVELS[this.level]) this.level = 'normal';
+    this.ratings = kept();
     this.group = new THREE.Group(); B.scene.add(this.group); B.animated.push(this.group);
     const [x, z] = [this.rim.x + 12.75 + HOME[0], this.rim.z + HOME[1]];
     this.home = new THREE.Vector3(x, this.floor, z);
@@ -60,16 +64,26 @@ export class Hoops {
     lvl.vel.set(0, 0, 0); lvl.velY = 0; lvl.stepOff = lvl.sunk = 0; lvl.gun.visible = lvl.carry.visible = false; this.solid.off = true;
     ui.setPrompt(null); ui.setAlert(0); ui.setSense(null); ui.setControls(HOOPS_CONTROLS); audio.click(); this.hud(); this.el.classList.add('on'); this.again(); this.ask();
   }
-  // how good should Duke Bear be?
+  // how good should Duke Bear be? A level, or every skill by itself
   ask() {
     if (document.pointerLockElement) document.exitPointerLock();
-    const list = Object.entries(LEVELS).map(([id, l]) => ({ label: l.name, look: id === this.level ? '' : 'secondary', first: id === this.level, onClick: () => { ui.hideOverlay(); this.level = id; try { localStorage.setItem(KEPT, id); } catch { /* not kept */ } this.again(); } }));
-    ui.overlay('How good is Duke Bear today?', `<div class="help">${Object.entries(LEVELS).map(([id, l]) => `<b>${l.name}</b><span>${ABOUT[id]}</span>`).join('')}</div>`,
-      [...list.map(({ look, ...b }) => ({ ...b, secondary: !!look })), { label: 'Not now', secondary: true, onClick: () => { ui.hideOverlay(); this.stop(); } }], 'menu');
+    const r = { ...this.ratings };
+    ui.overlay('How good is Duke Bear today?', `<div class="levels">${Object.entries(LEVELS).map(([id, l]) => `<button type="button" data-level="${id}">${l.name}</button>`).join('')}</div><p class="about"></p>
+      <div class="skills">${Object.entries(SKILLS).map(([id, k]) => `<label><span>${k.name}</span><input type="range" min="0" max="100" step="1" data-skill="${id}"><b></b></label>`).join('')}</div>`, [
+      { label: 'Play', first: true, onClick: () => { ui.hideOverlay(); this.ratings = r; try { localStorage.setItem(KEPT, JSON.stringify(r)); } catch { /* not kept */ } this.again(); } },
+      { label: 'Not now', secondary: true, onClick: () => { ui.hideOverlay(); this.stop(); } }], 'menu ratings');
+    const box = document.getElementById('overlay-body'), show = () => {
+      const l = levelOf(r); box.querySelector('.about').textContent = l ? ABOUT[l] : 'Your own Duke Bear.';
+      for (const e of box.querySelectorAll('[data-level]')) e.setAttribute('aria-pressed', e.dataset.level === l);
+      for (const e of box.querySelectorAll('[data-skill]')) { e.value = r[e.dataset.skill]; e.nextElementSibling.textContent = r[e.dataset.skill]; }
+    };
+    for (const e of box.querySelectorAll('[data-level]')) e.onclick = () => { Object.assign(r, rated(MARK[e.dataset.level])); show(); };
+    for (const e of box.querySelectorAll('[data-skill]')) e.oninput = () => { r[e.dataset.skill] = +e.value; show(); };
+    show();
   }
   // what the touch buttons are for
   get pad() { return this.tape.on ? 'hoops-tape' : this.done ? 'hoops-over' : 'hoops'; }
-  again() { this.match = new Match(this.level); this.done = this.shown = false; this.eye = null; this.note = undefined; this.wait = 0; this.tape.clear(); this.scores(); this.tell(`${LEVELS[this.level].name}. Your ball, first to ${WIN}!`, 2.2); }
+  again() { this.match = new Match(this.ratings); this.done = this.shown = false; this.eye = null; this.note = undefined; this.wait = 0; this.tape.clear(); this.scores(); this.tell(`${this.match.level.name}. Your ball, first to ${WIN}!`, 2.2); }
   stop() {
     const { lvl } = this; if (!lvl) return;
     this.tape.clear(); this.note = undefined; this.el.classList.remove('on'); lvl.gun.visible = this.was.gun; lvl.carry.visible = this.was.carry; lvl.camera.fov = this.was.fov; lvl.camera.updateProjectionMatrix();

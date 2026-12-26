@@ -244,6 +244,11 @@ kbd {
 #hoops .tape small { font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; }
 #hoops.taping > * { visibility: hidden !important; } #hoops.taping .tape { display: flex; visibility: visible !important; }
 body.touch #hoops .tape { top: var(--t); padding: 5px 14px; font-size: 17px; }
+#overlay .levels { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; } #overlay .levels button { font: inherit; font-size: 15px; font-weight: 700; color: #fff; cursor: pointer; padding: 7px 18px; border-radius: 20px; border: 2px solid rgba(255, 255, 255, 0.5); background: none; }
+#overlay .levels button:hover { border-color: #fff; } #overlay .levels button[aria-pressed="true"] { background: #1f5fd0; border-color: #fff; }
+#overlay .skills { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 28px; text-align: left; } #overlay .skills label { display: grid; grid-template-columns: minmax(0, 1fr) 120px 30px; align-items: center; gap: 10px; min-height: 30px; font-size: 14px; line-height: 1.15; }
+#overlay .skills input { width: 100%; margin: 0; height: 28px; accent-color: #ffd76a; cursor: pointer; } #overlay .skills b { color: #ffd76a; text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) { #overlay .skills { grid-template-columns: 1fr; } }
 @media (max-width: 760px) { #hoops .score { top: 76px; } #hoops .say { top: 140px; } #hoops .meter { top: 240px; } }
 
 /* ---- pool in the Sky Lobby ---- */
