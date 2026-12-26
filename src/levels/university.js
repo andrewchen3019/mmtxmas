@@ -12,7 +12,7 @@ import { makeShrub, makeConifer } from '../flora.js';
 import { G } from './duke/gothic.js';
 import { buildCampus, paved, inBuilding, nearDoor, groundHeight, UP, STEPS_Z } from './duke/campus.js';
 import { FLOOR, treeRoom } from './duke/craven.js';
-import { LOW_X, LOW_Z, TREES, inHall } from './duke/westunion.js';
+import { LOW_X, LOW_Z, TREES } from './duke/westunion.js';
 import { BRYAN_X, BRYAN_Z } from './duke/bryan.js';
 import { inCameron, onCourt, tents, WOODS, CZ } from './duke/cameron.js';
 import { wilsonPlants } from './duke/wilson.js';
@@ -122,14 +122,15 @@ export default {
   },
   // the arena's lamps light nothing outside it, nor the lanterns outside anything in it; the same goes for every other building
   lightCost(l, p) {
+    if (l.home?.kind === 'west' && !here(p)) return l.x < -84 && p.x < -94 && p.z > 92 ? 0 : Infinity; // the Brodhead Center's glass front lights the patio and the plaza
     if (l.home) return l.home === here(p) && Math.abs(l.y - p.y - 2.2) < (l.y - l.home.Y[l.floor] > 4 ? 9 : 2.6) ? -200 : Infinity;
     return inCameron(l.x, l.z) === inCameron(p.x, p.z) && !here(p) ? 0 : Infinity;
   },
-  indoor(x, z, y) { return craven(x, z, y) || inCameron(x, z) || inHall(x, z, y) || insideOf(x, z, y) ? 1 : 0; },
+  indoor(x, z, y) { return craven(x, z, y) || inCameron(x, z) || insideOf(x, z, y) ? 1 : 0; },
   groundSurface(x, z) { return inCameron(x, z, 1) ? (onCourt(x, z) ? 'wood' : 'tile') : paved(x, z) || 'snow'; },
   room(x, z, y) {
     if (craven(x, z, y)) return z < 210.6 || z > 220.1 ? 'stairwell' : Math.abs(z - 215.9) < 1.15 ? 'corridor' : 'dorm';
-    if (inCameron(x, z) || inHall(x, z, y)) return 'hall';
+    if (inCameron(x, z)) return 'hall';
     const h = insideOf(x, z, y); if (!h) return 'quad'; if (h.name === 'Duke Chapel') return 'hall';
     const r = h.rooms?.[h.labelAt(x, z)]; return !r || r.id === 1 ? 'corridor' : r.stair ? 'stairwell' : r.size > 120 ? 'hall' : 'dorm';
   },
