@@ -10,6 +10,7 @@ import { addDoor as hangDoor } from '../doors.js';
 import { surface } from '../../materials.js';
 import { mat, glow } from '../../models.js';
 import { frontDoor, groundHeight } from './campus.js';
+import { hang } from './shields.js';
 import { Interior } from './interiors.js';
 import { G, Batch, frame, pickGlass, mullioned, crenels, buttress, octagon, chimney, gable, archWall, archBand, archFill, archPts, wallLantern } from './gothic.js';
 
@@ -110,6 +111,7 @@ export function buildCraven(B, T) {
     const bay = Math.abs(F.rx) < 0.98 && Math.abs(F.rz) < 0.98;
     const q = F.at(L / 2, 0, -0.6);
     if (bay || !covered(q[0], q[2], base + eave)) crenels(T, F, 0, L, eave, { h: 0.45 });
+    const signs = gate ? [] : [...(Math.abs(a[1] - FRONT) < 0.4 && Math.abs(c[1] - FRONT) < 0.4 ? [E_DOOR, F_DOOR].map((x) => [(x - F.x) / F.rx, 3.3]) : []), ...real.filter((d) => d.y !== undefined && Math.abs((d.x - F.x) * F.nx + (d.z - F.z) * F.nz) < 0.1).map((d) => [(d.x - F.x) * F.rx + (d.z - F.z) * F.rz, d.y - base + d.h + 0.85])].filter(([u]) => u > 0.8 && u < L - 0.8);
     // windows, exactly where the plans have them
     for (const [f, x, z, nx, nz, w, n] of wins) {
       const u = (x - F.x) * F.rx + (z - F.z) * F.rz, off = (x - F.x) * F.nx + (z - F.z) * F.nz;
@@ -121,6 +123,7 @@ export function buildCraven(B, T) {
       if (y + h > eave - 0.05 && !(eave === 7.6)) { if (f === 3 && x > -233) dormer(T, F, u, eave, y, w, n, h); continue; }
       mullioned(T, F, u, y, w, h, n, lit, { cusp: f === 1 && n > 2, transom: h > 2 ? 0.62 : 0 });
     }
+    for (const [u, y] of signs) hang(T, F, 'Craven', u, y, T.wins, eave - 0.2, 4.5);
   }
   roofs.forEach((r) => drawRoof(T, r));
   // flat leads behind the parapets and over the bays

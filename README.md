@@ -139,7 +139,7 @@ Christmas tree is. Press **Start sneaking** when you're ready.
    street-level panoramas. The tree is in a second-floor dorm
    room in House F of the Craven quad: walk down the long quad towards the clock tower, climb the steps
    to the raised lawn, go in through the gothic doorway marked F on the left and take the stairs at the
-   far end of the corridor. Every door is shut until Fergs opens it (`E`). Craven follows its floor plans (`tools/gen_craven.py` turns the plan PDF into
+   far end of the corridor. Front doors swing open by themselves as Fergs walks up. Each house door carries its quad's shield (`src/levels/duke/shields.js`), and the Bryan Center and West Union are furnished by hand (`union.js`, `bryan.js`, `westunion.js`). Craven follows its floor plans (`tools/gen_craven.py` turns the plan PDF into
    `src/levels/duke/craven.json`); houses E and F are furnished from them. The corridor and room F209 are
    deliberately roomier than the plans (see the top of `craven.js`), so Fergs and the camera have space.
    Every building on campus can be entered and explored from the ground floor to the top one: the Chapel

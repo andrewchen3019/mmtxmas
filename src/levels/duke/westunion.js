@@ -86,7 +86,7 @@ function signM(text, bg) {
 const shield = (T, F, u, y) => { const t = G.trim(); F.box(T, t, u - 0.2, u + 0.2, y, y + 0.34, 0, 0.16); T.poly(t, [F.at(u, y - 0.26, 0.16), F.at(u + 0.2, y, 0.16), F.at(u - 0.2, y, 0.16)]); };
 // everything behind the 1931 walls that can be walked through, outlined; walls between its parts are left out below the eaves
 const INNER = [[-101.09, 99.2], [-35.34, 99.2], [-35.34, 108.53], [-41.23, 108.53], [-41.23, 142.6], [-44.1, 142.6], [-44.1, 154.65], [-51.3, 154.65], [-51.3, 142.6], [-53, 142.6], [-53, 140.04], [-54.2, 140.04], [-54.2, 153.88], [-89.53, 153.88], [-89.53, 155.93], [-98.24, 155.93], [-98.24, 140.04], [-72, 140.04], [-72, 108.53], [-101.09, 108.53]], ROOFED = 9.3;
-const WAYS = [{ x: -71.685, z: 153.88, nx: 0, nz: 1, w: 2.1, h: 3.7, arch: true }, { x: -47.715, z: 154.65, nx: 0, nz: 1, w: 2.5, h: 4.1, arch: true, out: 0.5 }, { x: -41.23, z: 138.6, nx: 1, nz: 0, w: 2.2, h: 3.5, arch: true }, { x: -72, z: 137.7, nx: -1, nz: 0, w: 2, h: 2.6, arch: false }];
+const WAYS = [{ x: -71.685, z: 153.88, nx: 0, nz: 1, w: 2.1, h: 3.7, arch: true }, { x: -47.715, z: 154.65, nx: 0, nz: 1, w: 2.5, h: 4.1, arch: true, out: 0.5 }, { x: -41.23, z: 138.6, nx: 1, nz: 0, w: 2.2, h: 3.5, arch: true }, { x: -72, z: 137.7, nx: -1, nz: 0, w: 2, h: 2.6, arch: false }, { x: -56.2, z: 153.88, nx: 0, nz: 1, w: 1.3, h: 2.5, arch: true, flat: true, red: true }];
 // a plain wall with plinth, string course and a coped parapet
 function wall(T, F, h, o = {}) {
   const s = G.stone(), t = G.trim(), base = o.base ?? 0;
@@ -133,7 +133,7 @@ export function buildWestUnion(B, T) {
   const before = B.colliders.length;
   earthworks(B, T);
   T.wins = [];
-  hollow(B, T, { name: 'Brodhead Center, West Union', kind: 'union', pts: INNER, h: ROOFED, low: LOW, doors: WAYS, Y: [0.12, 4.9, 9.1], wins: T.wins, posts: [[-35.69, 99.55, 1.35], [-35.69, 108.18, 1.35], [-41.1, 144.9, 2.3]], halls: [[-101, 99.4, -36, 108.4, 'greathall', 0, 2]] });
+  hollow(B, T, { name: 'Brodhead Center, West Union', kind: 'brodhead', pts: INNER, h: ROOFED, low: LOW, doors: WAYS, Y: [0.12, 4.9, 9.1], wins: T.wins, posts: [[-35.69, 99.55, 1.35], [-35.69, 108.18, 1.35], [-41.1, 144.9, 2.3]], halls: [[-101, 99.4, -36, 108.4, 'greathall', 0, 2], [-71.6, 109, -58.2, 136.5, 'venues', 0, 1, null, { every: true }], [-53.8, 109, -41.5, 122, 'pub', 0, 1, null, { every: true, kinds: ['pub', 'commons'] }], [-53.8, 122.5, -41.5, 135.6, 'commons', 0, 1, null, { every: true }], [-51, 142.8, -44.2, 154.4, 'towerhall', 0, 1, null, { every: true, kinds: ['towerhall', 'lounge'] }]] });
   stoneRanges(B, T);
   tower(B, T); T.wins = null;
   passage(B, T);
@@ -198,8 +198,8 @@ function stoneRanges(B, T) {
   for (let x = -88; x < -55; x += 3.6) shield(T, Q, q(x), 8.8);
   for (const x of [-79.5, -64.2]) { Q.box(T, G.lead(), q(x) - 0.06, q(x) + 0.06, 0.2, 8.4, 0, 0.13); Q.box(T, G.lead(), q(x) - 0.2, q(x) + 0.2, 8.2, 8.7, 0, 0.26); }
   // red side door beside the tower, up a few steps
-  { const a = q(-56.2); Q.box(T, t, a - 0.75, a + 0.75, 0.6, 4.1, 0, 0.1); Q.quad(T, G.door(), a - 0.5, a + 0.5, 0.6, 2.8, 0.12); Q.quad(T, lit(), a - 0.5, a + 0.5, 2.95, 3.85, 0.12); for (const k of [-0.25, 0, 0.25]) Q.box(T, G.iron(), a + k - 0.05, a + k + 0.05, 1.7, 2.6, 0.12, 0.14);
-    for (let k = 0; k < 4; k++) B.box(-56.2, 0, R[3] + 1.45 - k * 0.32, 1.7, 0.15 * (k + 1), 0.34, G.flag(), { occlude: false, surf: 'stone' }); }
+  { // the red side door: a pair of leaves under a leaded fanlight in a limestone frame
+    const a = q(-56.2); for (const e of [-1, 1]) Q.box(T, t, a + e * 0.8 - 0.15, a + e * 0.8 + 0.15, 0, 3.7, 0, 0.12); Q.box(T, t, a - 0.95, a + 0.95, 2.5, 2.7, 0, 0.12); Q.quad(T, lit(), a - 0.65, a + 0.65, 2.7, 3.5, 0.04); Q.box(T, t, a - 0.95, a + 0.95, 3.5, 3.7, 0, 0.14); Q.box(T, G.iron(), a - 0.03, a + 0.03, 2.7, 3.5, 0.02, 0.06); }
   for (const x of [-88.6, -60.9]) chimney(T, x, 148.8, 12.2, 17.2, true);
   for (let i = 0; i < 4; i++) mullioned(T, sr.N, 6 + i * 6, 5.6, 1.5, 2, 2, lit);
 

@@ -664,6 +664,73 @@ def leaves(name, seed, size=512):
     print('wrote', name)
 
 
+# ------------------------------------------------------------------ the Bryan Center
+def castconcrete():
+    # raw concrete, one 2.4 m tile: panels of 2.4 x 1.2 with open joints, faint form boards, tie holes and blow holes
+    n = N // 2
+    yy, xx = np.mgrid[0:n, 0:n] / n
+    mid, fine = noise(n, 1.7, 301, hi=14), noise(n, 0.9, 302, lo=8, hi=150)
+    stain = noise(n, 1.6, 303, hi=26, aniso=(1.0, 0.18))
+    joint = np.minimum(np.abs(((yy * 2) % 1) - 0.5) / 2, np.abs(xx - 0.5))
+    groove = np.clip(1 - joint / 0.0045, 0, 1)
+    board = np.clip(1 - np.abs(((yy * 14) % 1) - 0.5) * 14, 0, 1) * 0.18
+    holes = np.zeros((n, n))
+    for cx in (0.25, 0.75, 0.05, 0.95):
+        for cy in (0.12, 0.38, 0.62, 0.88):
+            holes = np.maximum(holes, np.clip(1.6 - np.hypot(xx - cx, yy - cy) / 0.0055, 0, 1))
+    r = np.random.default_rng(304)
+    for x, y, s in r.random((170, 3)):
+        holes = np.maximum(holes, np.clip(1.4 - np.hypot(xx - x, yy - y) / (0.0012 + 0.0022 * s), 0, 1) * 0.8)
+    h = 0.72 + 0.14 * mid + 0.05 * fine - 0.7 * groove - 0.05 * board - 0.55 * holes
+    col = lerp([0.50, 0.46, 0.39], [0.72, 0.68, 0.60], np.clip(0.55 * mid + 0.3 * stain + 0.15 * fine, 0, 1))
+    col = col * (1 - 0.62 * groove - 0.4 * holes - 0.06 * board)[..., None]
+    save('castconcrete', col, h, 0.72 + 0.16 * fine, 7, ao=np.clip(1 - 0.6 * groove - 0.5 * holes, 0, 1))
+
+
+def rubble():
+    # split fieldstone laid at random in deep mortar: blue-grey, slate and rust
+    n = N
+    r = np.random.default_rng(311)
+    pts = r.random((120, 2))
+    for _ in range(2):  # even the cells out a little
+        _, _, i = voronoi(n // 4, 0, pts=pts)
+        yy, xx = np.mgrid[0:n // 4, 0:n // 4] / (n // 4)
+        for k in range(len(pts)):
+            m = i == k
+            if m.any():
+                dx, dy = (xx[m] - pts[k, 0] + 0.5) % 1 - 0.5, (yy[m] - pts[k, 1] + 0.5) % 1 - 0.5
+                pts[k] = (pts[k] + 0.5 * np.array([dx.mean(), dy.mean()])) % 1
+    d1, d2, i = voronoi(n, 0, pts=pts)
+    wx, wy = noise(n, 1.5, 312, hi=40) - 0.5, noise(n, 1.5, 313, hi=40) - 0.5
+    gap = warp(d2 - d1, wx, wy, 16)
+    yy, xx = np.mgrid[0:n, 0:n]
+    i = i[(yy + wy * 16).round().astype(int) % n, (xx + wx * 16).round().astype(int) % n]
+    stone = np.clip((gap - 0.006) / 0.012, 0, 1)
+    fine, mid = noise(n, 1.1, 314, lo=4, hi=200), noise(n, 1.6, 315, lo=2, hi=50)
+    tones = np.array([[0.36, 0.38, 0.42], [0.44, 0.44, 0.45], [0.30, 0.33, 0.38], [0.50, 0.47, 0.42], [0.42, 0.34, 0.28], [0.38, 0.40, 0.39], [0.27, 0.28, 0.31]])
+    t = tones[r.integers(0, len(tones), len(pts))][i] * (0.85 + 0.3 * r.random(len(pts)))[i][..., None]
+    tilt = r.random((len(pts), 3))
+    face = 0.62 + 0.2 * tilt[i, 0] + 0.16 * mid + 0.08 * fine
+    h = stone * face + (1 - stone) * (0.28 + 0.05 * fine)
+    col = lerp(np.ones((n, n, 3)) * [0.45, 0.43, 0.39] * (0.85 + 0.2 * fine[..., None]), t * (0.75 + 0.35 * mid + 0.15 * fine)[..., None], stone)
+    save('rubble', (col * 0.62 + col.mean(-1, keepdims=True) * 0.38) * 1.12, h, 0.8 + 0.12 * fine, 22, size=n // 2)
+
+
+def waffle():
+    # one bay of a coffered slab seen from below: ribs round a deep square recess (1.5 m)
+    n = N // 2
+    yy, xx = np.mgrid[0:n, 0:n] / n
+    e = np.minimum(np.minimum(xx, 1 - xx), np.minimum(yy, 1 - yy))
+    depth = np.clip((e - 0.07) / 0.10, 0, 1)
+    fine, mid = noise(n, 1.0, 321, lo=6, hi=120), noise(n, 1.7, 322, hi=20)
+    h = 1 - depth * 0.95 + 0.02 * fine
+    # each sloping side takes the light differently; the back of the recess lies in its own shade
+    side = np.where((e < 0.17) & (e >= 0.07), np.select([yy == e, xx == e, 1 - yy == e], [0.52, 0.68, 0.86], 0.62), 1.0)
+    shade = np.where(e < 0.07, 1.0, np.where(e < 0.17, side, 0.58 + 0.22 * np.clip((e - 0.17) / 0.33, 0, 1)))
+    col = lerp([0.60, 0.57, 0.50], [0.76, 0.73, 0.66], 0.6 * mid + 0.4 * fine) * shade[..., None]
+    save('waffle', col, h, 0.8 + 0.1 * fine, 3, ao=np.clip(0.62 + 0.38 * shade, 0, 1))
+
+
 if __name__ == '__main__':
     import sys
     only = sys.argv[1:]
@@ -671,7 +738,7 @@ if __name__ == '__main__':
                 ashlar=ashlar, brick=brick, plaster=plaster, planks=planks, logs=logs, bark=bark,
                 fabric=fabric, metal=metal, slate=slate, lawn=lawn, marble=marble, detail=detail,
                 needles=lambda: (needles('needles', 0, 200), needles('needles_snow', 0.45, 201)),
-                leaves=lambda: leaves('leaves', 210))
+                leaves=lambda: leaves('leaves', 210), castconcrete=castconcrete, rubble=rubble, waffle=waffle)
     for k, f in jobs.items():
         if not only or k in only:
             f()

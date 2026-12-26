@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mat, glow } from '../../models.js';
 import { surface } from '../../materials.js';
+import { UNION } from './union.js';
 
 const S = 0.5;
 // ---------------------------------------------------------------- materials
@@ -18,7 +19,8 @@ export const M = () => (M_ ||= {
   step: mat('#8a8780', { roughness: 0.7 }), rail: mat('#3a3f44', { roughness: 0.4, metalness: 0.6 }), steel: mat('#a4aab0', { roughness: 0.35, metalness: 0.7 }), strip: glow('#fff1d8', 2.4), lamp: new THREE.Color('#ffe6c4'),
   tile: surface('marble', { color: '#cfc9be', scale: 0.8 }), carpet: mat('#3d4a63', { roughness: 1 }), carpet2: mat('#6a3a34', { roughness: 1 }), grey: mat('#6f7276', { roughness: 1 }), boards: surface('oakfloor', { color: '#d8b48c' }), court: surface('oakfloor', { color: '#f0cf9c' }), flag: surface('flagstone', { color: '#b8b4aa', snow: 0 }), rubber: mat('#2f3338', { roughness: 0.95 }), green: mat('#2f6b4a', { roughness: 0.9 }), conc: mat('#8d8a84', { roughness: 0.95 }), vinyl: mat('#c4ccc8', { roughness: 0.6 }),
   wood: surface('oakgrain', { color: '#a87848', scale: 1 }), dark: surface('oakgrain', { color: '#5c3a22', scale: 1 }), pale: mat('#d8c4a0', { roughness: 0.6 }), cloth: mat('#27457f', { roughness: 1 }), cloth2: mat('#7a2f36', { roughness: 1 }), cloth3: mat('#4c6b52', { roughness: 1 }), sheet: mat('#eef0f2', { roughness: 1 }), black: mat('#1b1d20', { roughness: 0.5 }), screen: glow('#5a86c8', 0.9), board: mat('#24423a', { roughness: 0.8 }), wboard: mat('#f6f8f8', { roughness: 0.3 }), paint: mat('#f4f1e6', { roughness: 0.6 }), red: mat('#a83232', { roughness: 0.5 }), yellow: mat('#d8a832', { roughness: 0.6 }), porcelain: mat('#f4f6f6', { roughness: 0.25 }), stone: mat('#3a3c40', { roughness: 0.4 }), lampshade: glow('#7ad69a', 1.1), candle: glow('#ffd48a', 2), glassy: new THREE.MeshStandardMaterial({ color: '#cfe6ea', transparent: true, opacity: 0.18, roughness: 0.05, metalness: 0.2, depthWrite: false, side: THREE.DoubleSide }), books: books(),
-  floors: { greathall: 'boards', pool: 'tile', corridor: null, dorm: 'boards', common: 'carpet', bath: 'vinyl', office: 'carpet', seminar: 'carpet', lecture: 'grey', class: 'grey', lab: 'vinyl', stacks: 'carpet', reading: 'boards', gothic: 'boards', lounge: 'boards', dining: 'tile', kitchen: 'vinyl', theatre: 'carpet2', court: 'court', tennis: 'green', gym: 'rubber', weights: 'rubber', garage: 'conc', exam: 'vinyl', waiting: 'carpet', shop: 'boards', trophy: 'boards', server: 'grey', lockers: 'vinyl', store: 'conc', machine: 'conc', hall: 'flag', chapelroom: 'flag', music: 'boards' },
+  cast: surface('castconcrete', { emissive: '#a08a68', emissiveIntensity: 0.16 }), waffle: surface('waffle', { emissive: '#a08a68', emissiveIntensity: 0.16 }), rubblew: surface('rubble', { emissive: '#8a8078', emissiveIntensity: 0.1 }), warmstone: surface('dukestone', { color: '#cfd4d6', variation: 0.15 }), slatef: surface('flagstone', { color: '#94979a', snow: 0, scale: 3, emissive: '#80776c', emissiveIntensity: 0.1 }), brcarpet: surface('fabric', { color: '#6a5a48', scale: 0.9 }),
+  floors: { atrium: 'slatef', gallery: 'slatef', brfood: 'slatef', unistore: 'brcarpet', brlounge: 'slatef', venues: 'flag', pub: 'boards', commons: 'boards', towerhall: 'flag', greathall: 'boards', pool: 'tile', corridor: null, dorm: 'boards', common: 'carpet', bath: 'vinyl', office: 'carpet', seminar: 'carpet', lecture: 'grey', class: 'grey', lab: 'vinyl', stacks: 'carpet', reading: 'boards', gothic: 'boards', lounge: 'boards', dining: 'tile', kitchen: 'vinyl', theatre: 'carpet2', court: 'court', tennis: 'green', gym: 'rubber', weights: 'rubber', garage: 'conc', exam: 'vinyl', waiting: 'carpet', shop: 'boards', trophy: 'boards', server: 'grey', lockers: 'vinyl', store: 'conc', machine: 'conc', hall: 'flag', chapelroom: 'flag', music: 'boards' },
 });
 
 // ---------------------------------------------------------------- what is in each kind of building
@@ -32,6 +34,8 @@ export const looks = {
   library: { depth: 7, width: [5, 9], floor: 'carpet', wall: 'cream', open: (L, D, n) => (D >= 11 && n < 3 ? 'stacks' : null), pick: sized(pick(['office', 3], ['seminar', 2]), pick(['reading', 3], ['seminar', 2], ['stacks', 2]), pick(['stacks', 3], ['reading', 3])) },
   divinity: { depth: 6, width: [4, 8], floor: 'flag', wall: 'cream', pick: sized(pick(['office', 9], ['store', 1]), pick(['seminar', 4], ['class', 3], ['music', 1]), pick(['lecture', 2], ['class', 2], ['reading', 2])) },
   union: { depth: 9, width: [6, 11], corridor: 3.5, floor: 'tile', wall: 'plaster', pick: sized(pick(['office', 4], ['store', 1]), pick(['shop', 2], ['lounge', 3], ['seminar', 2], ['office', 2]), pick(['lounge', 3], ['dining', 3], ['shop', 2])) },
+  bryan: { depth: 9, width: [6, 11], corridor: 3.5, floor: 'brcarpet', wall: 'cast', lining: 'rubblew', roof: 'waffle', pick: sized(pick(['office', 4], ['store', 1]), pick(['lounge', 3], ['seminar', 3], ['office', 2]), pick(['lounge', 3], ['seminar', 2], ['music', 1])) },
+  brodhead: { depth: 9, width: [6, 11], corridor: 3.5, floor: 'flag', wall: 'cream', lining: 'warmstone', pick: sized(pick(['office', 4], ['store', 1]), pick(['lounge', 3], ['seminar', 2], ['kitchen', 1]), pick(['lounge', 3], ['dining', 2])) },
   pavilion: { depth: 9, width: [6, 11], floor: 'boards', wall: 'plaster', open: (L, D, n) => (n === 0 ? 'dining' : null), pick: sized(pick(['store', 1]), pick(['kitchen', 1]), pick(['lounge', 1])) },
   clinic: { depth: 4.5, width: [3.5, 5], floor: 'vinyl', wall: 'white', pick: sized(pick(['exam', 6], ['office', 3], ['bath', 1]), pick(['waiting', 2], ['exam', 1], ['seminar', 1]), pick(['waiting', 1], ['weights', 1])) },
   gym: { depth: 6, width: [5, 9], floor: 'tile', wall: 'brickw', pick: sized(pick(['office', 3], ['store', 1]), pick(['lockers', 3], ['weights', 2], ['office', 1]), pick(['weights', 3], ['lockers', 1])) },
@@ -153,7 +157,7 @@ export function furnish(H, T, r, f, y, top, bx, lights) {
     case 'store': for (const w of [0, 1, 2, 3]) along(w, 1.1, 0.2, (x, z, v) => { if (rnd() < 0.6) piece(x, z, v, 1.1, 0.5, (b, s) => { for (let k = 0; k < 4; k++) { b(m.steel, -0.55, k * 0.5 + 0.1, 0, 0.55, k * 0.5 + 0.13, 0.5); for (let p = -0.5; p < 0.3; p += 0.4) if (rnd() < 0.7) b(m.pale, p, k * 0.5 + 0.13, 0.05, p + 0.34, k * 0.5 + 0.45, 0.42); } for (const p of [-0.55, 0.51]) b(m.steel, p, 0, 0, p + 0.04, 2, 0.04); s(2, true); }); }); lampsAt(6, 0.7); break;
     case 'garage': garage(); break;
     case 'music': grid(1.5, 1.5, (x, z, i, j) => { if (j) chair(x, z, 2, m.cloth); }, 1.2); piece(...spot(front(), walls[front()][3] / 2), front(), 1.6, 1.5, (b, s) => { b(m.black, -0.75, 0, 0, 0.75, 1.2, 0.5); b(m.black, -0.7, 0.65, 0.5, 0.7, 0.75, 0.8); b(m.sheet, -0.62, 0.75, 0.56, 0.62, 0.77, 0.78); b(m.dark, -0.35, 0, 1.05, 0.35, 0.5, 1.4); s(1.2); }); lampsAt(5); break;
-    default: lampsAt(6);
+    default: if (UNION[kind]) UNION[kind]({ H, T, r, f, y, top, bx, lights, m, rnd, piece, along, chair, clash }); else lampsAt(6);
   }
 
   // ---- the big rooms

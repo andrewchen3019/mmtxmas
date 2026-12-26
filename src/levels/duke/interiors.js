@@ -86,7 +86,8 @@ export class Interior {
     const room = (kind, o = {}) => { this.rooms.push({ id: this.rooms.length, kind, ...o }); return this.rooms.length - 1; };
     const fill = (i0, j0, i1, j1, id) => { for (let j = Math.max(0, j0); j < Math.min(nz, j1); j++) for (let i = Math.max(0, i0); i < Math.min(nx, i1); i++) { const k = j * nx + i; if (free[k] && !lab[k]) lab[k] = id; } };
     for (const h of this.halls) {
-      const id = room(h.kind, { hall: true, floor: h.floor || 0, tall: h.tall ?? this.floors - (h.floor || 0), below: h.below || 'lounge' }), [a, b] = [this.loc(h.r[0], h.r[1]), this.loc(h.r[2], h.r[3])];
+      const id = room(h.kind, { hall: true, floor: h.floor || 0, tall: h.tall ?? this.floors - (h.floor || 0), below: h.below || 'lounge', every: h.every, kinds: h.kinds, group: h.group, front: h.front, land: h.land }), [a, b] = [this.loc(h.r[0], h.r[1]), this.loc(h.r[2], h.r[3])];
+      if (h.group) this.rooms[id].rect = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
       fill(...[Math.min(a[0], b[0]) - this.u0, Math.min(a[1], b[1]) - this.w0, Math.max(a[0], b[0]) - this.u0, Math.max(a[1], b[1]) - this.w0].map((v) => Math.round(v / S)), id);
     }
     // wings: the largest rectangle that is left, over and over
@@ -320,7 +321,7 @@ export class Interior {
     if (record) for (const r of this.cover((k) => own[k] && !gone(k, f))) this.solid(r[0], y - 0.3, r[1], r[2], y, r[3], true, 'tile');
     // ceilings, unless the room goes on upwards; over the last floor there is a solid one
     const roofed = (k) => own[k] && (last || !gone(k, f + 1));
-    for (const r of this.cover(roofed)) { flat(m.ceil, r, top, false); if (last && record) this.solid(r[0], top, r[1], r[2], top + 0.3, r[3]); }
+    for (const r of this.cover(roofed)) { flat(m[(last ? use.roof : use.ceil) || 'ceil'], r, top, false); if (last && record) this.solid(r[0], top, r[1], r[2], top + 0.3, r[3]); }
     // the walls between rooms, broken by the doorways
     const wallM = m[use.wall] || m.white, gapAt = new Map();
     for (const g of this.gaps) { if ([g.a, g.b].some((id) => rooms[id].hall && !rooms[id].every && f > rooms[id].floor && f < rooms[id].floor + rooms[id].tall)) continue; for (let n = 0; n < g.n; n++) gapAt.set((g.v ? g.j * nx + g.i + n : (g.j + n) * nx + g.i) * 2 + g.v, g); }
@@ -335,6 +336,11 @@ export class Interior {
         const k = v ? s * nx + t : t * nx + s, o = v ? k - nx : k - 1, a = lab[k], b = lab[o];
         if (a === b) return 0;
         if (!a || !b) return this.cut[k] || this.cut[o] ? 1 : 0; // the outer walls have their own lining
+        const A = rooms[a], C = rooms[b];
+        if (A.group && A.group === C.group) { // one great space: open to each other, a balustrade round the well, shop fronts of glass
+          const e = this.void_(k, f); if (e !== this.void_(o, f)) { const L = A.land || C.land, p = v ? this.world(this.u0 + (t + 0.5) * S, this.w0 + s * S) : this.world(this.u0 + s * S, this.w0 + (t + 0.5) * S); return L && p[0] > L[0] && p[0] < L[2] && p[1] > L[1] && p[1] < L[3] ? 0 : 3; }
+          return !e && (A.front || C.front) ? gapAt.get(k * 2 + v) || 2 : 0;
+        }
         if (mouth.has(k * 2 + v)) return 0;
         return gapAt.get(k * 2 + v) || 1;
       };
@@ -344,7 +350,12 @@ export class Interior {
         if (run && c !== run.c) {
           const n = t - run.t, i = v ? run.t : s, j = v ? s : run.t;
           if (run.c === 1) put(v, i, j, n, y, over, run.t > 0 && bare(run.t - 1) ? 0.45 : 0.08, t < len && bare(t) ? 0.45 : 0.08);
-          else { // a doorway: the wall above it, its frame, and a leaf standing open
+          else if (run.c === 2 || run.c === 3) {
+            const a = v ? this.u0 + i * S : this.w0 + j * S, b = a + n * S, w = v ? this.w0 + j * S : this.u0 + i * S, part = (mt, p, y0, q, y1, d) => (v ? bx(mt, p, y0, w - d, q, y1, w + d) : bx(mt, w - d, y0, p, w + d, y1, q));
+            const hard = (y0, y1, see) => (v ? this.solid(a, y0, w - 0.1, b, y1, w + 0.1, see) : this.solid(w - 0.1, y0, a, w + 0.1, y1, b, see));
+            if (run.c === 3) { part(m.cast, a - 0.1, y - 0.62, b + 0.1, y + 0.98, 0.1); part(m.wood, a - 0.13, y + 0.98, b + 0.13, y + 1.06, 0.14); hard(y - 0.6, y + 1.06, false); }
+            else { const N = Math.max(1, Math.round((b - a) / 1.5)); part(m.glassy, a, y, b, y + 2.7, 0.01); for (let q = 0; q <= N; q++) { const p = a + (b - a) * q / N; part(m.black, p - 0.035, y, p + 0.035, y + 2.7, 0.05); } for (const h of [0, 1.05, 2.62]) part(m.black, a, y + h, b, y + h + 0.08, 0.05); part(wallM, a, y + 2.7, b, over, 0.1); hard(y, over, false); }
+          } else { // a doorway: the wall above it, its frame, and a leaf standing open
             put(v, i, j, n, y + HEAD, over); const g = run.c, fr = m.frame, a = v ? this.u0 + i * S : this.w0 + j * S, b = a + n * S, w = v ? this.w0 + j * S : this.u0 + i * S;
             const part = (mt, p, y0, q, y1, d0, d1) => (v ? bx(mt, p, y0, w + d0, q, y1, w + d1) : bx(mt, w + d0, y0, p, w + d1, y1, q));
             part(fr, a, y, a + 0.07, y + HEAD, -0.12, 0.12); part(fr, b - 0.07, y, b, y + HEAD, -0.12, 0.12); part(fr, a, y + HEAD - 0.07, b, y + HEAD, -0.12, 0.12);
@@ -369,13 +380,14 @@ export class Interior {
   }
   // what a room is used for on this storey
   use(r, f, use) {
-    if (r.id === PUB) return 'corridor'; if (r.stair) return 'stairs';
+    if (r.id === PUB) return 'corridor'; if (r.stair) return 'stairs'; if (r.kinds) return r.kinds[f];
     if (r.hall && !r.every) return f < r.floor ? r.below : r.kind;
     if (r.every) return r.kind;
     let h = Math.sin(r.id * 12.9898 + f * 78.233 + this.box[0]) * 43758.5453; h -= Math.floor(h); return use.pick(r.size, f, h, r.id, this.floors);
   }
   // the inner face of the outer walls, with the facade's windows in it
   lining(T, f, y, top, m, wallM) {
+    wallM = m[looks[this.kind].lining] || wallM;
     const gone = ([x, , z]) => { const r = this.rooms[this.labelAt(x, z)]; return !!r && r.hall && !r.every && f > r.floor && f < r.floor + r.tall; };
     for (const ring of [this.pts, ...this.holes]) for (let i = 0; i < ring.length; i++) {
       const a = ring[i], b = ring[(i + 1) % ring.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.15) continue;
@@ -437,7 +449,7 @@ export function insideOf(x, z, y) { for (const h of houses) if (h.has(x, z, y)) 
 
 // Keeps the layout of the nearest buildings ready and shows only what can be seen
 export function keeper() {
-  let was = null, sun = null, k = 0, kk = 0;
+  let was = null, sun = null, k = 0, kk = 0, lift = 1.15;
   return {
     houses, looks,
     reset() { was = null; },
@@ -450,11 +462,12 @@ export function keeper() {
         if (h.stage === 2 && d > 90) h.drop();
         if (h.stage !== 2) continue;
         const f = h.level(y), r = h === here && h.rooms[h.labelAt(x, z)], tall = r && r.hall && !r.every, well = h === here && (h.stairs || []).some((s) => { const p = s.at(3, 6), q = h.world(h.u0 + p[0] * S, h.w0 + p[1] * S); return Math.hypot(q[0] - x, q[1] - z) < 13; });
-        h.groups.forEach((g, i) => { g.visible = h === here ? tall || Math.abs(i - f) < (well ? 2 : 1) : !here && i === 0 && door < 18; });
+        h.groups.forEach((g, i) => { g.visible = h === here ? tall || !!(r && r.group && r.group !== 'x' && h.floors < 4) || Math.abs(i - f) < (well ? 2 : 1) : !here && i === 0 && door < 18; });
       }
       // indoors the moon does not reach the floor, and the lamps are reflected from all sides
       sun ??= [l.moon.intensity, l.hemi.intensity]; k += Math.sign((here ? 1 : 0) - k) * Math.min(Math.abs((here ? 1 : 0) - k), dt * 3);
-      if (k !== kk) { kk = k; l.moon.intensity = sun[0] * (1 - k); l.hemi.intensity = sun[1] + (1.15 - sun[1]) * k; }
+      if (here) lift = here.kind === 'bryan' ? 1.7 : 1.15; // raw concrete swallows the light, and the hall is deep
+      if (k !== kk) { kk = k; l.moon.intensity = sun[0] * (1 - k); l.hemi.intensity = sun[1] + (lift - sun[1]) * k; }
       if (here !== was) { was = here; if (here && l.state === 'play') ui.toast(here.name, 1800); }
     },
   };
