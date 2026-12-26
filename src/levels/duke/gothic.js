@@ -177,9 +177,13 @@ export function archFill(T, F, mat, uc, y0, w, h, d, flat = 0.86, uvw = w, uoff 
 }
 
 // ---------------------------------------------------------------- windows
+// note a window of the facade for the rooms behind it (interiors.js)
+export function seen(T, F, uc, y, w, h, n) { if (T.wins) { const p = F.at(uc, y); T.wins.push([p[0], p[2], p[1] + T.dy, w, h, n, F.nx, F.nz]); } }
+// can the door at `u` be opened? Then its leaves are hung separately
+export const opens = (T, F, u) => { const p = F.at(u, 0); return !!T.entries?.some((d) => Math.hypot(d.x - p[0], d.z - p[2]) < 0.7); };
 // Square-headed mullioned window in a limestone surround (the residential quads)
 export function mullioned(T, F, uc, y, w, h, lights, glass, o = {}) {
-  const t = G.trim(), m = 0.13, j = 0.17, lw = w / lights, pane = glass();
+  const t = G.trim(), m = 0.13, j = 0.17, lw = w / lights, pane = glass(); seen(T, F, uc, y, w, h, lights);
   for (let i = 0; i < lights; i++) F.quad(T, pane, uc - w / 2 + i * lw, uc - w / 2 + (i + 1) * lw, y, y + h, 0.02);
   // jambs with alternating long-and-short quoins
   for (const s of [-1, 1]) {
@@ -202,6 +206,7 @@ export function mullioned(T, F, uc, y, w, h, lights, glass, o = {}) {
 }
 // Pointed window with mullions, a transom, and tracery in the head
 export function traceried(T, F, uc, y, w, h, lights, glass, o = {}) {
+  seen(T, F, uc, y, w, h, lights);
   const t = G.trim(), th = o.thick ?? Math.min(0.32, w * 0.12), fl = o.flat ?? 0.86, base = o.w ?? 0;
   archFill(T, F, glass(), uc, y, w, h, base + 0.02, fl, w / Math.max(1, Math.round(lights / 1.5)));
   archBand(T, F, t, uc, y, w, h, th, base, base + 0.16, fl);
@@ -321,9 +326,11 @@ export function wallDormer(T, F, u, eave, slope, glass, w = 2.7) {
 // Residential doorway: moulded pointed arch in a square limestone frame, shields, oak leaves, lantern
 export function doorway(T, F, u, o = {}) {
   const t = G.trim(), w = o.w ?? 1.9, h = o.h ?? 3.0, W = w / 2 + 0.75, H = h + 0.65;
-  archFill(T, F, G.oak(), u, 0, w, h, 0.03);
-  for (const s of [-1, 1]) for (let k = 0; k < 3; k++) F.box(T, G.iron(), u + (s < 0 ? -w / 2 : 0.06), u + (s < 0 ? -0.06 : w / 2), 0.5 + k * 0.75, 0.56 + k * 0.75, 0.03, 0.06);
-  F.box(T, G.iron(), u - 0.02, u + 0.02, 0, h - 0.1, 0.03, 0.05);
+  if (opens(T, F, u)) archBand(T, F, t, u, 0, w, h, 0.1, -0.5, 0.01); else {
+    archFill(T, F, G.oak(), u, 0, w, h, 0.03);
+    for (const s of [-1, 1]) for (let k = 0; k < 3; k++) F.box(T, G.iron(), u + (s < 0 ? -w / 2 : 0.06), u + (s < 0 ? -0.06 : w / 2), 0.5 + k * 0.75, 0.56 + k * 0.75, 0.03, 0.06);
+    F.box(T, G.iron(), u - 0.02, u + 0.02, 0, h - 0.1, 0.03, 0.05);
+  }
   archBand(T, F, t, u, 0, w, h, 0.14, 0, 0.12); archBand(T, F, t, u, 0, w + 0.28, h + 0.16, 0.14, 0, 0.22); archBand(T, F, t, u, 0, w + 0.56, h + 0.32, 0.12, 0, 0.32);
   // spandrels up to the square frame
   const P = archPts(w + 0.8, h + 0.45, 7);

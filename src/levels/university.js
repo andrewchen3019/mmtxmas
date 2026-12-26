@@ -16,6 +16,7 @@ import { LOW_X, LOW_Z, TREES, inHall } from './duke/westunion.js';
 import { inCameron, onCourt, tents, WOODS, CZ } from './duke/cameron.js';
 import { wilsonPlants } from './duke/wilson.js';
 import { Hoops } from './hoops.js';
+import { insideOf, keeper } from './duke/interiors.js';
 import campusData from './duke/campus.json';
 
 const trimM = () => G.trim();
@@ -62,6 +63,11 @@ function magnolia(B, x, z, h = 7, y = B.groundAt(x, z)) {
   B.cyl(x, z, R * 0.7, y, y + h * 0.9, true);
 }
 
+// the walk-in part of Craven houses E and F
+const craven = (x, z, y) => x > -235.6 && x < -183.3 && ((z > 210.6 && z < 220.1) || (z > 205.4 && z < 210.6 && x > -194.5 && x < -186.3) || (z >= 220.1 && z < 224.3 && x > -208 && x < -197)) && y < UP + 11;
+let at_ = null; const seen_ = new THREE.Vector3(1e9, 0, 0); // which building a point is in (asked for every lamp at the same point)
+const here = (p) => { if (!seen_.equals(p)) { seen_.copy(p); at_ = insideOf(p.x, p.z, p.y); } return at_; };
+
 // ---------------------------------------------------------------- the level
 export default {
   id: 'uni',
@@ -75,7 +81,7 @@ export default {
     The doors are all shut: open them with <kbd>E</kbd> and check the rooms. <b>Duke Bear</b> is waiting next to the tree.</p>
     <p><b>Cameron Indoor Stadium</b> is on the far side of Towerview Road, past the tents of Krzyzewskiville. Duke Bear is always up for a game of basketball there: first to 11 wins, and beating him earns health potions.</p>`,
   spawn: [-14, 204, -Math.PI / 2],
-  bounds: [-592, -130, 262, 322],
+  bounds: [-592, -194, 282, 394],
   establish: { from: [16, 62, 330], via: [-30, 48, 262], to: [-22, 5, 214], look: [0, 26, 60], lookTo: [-90, 6, 186], dur: 10 },
   build() {
     const B = new Builder();
@@ -92,8 +98,8 @@ export default {
     furniture(B);
 
     // invisible campus limits
-    B.block(-603, 0, -142, -592, 40, 334); B.block(262, 0, -142, 272, 40, 334);
-    B.block(-603, 0, -142, 272, 40, -132); B.block(-603, 0, 322, 272, 40, 334);
+    B.block(-603, 0, -206, -592, 40, 406); B.block(282, 0, -206, 292, 40, 334);
+    B.block(-603, 0, -206, 292, 40, -194); B.block(-384, 0, 322, 292, 40, 406); B.block(-603, 0, 394, -384, 40, 406);
 
     // ---------------------------------------------- the tree: room F209
     B.tree(-230.25, treeRoom[2] + 0.72, 0, FLOOR[2], 2.3);
@@ -108,15 +114,21 @@ export default {
     B.coinFloor(-214, 215.9, FLOOR[1], 2);
     B.coinFloor(-214, 215.9, FLOOR[2], 3, 24);
     B.hoops = new Hoops(B, UP); // one-on-one against Duke Bear
+    (B.movers ||= []).push(keeper()); // the rooms of the building Fergs is in
     return B;
   },
-  // the arena's lamps light nothing outside it, nor the lanterns outside anything in it
-  lightCost(l, p) { return inCameron(l.x, l.z) === inCameron(p.x, p.z) ? 0 : Infinity; },
-  indoor(x, z, y) { return inCameron(x, z) || inHall(x, z, y) || x > -235.6 && x < -183.3 && ((z > 210.6 && z < 220.1) || (z > 205.4 && z < 210.6 && x > -194.5 && x < -186.3) || (z >= 220.1 && z < 224.3 && x > -208 && x < -197)) && y < UP + 11 ? 1 : 0; },
+  // the arena's lamps light nothing outside it, nor the lanterns outside anything in it; the same goes for every other building
+  lightCost(l, p) {
+    if (l.home) return l.home === here(p) && Math.abs(l.y - p.y - 2.2) < (l.y - l.home.Y[l.floor] > 4 ? 9 : 2.6) ? -200 : Infinity;
+    return inCameron(l.x, l.z) === inCameron(p.x, p.z) && !here(p) ? 0 : Infinity;
+  },
+  indoor(x, z, y) { return craven(x, z, y) || inCameron(x, z) || inHall(x, z, y) || insideOf(x, z, y) ? 1 : 0; },
   groundSurface(x, z) { return inCameron(x, z, 1) ? (onCourt(x, z) ? 'wood' : 'tile') : paved(x, z) || 'snow'; },
   room(x, z, y) {
-    if (!this.indoor(x, z, y)) return 'quad';
-    return inCameron(x, z) || inHall(x, z, y) ? 'hall' : z < 210.6 || z > 220.1 ? 'stairwell' : Math.abs(z - 215.9) < 1.15 ? 'corridor' : 'dorm';
+    if (craven(x, z, y)) return z < 210.6 || z > 220.1 ? 'stairwell' : Math.abs(z - 215.9) < 1.15 ? 'corridor' : 'dorm';
+    if (inCameron(x, z) || inHall(x, z, y)) return 'hall';
+    const h = insideOf(x, z, y); if (!h) return 'quad';
+    const r = h.rooms?.[h.labelAt(x, z)]; return !r || r.id === 1 ? 'corridor' : r.stair ? 'stairwell' : r.size > 120 ? 'hall' : 'dorm';
   },
   // a snowy campus after midnight: wind in the oaks, owls, the Chapel's bell ringing the quarter
   soundscape() {
@@ -171,7 +183,7 @@ function furniture(B) {
   for (const [x, z] of [[-222, 164], [-146, 162], [-150, 206], [-110, 207], [34, 140], [70, 163], [112, 162], [160, 160], [75, 210], [160, 215]]) if (free(x, z, 2)) magnolia(B, x, z, 6 + rnd() * 2.5);
   // Duke Forest and the wooded edges, thickest north of the Chapel
   for (let i = 0; i < 420 && B._wood !== 170; i++) {
-    const x = -400 + rnd() * 720, z = -190 + rnd() * 580, out = x < -592 || x > 262 || z < -130 || z > 322;
+    const x = -400 + rnd() * 720, z = -190 + rnd() * 580, out = x > 282 || z < -194 || (z > 322 && x > -384);
     const wood = (z < -45 && x > -75 && x < 80) || (x < -165 && z < 25 && x > -345) || (z > 280 && x > -45);
     if (!(out || wood) || !free(x, z, 4)) continue;
     B._wood = (B._wood || 0) + 1;
@@ -235,12 +247,12 @@ function furniture(B) {
 function treeBelt(B) {
   let seed = 31;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const [x0, z0, x1, z1] = [-592, -130, 262, 322], cells = new Map(), spots = [];
+  const [x0, z0, x1, z1] = [-592, -194, 282, 322], cells = new Map(), spots = [];
   const put = (x, z, h) => { if (Math.abs(x + 1.5) < 8 && z > 270 && z < 388) return; if (!inBuilding(x, z, 3)) spots.push([x + rnd() * 3 - 1.5, z + rnd() * 3 - 1.5, h * (0.82 + rnd() * 0.4)]); };
   for (let row = 0; row < 4; row++) {
     const d = 5 + row * 8, gap = 7.5, o = (row % 2) * gap / 2;
-    for (let x = x0 - d + o; x < x1 + d; x += gap) { put(x, z1 + d, 27 + row * 2.5); if (row < 3) put(x, z0 - d, 18 + row * 2); }
-    if (row < 3) for (let z = z0 - d + o; z < z1 + d; z += gap) { put(x0 - d, z, 18 + row * 2); put(x1 + d, z, 18 + row * 2); }
+    for (let x = x0 - d + o; x < x1 + d; x += gap) { put(x, (x < -376 ? 394 : z1) + d, 27 + row * 2.5); if (row < 3) put(x, z0 - d, 18 + row * 2); }
+    if (row < 3) for (let z = z0 - d + o; z < 394 + d; z += gap) { put(x0 - d, z, 18 + row * 2); put(z > z1 ? -384 + d : x1 + d, z, 18 + row * 2); }
   }
   // the woods beside Towerview Road and Cameron: these can be walked through
   const open = (x, z) => [-2, 0, 2].every((a) => [-2, 0, 2].every((b) => !paved(x + a, z + b)));
