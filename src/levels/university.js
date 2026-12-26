@@ -13,6 +13,7 @@ import { G } from './duke/gothic.js';
 import { buildCampus, paved, inBuilding, nearDoor, groundHeight, UP, STEPS_Z } from './duke/campus.js';
 import { FLOOR, treeRoom } from './duke/craven.js';
 import { LOW_X, LOW_Z, TREES, inHall } from './duke/westunion.js';
+import { BRYAN_X, BRYAN_Z } from './duke/bryan.js';
 import { inCameron, onCourt, tents, WOODS, CZ } from './duke/cameron.js';
 import { wilsonPlants } from './duke/wilson.js';
 import { Hoops } from './hoops.js';
@@ -281,7 +282,7 @@ function treeBelt(B) {
 function campusGround(B) {
   // every edge where the ground steps or bends lies on a grid line; each cell takes its height just inside its corners
   const p = [], idx = [], uniq = (a) => [...new Set(a.map((v) => +v.toFixed(3)))].sort((q, r) => q - r), e = 0.001;
-  const X = uniq([-900, -185.4, 560, ...LOW_X, ...Array.from({ length: 27 }, (_, i) => -236 + i)]), Z = uniq([-460, 148.5, 218, 640, ...LOW_Z]);
+  const X = uniq([-900, -185.4, 560, ...LOW_X, ...BRYAN_X, ...Array.from({ length: 27 }, (_, i) => -236 + i)]), Z = uniq([-460, 148.5, 218, 640, ...LOW_Z, ...BRYAN_Z]);
   for (let i = 0; i < X.length - 1; i++) for (let j = 0; j < Z.length - 1; j++) {
     const n = p.length / 3, [x0, x1, z0, z1] = [X[i], X[i + 1], Z[j], Z[j + 1]];
     for (const [x, z, a, b] of [[x0, z0, e, e], [x0, z1, e, -e], [x1, z1, -e, -e], [x1, z0, -e, e]]) p.push(x, groundHeight(x + a, z + b), z);

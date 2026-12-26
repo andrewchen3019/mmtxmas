@@ -20,8 +20,7 @@ import { FRONTS, leadDormer, extras, gymHall, glazed, tan } from './details.js';
 import { Chapel, chapelSolids } from './chapel.js';
 import { addDoor } from '../doors.js';
 import { hang } from './shields.js';
-import { WELL, RING, STAIR } from './union.js';
-import { bryanWall, bryanFront } from './bryan.js';
+import { buildBryan, bryanGround, bryanWays } from './bryan.js';
 
 // Davison Building closes the east quad. It is missing from the footprint data, so its outline is
 // placed from satellite imagery and its tower front from street-level panoramas.
@@ -38,6 +37,7 @@ const EDGE = -185.4, BAND = [148.5, 218], RAMP = [-236, -210]; // outside the qu
 export function groundHeight(x, z) {
   const low = lowGround(x, z); // the storey below the Bryan Center plaza
   if (low !== null) return low;
+  const dug = bryanGround(x, z); if (dug !== null) return dug; // the Bryan Center's lower floors, its court and its patio
   if (x > EDGE) return 0;
   // level ground under Penn Pavilion and Keohane 4A: the slope passes west of them
   const k = Math.max(0, Math.min(1, z > 200 ? (z - 312) / 10 : (72 - z) / 14)); x += (z > 200 ? 18.5 : 10) * k * k * (3 - 2 * k);
@@ -70,7 +70,7 @@ const ARCHES = [GATE, [-192.12, 164.54, -185.16, 168.84, 166.4]]; // x0, z0, x1,
     const p = w[1], S = (q) => near(q, -185.7, 205.5), N = (q) => near(q, -184.7, 162.5), gate = p.some((q) => near(q, -238.2, 184.6));
     w[1] = p.flatMap((q) => (S(q) ? (gate ? [[-193.5, 203.4], [-185.6, 203.4]] : [[-181, 203.4]]) : N(q) ? (gate ? [[-185.6, 166.4], [-194, 166.4]] : [[-181, 166.4]]) : [q]));
   }
-  data.ways = [...trimWays(data.ways), ...athletics.ways];
+  data.ways = [...trimWays(data.ways), ...athletics.ways]; bryanWays(data.ways);
 }
 
 let seed = 5;
@@ -130,7 +130,6 @@ const SPEC = {
   'Thomas A. Langford Building': { eave: 10, style: 'big' },
   'Von Der Heyden Pavilion': { eave: 5.5, style: 'glass' },
   'Penn Pavilion': { eave: 6.5, style: 'glass' },
-  'Bryan Center': { eave: 9.3, style: 'bryan', blocks: [[-138, -15, -90, 8, 12], [-140, -92, -100, -45, 11.5]] },
   'Duke Student Health Center': { eave: 9, style: 'glass' },
   'Wilkinson Building': { eave: 17, style: 'brick' },
   'Fitzpatrick Center': { eave: 14, style: 'brick' },
@@ -183,22 +182,20 @@ const USE = {
   'Rubenstein Library': ['library', { Y: [0.12, 3.95, 8.05, 12.15], halls: [[53, 145, 85.8, 157, 'gothic', 1, 2, 'reading']] }],
   'Perkins Library': ['library'], 'Bostock Library': ['library'], 'Von Der Heyden Pavilion': ['pavilion', { name: 'von der Heyden Pavilion' }], 'Penn Pavilion': ['pavilion'],
   'Westbrook Building': ['divinity', { name: 'Divinity School, Westbrook Building', halls: [[40, -15, 62, -1, 'chapelroom', 0, 3]] }], 'Thomas A. Langford Building': ['divinity', { name: 'Divinity School, Langford Building' }],
-  'Bryan Center': ['bryan', { Y: [0.12, 4.6, 8.9], halls: [[-140, -92, -118, -62, 'theatre', 0, 2], [-139, 27, -123.5, 50, 'theatre', 0, 2],
-    [...WELL, 'atrium', 0, 2, null, { group: 'b', land: [STAIR.x - 1.3, STAIR.z1 - 1, STAIR.x + 1.3, STAIR.z1 + 1] }], [...RING, 'gallery', 0, 1, null, { group: 'b', every: true }],
-    [-141, -17.5, -127, 19.5, 'brfood', 0, 1, null, { group: 'b', every: true, kinds: ['brfood', 'unistore'], front: true }], [-97, -26.4, -85, 19.6, 'brlounge', 0, 1, null, { group: 'b', every: true }]] }], 'Duke Student Health Center': ['clinic', { name: 'Student Health and Wellness Center' }],
+  'Duke Student Health Center': ['clinic', { name: 'Student Health and Wellness Center' }],
   'Wilkinson Building': ['science'], 'Fitzpatrick Center': ['science'], 'Hudson Hall': ['science'], 'Oit/Telecommunications Building': ['office', { name: 'Telecommunications Building' }],
   'Bryan Center Parking Garage': ['garage'], 'Card Gymnasium': ['gym', { halls: [[-501, 137, -472, 176, 'court', 0, 2]] }],
   'Sanford School of Public Policy': ['academic'], 'Teer Engineering Building': ['science'], 'Keohane 4A': ['dorm', { name: 'Keohane Quad 4A' }], 'Keohane 4B': ['dorm', { name: 'Keohane Quad 4B' }], 'Keohane 4D': ['dorm', { name: 'Keohane Quad 4D' }], 'Keohane 4E': ['dorm', { name: 'Keohane Quad 4E' }],
   'Krzyzewski Center': ['team', { halls: [[-527, -8, -483, 21, 'court', 0, 9]] }], 'Schwartz-Butters Athletic Center': ['team'],
   'Sheffield Tennis Center': ['sports', { Y: [0.12, 8.65], halls: [[-490, 289, -394, 387, 'tennis', 0, 9]] }], 'Intramural Building': ['sports', { Y: [0.12, 7.65], halls: [[-512, 289, -485, 345, 'court', 0, 9]] }],
 };
-const SKIP = new Set(['craven', 'Cameron Indoor Stadium', 'Wilson Recreation Center']), solo = (n) => SKIP.has(n) || n.includes('West Union');
+const SKIP = new Set(['craven', 'Cameron Indoor Stadium', 'Wilson Recreation Center', 'Bryan Center']), solo = (n) => SKIP.has(n) || n.includes('West Union');
 const wayPts = () => { const P = []; for (const [, p] of data.ways) for (let i = 0; i < p.length - 1; i++) { const [a, b] = [p[i], p[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let k = 0; k < L; k += 3) P.push([a[0] + (b[0] - a[0]) * k / L, a[1] + (b[1] - a[1]) * k / L]); } return P; };
 // how far one can walk: a little beyond the outermost buildings
 export const LIMITS = [[-592, -194, 282, 322], [-592, 322, -384, 394], [-262, 322, -78, 428]];
 const inLimits = (x, z, e) => LIMITS.some((r) => x > r[0] + e && x < r[2] - e && z > r[1] + (r[1] === 322 ? 0 : e) && z < r[3] - (r[3] === 322 && (x < -384 || (x > -260 && x < -80)) ? 0 : e));
 function prepare() {
-  const out = [], P = wayPts(), taken = [[244, 184.8], [-108.555, 10.95], [-241.8, CROWELL_DOOR]], blocked = (b, x, z) => data.buildings.some((o) => o !== b && inB(o, x, z)) || inB(b, x, z);
+  const out = [], P = wayPts(), taken = [[244, 184.8], [-241.8, CROWELL_DOOR]], blocked = (b, x, z) => data.buildings.some((o) => o !== b && inB(o, x, z)) || inB(b, x, z);
   for (const b of data.buildings) {
     b.inside = []; if (solo(b.name)) continue;
     const sp = SPEC[b.name] || {}, style = sp.style || 'house', gothic = ['house', 'big', 'hall'].includes(style), eave = sp.eave ?? 10.5, quads = /^res[12]$/.test(b.name), [kind, o = {}] = USE[b.name] || ['dorm', {}];
@@ -208,7 +205,7 @@ function prepare() {
     for (const base of bases) {
       const other = quads ? (x, z) => (onTerrace(x, z) ? UP : 0) !== base : null;
       if (quads && !F.some((f) => { const p = f.at(f.L / 2, 0, -1); return !other(p[0], p[2]); })) continue;
-      const doors = [], add = (f, u, x, z) => { const p = f.at(u, 0, 0), special = Math.hypot(x - 244, z - 184.8) < 1 ? [2.4, 3.1] : Math.hypot(x + 241.8, z - CROWELL_DOOR) < 1 ? [1.5, 2.45] : Math.abs(x + 108.555) < 0.1 && Math.abs(z - 10.95) < 0.1 ? [1.5, 2.5] : PORCHES.some((q) => Math.hypot(q[0] - x, q[1] - z) < 1) ? [1.8, 2.9] : style === 'hall' ? [2.2, 3.1] : gothic && (quads || kind === 'dorm') ? [1.3, 2.6] : gothic ? [1.9, 3] : [2, 2.5]; const d = { single: special[0] === 1.3, x: p[0], z: p[2], nx: f.nx, nz: f.nz, w: special[0], h: special[1], arch: gothic, y: base, style, out: x === 244 ? 0.5 : 0 }; doors.push(d); out.push(d); };
+      const doors = [], add = (f, u, x, z) => { const p = f.at(u, 0, 0), special = Math.hypot(x - 244, z - 184.8) < 1 ? [2.4, 3.1] : Math.hypot(x + 241.8, z - CROWELL_DOOR) < 1 ? [1.5, 2.45] : PORCHES.some((q) => Math.hypot(q[0] - x, q[1] - z) < 1) ? [1.8, 2.9] : style === 'hall' ? [2.2, 3.1] : gothic && (quads || kind === 'dorm') ? [1.3, 2.6] : gothic ? [1.9, 3] : [2, 2.5]; const d = { single: special[0] === 1.3, x: p[0], z: p[2], nx: f.nx, nz: f.nz, w: special[0], h: special[1], arch: gothic, y: base, style, out: x === 244 ? 0.5 : 0 }; doors.push(d); out.push(d); };
       for (const [x, z, q] of DOORS) if (q) { // the wall of the plan may stand a little off the surveyed one
         let best = null, bv = 2.4; for (const f of F) { const [a, c] = FACING[q], u = (x - f.x) * f.rx + (z - f.z) * f.rz, w = Math.abs((x - f.x) * f.nx + (z - f.z) * f.nz), p = f.at(u, 0, -1); if (f.nx * a + f.nz * c > 0.9 && u > 0.2 && u < f.L - 0.2 && w < bv && !other?.(p[0], p[2])) { bv = w; best = [f, Math.min(f.L - 1.7, Math.max(1.7, u))]; } }
         if (best) add(best[0], best[1], x, z);
@@ -275,7 +272,7 @@ export function frontDoor(B, F, d) {
         for (const y of [0.4, 1.15, 1.9]) K.box(L, G.iron(), Math.min(x(0.02), x(w - 0.08)), Math.max(x(0.02), x(w - 0.08)), y, y + 0.06, 0, 0.03);
         K.box(L, G.iron(), Math.min(x(w - 0.16), x(w - 0.08)), Math.max(x(w - 0.16), x(w - 0.08)), 0.95, 1.2, 0, 0.07);
       } else {
-        K.quad(L, glassMat('sheet', '#ffe2b0', true), 0.06, w - 0.06, 0.12, h - 0.08, 0.001); for (const [p, q] of [[0, 0.07], [w - 0.07, w]]) K.box(L, G.iron(), p, q, 0, h, -0.01, 0.02); for (const [p, q] of [[0, 0.14], [h - 0.09, h], [1.0, 1.06]]) K.box(L, G.iron(), 0, w, p, q, -0.01, 0.02);
+        K.quad(L, d.pane || glassMat('sheet', '#ffe2b0', true), 0.06, w - 0.06, 0.12, h - 0.08, 0.001); for (const [p, q] of [[0, 0.07], [w - 0.07, w]]) K.box(L, G.iron(), p, q, 0, h, -0.01, 0.02); for (const [p, q] of [[0, 0.14], [h - 0.09, h], [1.0, 1.06]]) K.box(L, G.iron(), 0, w, p, q, -0.01, 0.02);
       }
     }
     L.emit({ scene: g });
@@ -287,14 +284,14 @@ SPEC.res2 = SPEC.res1; // the two gates split the long range in two
 export function buildCampus(B) {
   const T = new Batch();
   T.B = B; B._T = T; T.entries = prepare();
-  for (const b of data.buildings) if (b.name !== 'craven' && b.name !== 'Cameron Indoor Stadium' && b.name !== 'Wilson Recreation Center' && !b.name.includes('West Union')) building(B, T, b, SPEC[b.name] || {});
+  for (const b of data.buildings) if (b.name !== 'craven' && b.name !== 'Cameron Indoor Stadium' && b.name !== 'Wilson Recreation Center' && b.name !== 'Bryan Center' && !b.name.includes('West Union')) building(B, T, b, SPEC[b.name] || {});
   buildCraven(B, T);
   lifted(B, T, UP, () => { crowellTwinGate(B, T); crowellClockTower(B, T); archBlock(B, T, ARCHES[1]); });
   linkPassage(B, T);
   terraceEdge(B, T);
   chapel(B, T);
   buildWestUnion(B, T);
-  bryanFront(B, T);
+  buildBryan(B, T, data.buildings.find((b) => b.name === 'Bryan Center'), (F, d) => frontDoor(B, F, d));
   extras(B, T);
   grounds(B, T);
   lifted(B, T, UP, () => { buildCameron(B, T, UP); buildWilson(B, T, UP); wilsonGrounds(B, T); buildKville(B, T, UP, surface('asphalt', { color: new THREE.Color(2.3, 2.3, 2.35), snow: 0.18, sparkle: 0.2 })); });
@@ -341,7 +338,7 @@ function lifted(B, T, dy, fn) {  // (front doors already stand at their final he
 function building(B, T, b, sp) {
   const eave = sp.eave ?? 10.5, style = sp.style || 'house', mine = (r) => !/^res[12]$/.test(b.name) || inB(b, (r[0] + r[2]) / 2, (r[1] + r[3]) / 2) || (r[1] === 179.6 && b.name === 'res1');
   const wings = (sp.wings || []).filter(mine), towers = (sp.towers || []).filter(mine);
-  const wallM = style === 'tan' ? G.tan() : style === 'brick' ? G.brick() : style === 'concrete' ? G.concrete() : style === 'bryan' ? surface('rubble', { color: new THREE.Color(1.55, 1.42, 1.25), snow: 0.03 }) : G.stone(), t = G.trim();
+  const wallM = style === 'tan' ? G.tan() : style === 'brick' ? G.brick() : style === 'concrete' ? G.concrete() : G.stone(), t = G.trim();
   const gothic = style === 'house' || style === 'big' || style === 'hall';
   const quads = /^res[12]$/.test(b.name), whole = b.pts.reduce((a, p) => a + p[0], 0) / b.pts.length < -222;
   const baseAt = (x, z) => ((quads ? onTerrace(x, z) : whole) ? UP : 0);
@@ -382,7 +379,7 @@ function building(B, T, b, sp) {
         if (flat && run === null) run = (k / n) * L;
         if (!flat && run !== null) { crenels(T, F, run, (k / n) * L, eave); run = null; }
       }
-    } else { F.box(T, style === 'glass' ? G.lead() : style === 'bryan' ? surface('castconcrete') : t, 0, L, eave - 0.1, eave + 0.7, -0.4, 0.25, true); }
+    } else { F.box(T, style === 'glass' ? G.lead() : t, 0, L, eave - 0.1, eave + 0.7, -0.4, 0.25, true); }
     const own = FACES.find(([q]) => near(F, q[0], q[1], 0.3));
     const fr = FRONTS.find(([q]) => near(F, q[0], q[1], 0.3)); if (fr) { if (!fr[2]) for (const { x, z } of holes) doorway(T, F, (x - F.x) * F.rx + (z - F.z) * F.rz); fr[1](T, F, eave); }
     if (fr && !fr[2]) continue;
@@ -466,7 +463,6 @@ function windows(T, F, b, sp, style, eave, bare) {
     if (L > 12) for (const u of [p * 0.06 + 0.3, L - p * 0.06 - 0.3]) { F.box(T, G.lead(), u - 0.06, u + 0.06, 0.2, eave - 0.9, 0, 0.13); F.box(T, G.lead(), u - 0.2, u + 0.2, eave - 0.9, eave - 0.4, 0, 0.28); }
   } else if (style === 'gymhall') { for (const d of T.entries) if (near(F, d.x, d.z, 0.5)) doorway(T, F, (d.x - F.x) * F.rx + (d.z - F.z) * F.rz); gymHall(T, F, eave);
   } else if (style === 'glazed') { for (const d of T.entries) if (near(F, d.x, d.z, 0.5)) doorway(T, F, (d.x - F.x) * F.rx + (d.z - F.z) * F.rz); glazed(T, F, eave, (u) => onDoor(u, 3.2));
-  } else if (style === 'bryan') { bryanWall(T, F, eave, (u, r) => onDoor(u, r));
   } else if (style === 'tan') { tan(T, F, eave, (u) => onDoor(u, 2.9));
   } else if (style === 'hall') {
     // great hall / reading room: small windows below, tall traceried ones above, buttresses between
@@ -574,7 +570,6 @@ function grayBay(T, F, eave) {
   for (const y of [3.6, 10.6, 15, 18.3]) octagon(T, t, c[0], c[2], 0.88, y, y + 0.22, 0.88, t);
 }
 
-// The Bryan Center's plaza entrance: a glazed front under a deep canopy, rows of roof lights behind
 // Canted bay window two storeys tall, with a crenellated lead cap and a corbelled foot
 function oriel(T, F, u, y, w, h, glass) {
   const d = 0.8, r = w / 2, t = G.trim(), s = r * 0.55; { const q = F.at(u, y - 1); T.bays?.push([q[0], q[2], q[1], w + 0.2, h + 2]); }
