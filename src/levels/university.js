@@ -81,7 +81,7 @@ export default {
     The doors are all shut: open them with <kbd>E</kbd> and check the rooms. <b>Duke Bear</b> is waiting next to the tree.</p>
     <p><b>Cameron Indoor Stadium</b> is on the far side of Towerview Road, past the tents of Krzyzewskiville. Duke Bear is always up for a game of basketball there: first to 11 wins, and beating him earns health potions.</p>`,
   spawn: [-14, 204, -Math.PI / 2],
-  bounds: [-592, -194, 282, 394],
+  bounds: [-592, -194, 282, 428],
   establish: { from: [16, 62, 330], via: [-30, 48, 262], to: [-22, 5, 214], look: [0, 26, 60], lookTo: [-90, 6, 186], dur: 10 },
   build() {
     const B = new Builder();
@@ -98,8 +98,8 @@ export default {
     furniture(B);
 
     // invisible campus limits
-    B.block(-603, 0, -206, -592, 40, 406); B.block(282, 0, -206, 292, 40, 334);
-    B.block(-603, 0, -206, 292, 40, -194); B.block(-384, 0, 322, 292, 40, 406); B.block(-603, 0, 394, -384, 40, 406);
+    B.block(-603, 0, -206, -592, 40, 440); B.block(282, 0, -206, 292, 40, 334);
+    B.block(-603, 0, -206, 292, 40, -194); B.block(-384, 0, 322, -262, 40, 440); B.block(-78, 0, 322, 292, 40, 440); B.block(-603, 0, 394, -384, 40, 440); B.block(-262, 0, 428, -78, 40, 440);
 
     // ---------------------------------------------- the tree: room F209
     B.tree(-230.25, treeRoom[2] + 0.72, 0, FLOOR[2], 2.3);
@@ -127,7 +127,7 @@ export default {
   room(x, z, y) {
     if (craven(x, z, y)) return z < 210.6 || z > 220.1 ? 'stairwell' : Math.abs(z - 215.9) < 1.15 ? 'corridor' : 'dorm';
     if (inCameron(x, z) || inHall(x, z, y)) return 'hall';
-    const h = insideOf(x, z, y); if (!h) return 'quad';
+    const h = insideOf(x, z, y); if (!h) return 'quad'; if (h.name === 'Duke Chapel') return 'hall';
     const r = h.rooms?.[h.labelAt(x, z)]; return !r || r.id === 1 ? 'corridor' : r.stair ? 'stairwell' : r.size > 120 ? 'hall' : 'dorm';
   },
   // a snowy campus after midnight: wind in the oaks, owls, the Chapel's bell ringing the quarter
@@ -183,7 +183,7 @@ function furniture(B) {
   for (const [x, z] of [[-222, 164], [-146, 162], [-150, 206], [-110, 207], [34, 140], [70, 163], [112, 162], [160, 160], [75, 210], [160, 215]]) if (free(x, z, 2)) magnolia(B, x, z, 6 + rnd() * 2.5);
   // Duke Forest and the wooded edges, thickest north of the Chapel
   for (let i = 0; i < 420 && B._wood !== 170; i++) {
-    const x = -400 + rnd() * 720, z = -190 + rnd() * 580, out = x > 282 || z < -194 || (z > 322 && x > -384);
+    const x = -400 + rnd() * 720, z = -190 + rnd() * 580, out = x > 282 || z < -194 || (z > 322 && x > -384 && !(x > -262 && x < -78 && z < 428));
     const wood = (z < -45 && x > -75 && x < 80) || (x < -165 && z < 25 && x > -345) || (z > 280 && x > -45);
     if (!(out || wood) || !free(x, z, 4)) continue;
     B._wood = (B._wood || 0) + 1;
@@ -251,8 +251,8 @@ function treeBelt(B) {
   const put = (x, z, h) => { if (Math.abs(x + 1.5) < 8 && z > 270 && z < 388) return; if (!inBuilding(x, z, 3)) spots.push([x + rnd() * 3 - 1.5, z + rnd() * 3 - 1.5, h * (0.82 + rnd() * 0.4)]); };
   for (let row = 0; row < 4; row++) {
     const d = 5 + row * 8, gap = 7.5, o = (row % 2) * gap / 2;
-    for (let x = x0 - d + o; x < x1 + d; x += gap) { put(x, (x < -376 ? 394 : z1) + d, 27 + row * 2.5); if (row < 3) put(x, z0 - d, 18 + row * 2); }
-    if (row < 3) for (let z = z0 - d + o; z < 394 + d; z += gap) { put(x0 - d, z, 18 + row * 2); put(z > z1 ? -384 + d : x1 + d, z, 18 + row * 2); }
+    for (let x = x0 - d + o; x < x1 + d; x += gap) { put(x, (x < -376 ? 394 : x > -262 - d && x < -78 + d ? 428 : z1) + d, 27 + row * 2.5); if (row < 3) put(x, z0 - d, 18 + row * 2); }
+    if (row < 3) for (let z = z0 - d + o; z < 394 + d; z += gap) { if (z > z1 + d) { put(-262 - d, z, 18 + row * 2); put(-78 + d, z, 18 + row * 2); } put(x0 - d, z, 18 + row * 2); put(z > z1 ? -384 + d : x1 + d, z, 18 + row * 2); }
   }
   // the woods beside Towerview Road and Cameron: these can be walked through
   const open = (x, z) => [-2, 0, 2].every((a) => [-2, 0, 2].every((b) => !paved(x + a, z + b)));

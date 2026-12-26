@@ -20,6 +20,7 @@ export const G = {
   oak: () => surface('planks', { color: OAK, scale: 1.1, turn: true }),
   iron: () => surface('metal', { color: '#23272a', roughness: 0.6, metalness: 0.6 }),
   concrete: () => surface('plaster', { color: '#b9b2a4', scale: 3, snow: 0.6 }),
+  tan: () => surface('ybrick', { color: '#d9bf9c', snow: 0.4 }),
   brick: () => surface('brick', { color: '#e8c8b0', snow: 0.5 }),
   flag: () => surface('flagstone', { color: '#f4f6f8', snow: 0.2, sparkle: 0.2 }),
   seam: () => surface('metal', { color: '#8798a8', roughness: 0.7, metalness: 0.35, snow: 0.35, sparkle: 0.3 }),

@@ -9,6 +9,8 @@ import { audio } from '../../audio.js';
 import { addDoor as hangDoor } from '../doors.js';
 import { surface } from '../../materials.js';
 import { mat, glow } from '../../models.js';
+import { frontDoor, groundHeight } from './campus.js';
+import { Interior } from './interiors.js';
 import { G, Batch, frame, pickGlass, mullioned, crenels, buttress, octagon, chimney, gable, archWall, archBand, archFill, archPts, wallLantern } from './gothic.js';
 
 export const UP = 1.5;                 // level of the terrace houses E and F stand on
@@ -74,7 +76,8 @@ const lit = () => pickGlass('rect', rnd, 0.42);
 const lifted = (F, dy, w = 0) => Object.assign(Object.create(Object.getPrototypeOf(F)), F, { y: F.y + dy, x: F.x + F.nx * w, z: F.z + F.nz * w });
 
 export function buildCraven(B, T) {
-  const s = G.stone(), t = G.trim();
+  const s = G.stone(), t = G.trim(), real = DOORS.map(([x, z]) => { const big = (z > 241 && z < 242) || Math.abs(x + 181.6) < 0.1; return { x, z, w: big ? 2.4 : 1.5, h: big ? 3.5 : 2.6, arch: true }; });
+  T.wins = [];
   const wins = [1, 2, 3].flatMap((f) => plan.windows[f].map((w) => [f, ...w]));
   const inside = (x, z) => { let c = false; for (const r of plan.rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, zi] = r[i], [xj, zj] = r[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; } return c; };
   const roofs = roofList();
@@ -89,13 +92,16 @@ export function buildCraven(B, T) {
     const gate = inR(GATE, m[0], m[2], 0.05), ef = west(m[0]) && m[2] < 224.6 && m[0] < -183.2;
     if (gate) { gateFace(T, F, eave); } else {
       const holes = Math.abs(a[1] - FRONT) < 0.4 && Math.abs(c[1] - FRONT) < 0.4 ? [E_DOOR, F_DOOR].map((x) => (x - F.x) / F.rx).filter((u) => u > 1 && u < L - 1) : [];
-      if (holes.length) { F.quad(T, s, 0, L, -base, 0); archWall(T, F, s, 0, L, eave, holes.sort((p, q) => p - q).map((u) => [u, 1.5, 2.45])); } else F.quad(T, s, 0, L, -base, eave);
+      const own = real.map((d) => ({ d, u: (d.x - F.x) * F.rx + (d.z - F.z) * F.rz })).filter(({ d, u }) => Math.abs((d.x - F.x) * F.nx + (d.z - F.z) * F.nz) < 0.75 && u > d.w / 2 + 0.2 && u < L - d.w / 2 - 0.2 && d.y === undefined).sort((p, q) => p.u - q.u);
+      for (const { d, u } of own) { const p = F.at(u); Object.assign(d, { x: p[0], z: p[2], y: groundHeight(...F.at(u, 0, 1.2).filter((_, i) => i !== 1)) + 1e-4, nx: F.nx, nz: F.nz }); }
+      if (own.length) { const D = lifted(F, own[0].d.y - F.y), A = own.map(({ d, u }) => [u, d.w, d.h]); F.quad(T, s, 0, L, -base, D.y - base); archWall(T, D, s, 0, L, base + eave - D.y, A); for (const { d, u } of own) { for (let k = 0; k < 3; k++) archBand(T, D, t, u, 0, d.w + k * 0.28, d.h + k * 0.16, 0.14, k ? 0 : -0.5, 0.12 + k * 0.08); wallLantern(T, D, u + d.w / 2 + 0.7, 2.4); frontDoor(B, D, { ...d, u }); } }
+      else if (holes.length) { F.quad(T, s, 0, L, -base, 0); archWall(T, F, s, 0, L, eave, holes.sort((p, q) => p - q).map((u) => [u, 1.5, 2.45])); } else F.quad(T, s, 0, L, -base, eave);
       let u0 = 0;
-      for (const [p, q] of [...holes.map((u) => [u - 1.1, u + 1.1]), [L, L]]) { // limestone base, broken at the doors
+      for (const [p, q] of [...holes.map((u) => [u - 1.1, u + 1.1]), ...own.map(({ d, u }) => [u - d.w / 2 - 0.3, u + d.w / 2 + 0.3]), [L, L]]) { // limestone base, broken at the doors
         if (p > u0 + 0.05) { F.box(T, t, u0, p, 0.0, 0.16, 0, 0.12); F.box(T, t, u0, p, 0.72, 0.86, 0, 0.1); }
         u0 = q;
       }
-      solid(B, F, L, base, eave, ef, holes);
+      solid(B, F, L, base, eave, ef, holes, own);
       for (const u of holes) entrance(B, T, F, u);
       if (ef && m[0] < -184.2) lining(T, F, L, eave, holes, wins, [L + 0.3, -0.3].map((u) => { const q = F.at(u, 0, -0.3); return inside(q[0], q[2]) ? WALL : 0; }));
     }
@@ -134,18 +140,24 @@ export function buildCraven(B, T) {
   T.box(s, -236.7, 0, 212.2, -235.72, UP + 6.7, 220.2);              // closing piece against Crowell
   details(T);
   gateway(B, T);
-  for (const [x, z] of DOORS) closedDoor(T, wins, x, z);
+  // the other houses: rooms on two floors, laid out like the rest of the campus
+  const W = T.wins; T.wins = null;
+  for (const [mine, name] of [[(x) => x < -183.2, 'Craven Quad, Houses X to AA'], [(x) => x >= -183.2, 'Craven Quad, Houses A to D and R to V']]) {
+    const doors = real.filter((d) => d.y !== undefined && mine(d.x)); T.entries.push(...doors);
+    new Interior({ name, kind: 'dorm', pts: plan.rings[0], holes: plan.rings.slice(1), doors, wins: W, Y: mine(-200) ? [0.12, 2.95, 5.7, UP + 6.7] : [0.12, 4.71, 7.25], skip: (x, z) => !mine(x) || (x < -183.2 && z < 224.7) || inR(GATE, x, z, 0.1) });
+  }
   houses(B);
 }
 
 // ---------------------------------------------------------------- walls
-function solid(B, F, L, base, eave, thin, holes) {
-  const d = thin ? WALL : 1, put = (u0, u1, y0, y1) => {
+function solid(B, F, L, base, eave, thin, holes, own = []) {
+  const d = thin ? WALL : 0.5, put = (u0, u1, y0, y1) => {
     if (u1 - u0 < 0.02) return;
     const p = F.at((u0 + u1) / 2, 0, -d / 2), l = u1 - u0;
     if (Math.abs(F.rx) > 0.99 || Math.abs(F.rz) > 0.99) { const hx = Math.abs(F.rx) > 0.5 ? l / 2 : d / 2, hz = Math.abs(F.rx) > 0.5 ? d / 2 : l / 2; B.block(p[0] - hx, y0, p[2] - hz, p[0] + hx, y1, p[2] + hz, true, 'stone'); } else B.oblock(p[0], p[2], l, d, Math.atan2(-F.rz, F.rx), y0, y1, true, 'stone');
   };
   let u = 0;
+  for (const { d: e, u: c } of own) { put(u, c - e.w / 2, 0, base + eave); put(c - e.w / 2, c + e.w / 2, e.y + e.h, base + eave); u = c + e.w / 2; }
   for (const h of holes) { put(u, h - 0.75, 0, base + eave); put(h - 0.75, h + 0.75, base + 2.4, base + eave); u = h + 0.75; }
   put(u, L, 0, base + eave);
 }
@@ -181,16 +193,6 @@ function entrance(B, T, F, u) {
     L.emit({ scene: g });
   } });
   wallLantern(T, F, u, h + 0.75);
-}
-function closedDoor(T, wins, x, z) {
-  for (const ring of plan.rings) for (let i = 0; i < ring.length; i++) for (const F of [frame(ring[i], ring[(i + 1) % ring.length]), frame(ring[(i + 1) % ring.length], ring[i])]) {
-    const u = (x - F.x) * F.rx + (z - F.z) * F.rz;
-    if (Math.abs((x - F.x) * F.nx + (z - F.z) * F.nz) > 0.7 || u < 1.2 || u > F.L - 1.2) continue;
-    const big = z > 241 && z < 242 || Math.abs(x + 181.6) < 0.1, w = big ? 2.4 : 1.5, h = big ? 3.5 : 2.6;
-    archFill(T, F, G.oak(), u, 0, w, h, 0.04);
-    for (let k = 0; k < 3; k++) archBand(T, F, G.trim(), u, 0, w + k * 0.28, h + k * 0.16, 0.14, 0, 0.12 + k * 0.08);
-    F.box(T, G.iron(), u - 0.02, u + 0.02, 0, h - 0.1, 0.04, 0.07);
-  }
 }
 // Stone dormer standing flush on the wall, sized round its window
 function dormer(T, F, u, eave, y, w, n, h) {

@@ -7,6 +7,7 @@
 // Union Drive all lie a storey below it. Elevations were checked against photographs.
 import * as THREE from 'three';
 import { surface } from '../../materials.js';
+import { hollow, outside, cutWall } from './campus.js';
 import {
   G, frame, pickGlass, archBand, archFill, archPts, archWall, mullioned, traceried, crenels, buttress, octagon, pinnacle, chimney, gable, wallLantern,
 } from './gothic.js';
@@ -83,19 +84,24 @@ function signM(text, bg) {
 
 // ---------------------------------------------------------------- shared pieces
 const shield = (T, F, u, y) => { const t = G.trim(); F.box(T, t, u - 0.2, u + 0.2, y, y + 0.34, 0, 0.16); T.poly(t, [F.at(u, y - 0.26, 0.16), F.at(u + 0.2, y, 0.16), F.at(u - 0.2, y, 0.16)]); };
+// everything behind the 1931 walls that can be walked through, outlined; walls between its parts are left out below the eaves
+const INNER = [[-101.09, 99.2], [-35.34, 99.2], [-35.34, 108.53], [-41.23, 108.53], [-41.23, 142.6], [-44.1, 142.6], [-44.1, 154.65], [-51.3, 154.65], [-51.3, 142.6], [-53, 142.6], [-53, 140.04], [-54.2, 140.04], [-54.2, 153.88], [-89.53, 153.88], [-89.53, 155.93], [-98.24, 155.93], [-98.24, 140.04], [-72, 140.04], [-72, 108.53], [-101.09, 108.53]], ROOFED = 9.3;
+const WAYS = [{ x: -71.685, z: 153.88, nx: 0, nz: 1, w: 2.1, h: 3.7, arch: true }, { x: -47.715, z: 154.65, nx: 0, nz: 1, w: 2.5, h: 4.1, arch: true, out: 0.5 }, { x: -41.23, z: 138.6, nx: 1, nz: 0, w: 2.2, h: 3.5, arch: true }, { x: -72, z: 137.7, nx: -1, nz: 0, w: 2, h: 2.6, arch: false }];
 // a plain wall with plinth, string course and a coped parapet
 function wall(T, F, h, o = {}) {
   const s = G.stone(), t = G.trim(), base = o.base ?? 0;
-  F.quad(T, s, 0, F.L, base, h);
-  F.box(T, t, 0, F.L, base, base + 0.5, 0, 0.12); F.wedge(T, t, 0, F.L, base + 0.5, base + 0.66, 0, 0.12);
-  if (o.string) F.box(T, t, 0, F.L, o.string, o.string + 0.16, 0, 0.09);
+  if (h > ROOFED) F.quad(T, s, 0, F.L, ROOFED, h);
+  for (const [a, b] of outside(F, INNER)) {
+    let u = a; for (const [p, q] of [...cutWall(T, F, s, a, b, base, Math.min(h, ROOFED)), [b, b]]) { if (p > u + 0.01) { F.box(T, t, u, p, base, base + 0.5, 0, 0.12); F.wedge(T, t, u, p, base + 0.5, base + 0.66, 0, 0.12); } u = q; }
+    if (o.string) F.box(T, t, a, b, o.string, o.string + 0.16, 0, 0.09);
+  }
   if (o.parapet !== false) { F.box(T, t, 0, F.L, h - 0.14, h, 0, 0.14); F.box(T, s, 0, F.L, h, h + 0.6, -0.4, 0.02, true); F.box(T, t, 0, F.L, h + 0.6, h + 0.74, -0.45, 0.1, true); }
 }
 // solid stone block with the four walls dressed; `base` digs a face down to the lower level
 function range(B, T, [x0, z0, x1, z1], h, o = {}) {
   const f = { S: S(x0, x1, z1), N: N(x0, x1, z0), E: E(z0, z1, x1), W: W(z0, z1, x0) };
   for (const k of 'SNEW') wall(T, f[k], h, { string: o.string, base: (o.low || '').includes(k) ? LOW : 0, parapet: (o.parapet ?? 'SNEW').includes(k) });
-  B.block(x0, o.low ? LOW : 0, z0, x1, h, z1, true, 'stone');
+  if (o.solid) B.block(x0, 0, z0, x1, h, z1, true, 'stone'); else B.block(x0, ROOFED, z0, x1, h, z1, true, 'stone');
   T.poly(G.lead(), [[x0, h, z1], [x1, h, z1], [x1, h, z0], [x0, h, z0]]);
   return f;
 }
@@ -126,8 +132,10 @@ export function buildWestUnion(B, T) {
   seed = 77;
   const before = B.colliders.length;
   earthworks(B, T);
+  T.wins = [];
+  hollow(B, T, { name: 'Brodhead Center, West Union', kind: 'union', pts: INNER, h: ROOFED, low: LOW, doors: WAYS, Y: [0.12, 4.9, 9.1], wins: T.wins, posts: [[-35.69, 99.55, 1.35], [-35.69, 108.18, 1.35], [-41.1, 144.9, 2.3]], halls: [[-101, 99.4, -36, 108.4, 'greathall', 0, 2]] });
   stoneRanges(B, T);
-  tower(B, T);
+  tower(B, T); T.wins = null;
   passage(B, T);
   glassHall(B, T);
   plazaFurniture(B, T);
@@ -171,12 +179,12 @@ function stoneRanges(B, T) {
     const c = F.at(a, 0, 0.35); B.block(c[0] - 0.36, 0, c[2] - 0.32, c[0] + 0.36, 4, c[2] + 0.32, false, 'stone');
   }
   // the open archway at its tower end
-  { const a = u(138.6), K = shifted(F, 0.02); archFill(T, F, G.door(), a, 0, 2.2, 3.5, 0.03); archBand(T, F, t, a, 0, 2.2, 3.5, 0.22, 0, 0.16); archBand(T, F, t, a, 0, 2.64, 3.76, 0.2, 0, 0.3); K.box(T, G.iron(), a - 0.03, a + 0.03, 0, 3.4, 0, 0.05); wallLantern(T, F, a - 1.85, 2.4); }
+  { const a = u(138.6); archBand(T, F, t, a, 0, 2.2, 3.5, 0.22, 0, 0.16); archBand(T, F, t, a, 0, 2.64, 3.76, 0.2, 0, 0.3); wallLantern(T, F, a - 1.85, 2.4); }
   // small lead-capped oriel tucked in beside the turret
   { const a = u(141.4), r = 0.8; const P = [[-r, 0], [-0.4, 0.6], [0.4, 0.6], [r, 0]].map(([p, w]) => F.at(a + p, 0, w));
     for (let k = 0; k < 3; k++) { const K = frame([P[k][0], P[k][2]], [P[k + 1][0], P[k + 1][2]]); K.quad(T, t, 0, K.L, 4.9, 7.9); K.quad(T, lit(), 0.12, K.L - 0.12, 5.5, 7.4, 0.02); K.box(T, t, 0, K.L, 7.7, 7.95, 0, 0.1); T.poly(G.copper(), [K.at(0, 7.95), K.at(K.L, 7.95), F.at(a, 9.3, 0.05)]); T.poly(t, [F.at(a, 3.8, 0.02), K.at(K.L, 4.9), K.at(0, 4.9)].reverse()); } }
   // low link to Page Auditorium
-  const L = range(B, T, [-44, 91.4, -39.5, 99.3], 5.2, { parapet: 'EW' });
+  const L = range(B, T, [-44, 91.4, -39.5, 99.3], 5.2, { parapet: 'EW', solid: true });
   for (const a of [2.2, 5.7]) for (const K of [L.E, L.W]) mullioned(T, K, a, 1.9, 2.1, 1.8, 3, warm, { cusp: true, hood: true });
 
   // ------------------ the south range, facing the residential quad
@@ -202,7 +210,7 @@ function stoneRanges(B, T) {
     for (let k = 0; k < 3; k++) archBand(T, K, t, m, 0, 2.2 + k * 0.34, 3.9 + k * 0.19, 0.17, k ? 0 : -0.5, 0.06 + k * 0.08);
     const A = [[1.1, 0], ...archPts(2.2, 3.9), [-1.1, 0]];
     for (let i = 0; i < A.length - 1; i++) T.poly(t, [K.at(m + A[i][0], A[i][1], 0), K.at(m + A[i + 1][0], A[i + 1][1], 0), K.at(m + A[i + 1][0], A[i + 1][1], z0 - z1), K.at(m + A[i][0], A[i][1], z0 - z1)]);
-    archFill(T, Q, G.door(), q(-71.685), 0, 2.2, 3.9, 0.04); Q.box(T, G.iron(), q(-71.7) - 0.03, q(-71.7) + 0.03, 0, 3.6, 0.04, 0.07);
+    archBand(T, Q, t, q(-71.685), 0, 2.1, 3.7, 0.14, 0, 0.12);
     for (const [Y, d] of [[W(z0, z1, x0), 1], [E(z0, z1, x1), 1]]) { Y.quad(T, s, 0, Y.L, 0, h); Y.box(T, t, 0, Y.L, h - 0.2, h, 0, 0.1 * d); }
     T.poly(G.lead(), [[x0, h, z1], [x1, h, z1], [x1, h, z0], [x0, h, z0]]);
     K.box(T, t, 0.5, K.L - 0.5, h, h + 0.9, -0.3, 0.02, true); K.box(T, t, m - 0.45, m + 0.45, h + 0.05, h + 1.1, -0.2, 0.14, true); for (const k of [-1.1, 1.1]) shield(T, shifted(K, 0.02), m + k, h + 0.45);
@@ -226,7 +234,7 @@ function stoneRanges(B, T) {
   }
   // the lower bay that the passage runs into
   {
-    const V = [-103.46, 144.86, -98.2, 152.84], g = range(B, T, V, 7.9, { parapet: '' });
+    const V = [-103.46, 144.86, -98.2, 152.84], g = range(B, T, V, 7.9, { parapet: '', solid: true });
     gable(T, V, 7.9, { dir: 'x', pitch: 1.1, attic: false, ends: [true, false] });
     mullioned(T, g.S, 2.6, 2.6, 2.1, 3.3, 3, lit, { transom: 0.5, hood: true, cusp: true }); mullioned(T, g.N, 1.9, 2.6, 1.6, 2.8, 2, lit, { transom: 0.5, hood: true });
   }
@@ -235,11 +243,15 @@ function stoneRanges(B, T) {
 // ---------------------------------------------------------------- the tower on the quad corner
 function tower(B, T) {
   const X0 = -54.2, X1 = -41.23, Z0 = 142.6, Z1 = 154.65, H = 21.8, P = 24.4, s = G.stone(), t = G.trim(), c = 3.3;
-  B.block(X0 - 0.4, 0, Z0, X1 + 0.4, P, Z1 + 0.4, true, 'stone');
+  B.block(X0 - 0.4, 0, Z0, -51.3, P, Z1 + 0.4, true, 'stone'); B.block(-44.1, 0, Z0, X1 + 0.4, P, Z1 + 0.4, true, 'stone'); B.block(-51.3, ROOFED, Z0, -44.1, P, Z1 + 0.4, true, 'stone');
   const faces = [S(X0, X1, Z1), E(Z0, Z1, X1), N(X0, X1, Z0), W(Z0, Z1, X0)];
   faces.forEach((F, i) => {
     const L = F.L, m = L / 2, front = i < 2;
-    F.quad(T, s, 0, L, 0, H); F.box(T, t, 0, L, 0, 0.6, 0, 0.5); F.box(T, t, 0, L, 5.1, 5.28, 0, 0.42);
+    if (i % 2) { F.quad(T, s, 0, L, 0, H); F.box(T, t, 0, L, 0, 0.6, 0, 0.5); F.box(T, t, 0, L, 5.1, 5.28, 0, 0.42); }
+    else { // open to the cloister behind, and at the great doors
+      const g = i ? [X1 + 44.1, X1 + 51.3, ROOFED] : [m - 1.25, m + 1.25, 4.1]; F.quad(T, s, 0, g[0], 0, H); F.quad(T, s, g[1], L, 0, H); F.quad(T, s, g[0], g[1], i ? ROOFED : 5.6, H);
+      for (const [a, b] of [[0, g[0]], [g[1], L]]) { F.box(T, t, a, b, 0, 0.6, 0, 0.5); F.box(T, t, a, b, 5.1, 5.28, 0, 0.42); }
+    }
     // corner piers rising above the parapet, ribbed with limestone near the top
     for (const u of [c / 2 - 0.4, L - c / 2 + 0.4]) {
       if (i === 1 && u > m) continue;            // the stair turret stands here
@@ -262,12 +274,11 @@ function tower(B, T) {
     traceried(T, F, m, 14.5, 2, 2.7, 3, lit, { w: 0.06, flat: 0.75, thick: 0.1 });
     for (const y of [9.35, 13.35]) for (const d of [-0.66, 0, 0.66]) { J.box(T, t, m + d - 0.24, m + d + 0.24, y, y + 0.62, 0, 0.1); }
     if (i === 0) { // the great red doors
-      F.box(T, t, m - 2.1, m + 2.1, 0, 5.7, 0, 0.5); const K = shifted(F, 0.5);
-      archFill(T, K, G.door(), m, 0, 2.5, 4.1, 0.03); for (let k = 0; k < 3; k++) archBand(T, K, t, m, 0, 2.5 + k * 0.3, 4.1 + k * 0.17, 0.15, 0, 0.1 + k * 0.1);
-      K.box(T, t, m - 0.07, m + 0.07, 0, 4, 0, 0.1); for (const e of [-1, 1]) { archBand(T, K, G.oak(), m + e * 0.62, 1.6, 0.8, 1.6, 0.06, 0, 0.06); archFill(T, K, lit(), m + e * 0.62, 1.7, 0.75, 1.5, 0.04); }
+      const K = shifted(F, 0.5); archWall(T, K, t, m - 2.1, m + 2.1, 5.7, [[m, 2.5, 4.1]]); F.box(T, t, m - 2.1, m + 2.1, 5.6, 5.7, 0, 0.5); archBand(T, K, t, m, 0, 2.5, 4.1, 0.08, -0.55, 0.02);
+      for (let k = 0; k < 3; k++) archBand(T, K, t, m, 0, 2.5 + k * 0.3, 4.1 + k * 0.17, 0.15, 0, 0.1 + k * 0.1);
       K.box(T, t, m - 2.1, m + 2.1, 5.7, 5.9, -0.3, 0.12, true); for (let k = 0; k < 7; k++) K.box(T, t, m - 1.75 + k * 0.55, m - 1.45 + k * 0.55, 5.9, 6.4, -0.2, 0.04, true);
       for (const e of [-1, 1]) { K.box(T, s, m + e * 2.3 - 0.35, m + e * 2.3 + 0.35, 0, 4.2, -0.2, 0.7); K.wedge(T, t, m + e * 2.3 - 0.4, m + e * 2.3 + 0.4, 4.2, 5.2, 0, 0.75); T.poly(t, [K.at(m + e * 2.3 - 0.4, 4, 0.77), K.at(m + e * 2.3 + 0.4, 4, 0.77), K.at(m + e * 2.3, 5.2, 0.77)]); const p = K.at(m + e * 2.2, 0, 0); pinnacle(T, p[0], p[2], 0.34, 5.2, 3.4); }
-      B.block(X0 + m - 2.7, 0, Z1, X0 + m + 2.7, 5, Z1 + 0.6, false, 'stone');
+      for (const e of [-1, 1]) B.block(X0 + m + Math.min(e * 1.25, e * 2.7), 0, Z1, X0 + m + Math.max(e * 1.25, e * 2.7), 5, Z1 + 0.6, false, 'stone');
     }
   });
   T.poly(G.lead(), [[X0, H + 0.1, Z1], [X1, H + 0.1, Z1], [X1, H + 0.1, Z0], [X0, H + 0.1, Z0]]);
@@ -393,7 +404,7 @@ function glassHall(B, T) {
   slab(X0, Z0, X1, Z1, TOP, 0.45, M.paving()); T.box(st, X0 - 0.06, TOP - 0.5, Z0 - 0.06, X1, TOP - 0.02, Z1 + 0.06);
   for (const [a, b] of [[za, Z0], [Z1, zb]]) { slab(LX, a, X1, b, 8.5, 0.35, G.lead()); T.box(st, LX - 0.05, 8.1, a, LX + 0.2, 8.6, b); }
   // back wall of timber slats, standing on the stone plinth of the building behind (0.66 high)
-  { const F = W(za, zb, X1 - 0.02); for (const [y0, y1] of [[LOW, -0.4], [0.64, 4.5], [4.9, 8.9]]) { F.quad(T, wood, 0, F.L, y0, y1); for (let u = 0.2; u < F.L; u += 0.45) F.box(T, wood, u - 0.05, u + 0.05, y0, y1, 0, 0.1); } }
+  { const F = W(za, zb, X1 - 0.02); for (const [y0, y1] of [[LOW, -0.4], [0.64, 4.5], [4.9, 8.9]]) { const g = 137.7 - za, low = y0 === 0.64; if (low) { F.quad(T, wood, 0, g - 1, y0, y1); F.quad(T, wood, g + 1, F.L, y0, y1); F.quad(T, wood, g - 1, g + 1, 2.6, y1); } else F.quad(T, wood, 0, F.L, y0, y1); for (let u = 0.2; u < F.L; u += 0.45) if (!low || Math.abs(u - g) > 1.06) F.box(T, wood, u - 0.05, u + 0.05, y0, y1, 0, 0.1); } }
   // curtain wall: close horizontal glazing bars, few uprights
   const curtain = (F, y0, y1, bar = 0.92, post = 3.2, gap = null) => {
     const spans = gap ? [[0, gap[0]], [gap[1], F.L]] : [[0, F.L]];

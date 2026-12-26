@@ -190,7 +190,7 @@ export class Interior {
   // Stairs: a 3 m wide block with two flights and a half landing, opening on a strip of corridor in front of it
   placeStairs(first, room) {
     const { nx, nz, lab, reach } = this , W = 6, A = 3;
-    this.stairs = [];
+    this.stairs = []; const ways = this.doors.map((d) => this.loc(d.x - d.nx, d.z - d.nz));
     // where a tall hall cuts the upper floors in two, either side needs stairs of its own
     const part = new Uint8Array(lab.length), low = (k) => { const r = this.rooms[lab[k]]; return !!r && !(r.hall && !r.every && r.tall > 1); }; let parts = 0;
     for (let k = 0; k < lab.length; k++) if (reach[k] && low(k) && !part[k]) { const f = this.flood(k, (c) => reach[c] && low(c)); parts++; f.forEach((v, c) => { if (v) part[c] = parts; }); }
@@ -206,6 +206,7 @@ export class Interior {
           let ok = true;
           for (let b = 0; ok && b < A + deep; b++) for (let a = 0; a < W; a++) { const [x, z] = at(a, b), k = z * nx + x, l = lab[k]; if (part[k] !== p || !l || this.rooms[l].hall || this.rooms[l].stair || (!loose && l === PUB && b >= A)) { ok = false; break; } }
           if (!ok) continue;
+          const [mi, mj] = at(W / 2, A), foot = [this.u0 + mi * S, this.w0 + mj * S]; if (ways.some((p) => Math.hypot(p[0] - foot[0], p[1] - foot[1]) < 3.2)) continue; // the leaves of a front door need their room
           let touch = 0; // how much of the arrival strip lies along a corridor
           for (let a = 0; a < W; a++) { const [x, z] = at(a, -1); if (lab[z * nx + x] === PUB) touch++; }
           for (let b = 0; b < A; b++) for (const a of [-1, W]) { const [x, z] = at(a, b); if (lab[z * nx + x] === PUB) touch++; }
@@ -238,7 +239,7 @@ export class Interior {
         const cells = [k]; done[k] = 1;
         for (let n = 0; n < cells.length; n++) for (const o of [1, -1, nx, -nx]) { const q = cells[n] + o; if (!done[q] && lab[q] === l) { done[q] = 1; cells.push(q); } }
         const r = this.rooms[l];
-        if (!r.hall && cells.length < 18) { // a cupboard at best
+        if (!r.hall && cells.length < 24) { // a cupboard at best
           const by = {}; for (const c of cells) for (const o of [1, -1, nx, -nx]) { const q = lab[c + o]; if (q && q !== l && !this.rooms[q].stair) by[q] = (by[q] || 0) + 1; }
           const to = Object.entries(by).sort((a, b) => b[1] - a[1])[0]; if (to) for (const c of cells) lab[c] = +to[0];
         } else if (owned.has(l)) { const id = room(r.kind, r.hall ? { ...r, id: undefined } : {}); this.rooms[id].id = id; for (const c of cells) lab[c] = id; owned.add(id); }
@@ -273,6 +274,7 @@ export class Interior {
     // upstairs the tall halls are no way through
     if (this.stairs?.length) join(this.stairs.map((s) => { const [a, b] = s.at(1, 1); return node[b * nx + a]; }), (n) => { const r = room(n); return !(r.hall && !r.every && r.tall > 1); });
     this.lost = this.rooms.filter((r) => r && r.cells.length && !r.stair && r.id !== PUB && !seen.has(r.id));
+    for (const r of this.lost) if (r.size < 12) { for (const k of r.cells) lab[k] = 0; r.cells = []; r.size = 0; } // a sliver nobody can enter is part of the wall
     for (const g of this.gaps) for (const id of [g.a, g.b]) (this.rooms[id].doors ||= []).push(g);
   }
   // rectangles that cover the cells passing `ok`

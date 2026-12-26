@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { surface } from '../../materials.js';
 import { glow } from '../../models.js';
+import { hollow, outside, cutWall } from './campus.js';
 import { G, frame, pickGlass, mullioned, traceried, crenels, buttress, doorway } from './gothic.js';
 
 let seed = 1999;
@@ -13,6 +14,11 @@ const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 const LOW = [-480.2, 187.3, -470.5, 201.3, 6.1], NORTH = [-525, 187.9, -479.35, 239, 8.3], EAST = [-525.5, 237.2, -472.3, 275.5, 9.5], GYM = [-565.8, 188.9, -523.6, 238.9, 10.6];
 const BAYS = [[-540, 179, -523.7, 190, 6.2], [-507.7, 183.8, -500.1, 189, 5.4]], TOWER = [-492.3, 177.25, -480.2, 187.7, 15.2], DRUM = [-473.7, 231.1, 3.8];
 const all = [LOW, NORTH, EAST, GYM, ...BAYS, TOWER];
+// what can be walked through: the swimming hall in the east, the courts in the west, weights between them, and the tower with the door
+const INNER = [[-565.8, 188.9], [-525, 188.9], [-525, 187.9], [-492.3, 187.9], [-492.3, 177.25], [-480.2, 177.25], [-480.2, 187.9], [-479.35, 187.9], [-479.35, 232.4], [-474.6, 232.4], [-474.6, 237.2], [-472.3, 237.2], [-472.3, 275.5], [-525.5, 275.5], [-525.5, 238.9], [-565.8, 238.9]], IN = 7.75;
+const WAYS = [{ x: -480.2, z: 182.475, nx: 1, nz: 0, w: 2, h: 2.9, arch: true }, { x: -478.3, z: 232.4, nx: 0, nz: -1, w: 1.4, h: 2.5, arch: false }];
+// F.quad down to the ground, but not where the next part of the building is open behind it
+const face = (T, F, m, y1) => { if (y1 > IN) F.quad(T, m, 0, F.L, IN, y1); const O = outside(F, INNER); for (const [a, b] of O) cutWall(T, F, m, a, b, -1.5, Math.min(IN, y1)); return O; };
 const panel = () => surface('plaster', { color: '#d9d5c8', scale: 3, variation: 0.25, snow: 0.35, emissive: '#3a3830', emissiveIntensity: 0.3 }), steel = () => surface('metal', { color: '#c9ced2', roughness: 0.5, metalness: 0.45 });
 const sides = ([x0, z0, x1, z1]) => { const P = [[x0, z1], [x1, z1], [x1, z0], [x0, z0]]; return P.map((p, i) => frame(p, P[(i + 1) % 4])); };
 // is this spot, `out` metres off a wall, free up to height y?
@@ -21,13 +27,17 @@ const open = (F, u, y, out = 0.6) => { const [x, , z] = F.at(u, 0, out); return 
 export function buildWilson(B, T, up) {
   const s = G.stone(), t = G.trim(), glass = (f) => () => pickGlass('rect', rnd, f);
   const deck = (r, y) => T.poly(G.lead(), [[r[0], y, r[3]], [r[2], y, r[3]], [r[2], y, r[1]], [r[0], y, r[1]]]);
-  for (const r of all) B.block(r[0], 0, r[1], r[2], r[4] + 0.8, r[3], true, 'stone');
+  for (const r of [LOW, ...BAYS]) B.block(r[0], 0, r[1], r[2], r[4] + 0.8, r[3], true, 'stone');
+  for (const r of [NORTH, EAST, GYM, TOWER]) B.block(r[0], IN, r[1], r[2], r[4] + 0.8, r[3], true, 'stone');
+  T.wins = [];
+  hollow(B, T, { name: 'Wilson Recreation Center', kind: 'gym', pts: INNER, h: IN, doors: WAYS, Y: [0.12, 4.1, IN], wins: T.wins, posts: [[DRUM[0], DRUM[1], DRUM[2] + 0.15]], halls: [[-524, 246, -474, 275, 'pool', 0, 2], [-565, 190, -527, 238, 'court', 0, 2]] });
 
   // ------------------------------------ the bays: stone between limestone piers, windows in twos, a pale band on top
   for (const r of [NORTH, EAST, GYM, ...BAYS]) {
     const h = r[4], big = h > 9; deck(r, h - 0.45);
     for (const F of sides(r)) {
-      F.quad(T, s, 0, F.L, -1.5, h - 0.9); F.box(T, t, 0, F.L, 0, 0.6, 0, 0.14); F.wedge(T, t, 0, F.L, 0.6, 0.76, 0, 0.14);
+      for (const [a, b] of face(T, F, s, h - 0.9)) { F.box(T, t, a, b, 0, 0.6, 0, 0.14); F.wedge(T, t, a, b, 0.6, 0.76, 0, 0.14); }
+      if (!outside(F, INNER).length) continue;
       F.box(T, panel(), -0.1, F.L + 0.1, h - 1.15, h - 0.08, -0.35, 0.16, true); F.box(T, t, -0.16, F.L + 0.16, h - 0.08, h + 0.08, -0.4, 0.24, true); // the parapet, and its coping
       F.box(T, t, 0, F.L, h - 1.32, h - 1.15, 0, 0.24);
       const n = Math.max(1, Math.round(F.L / 5.7)), w = F.L / n, ww = Math.min(w - 2.1, 3.6), top = h - 2.75, y0 = big ? 1.9 : 1.7;
@@ -61,7 +71,8 @@ export function buildWilson(B, T, up) {
   // ------------------------------------ the tower: battlements round a pointed slate roof, a window over the door
   for (const F of sides(TOWER)) {
     const h = TOWER[4], M = F.L / 2, front = F.nx > 0.5;
-    F.quad(T, s, 0, F.L, -1.5, h); F.box(T, t, 0, F.L, h - 0.75, h - 0.55, 0, 0.14); F.box(T, t, 0, F.L, 0, 0.6, 0, 0.12); crenels(T, F, 0.02, F.L - 0.02, h, { h: 0.7 });
+    for (const [a, b] of face(T, F, s, h)) for (const [p, q] of front ? [[a, M - 1.3], [M + 1.3, b]] : [[a, b]]) F.box(T, t, p, q, 0, 0.6, 0, 0.12);
+    F.box(T, t, 0, F.L, h - 0.75, h - 0.55, 0, 0.14); crenels(T, F, 0.02, F.L - 0.02, h, { h: 0.7 });
     if (open(F, M, 12)) for (const q of [-1, 0, 1]) { const u = M + q * 1.15; F.quad(T, G.iron(), u - 0.2, u + 0.2, h - 3.2, h - 1.5, 0.02); for (const e of [-1, 1]) F.box(T, t, u + e * 0.28 - 0.08, u + e * 0.28 + 0.08, h - 3.3, h - 1.4, 0, 0.07); F.box(T, t, u - 0.36, u + 0.36, h - 3.45, h - 3.25, 0, 0.09); F.box(T, t, u - 0.36, u + 0.36, h - 1.45, h - 1.3, 0, 0.09); }
     if (!open(F, M, 3)) continue;
     traceried(T, F, M, 6.3, 2.2, 3.3, 3, glass(0.9), { flat: 0.6, thick: 0.18 });
@@ -70,7 +81,7 @@ export function buildWilson(B, T, up) {
   }
   { const [x0, z0, x1, z1, h] = TOWER, e = 0.5, y = h + 0.35, P = [[x0 + e, y, z1 - e], [x1 - e, y, z1 - e], [x1 - e, y, z0 + e], [x0 + e, y, z0 + e]], top = [(x0 + x1) / 2, h + 5.6, (z0 + z1) / 2]; deck(TOWER, h + 0.1); for (let i = 0; i < 4; i++) T.poly(G.slate(), [P[i], P[(i + 1) % 4], top]); flat(G.iron(), top[0] - 0.05, top[1] - 0.1, top[2] - 0.05, top[0] + 0.05, top[1] + 2.4, top[2] + 0.05); flat(G.iron(), top[0] - 0.4, top[1] + 1.5, top[2] - 0.03, top[0] + 0.4, top[1] + 1.56, top[2] + 0.03); }
 
-  drum(B, T, up);
+  drum(B, T, up); T.wins = null;
   B._lights = [...(B._lights || []), [TOWER[2] + 1.6, 3.4, (TOWER[1] + TOWER[3]) / 2]];
 }
 
@@ -97,8 +108,8 @@ function drum(B, T, up) {
   for (let i = 0; i < n; i += 2) { const o = new THREE.Mesh(new THREE.OctahedronGeometry(0.1), glow(['#ff3040', '#ffd060', '#40ff80'][i / 2 % 3], 3)), p = at(R - 0.1, i, 10.85); o.position.set(p[0], p[1] + up, p[2]); B.scene.add(o); }
   B.cyl(cx, cz, R + 0.15, 0, 10, true, 'stone');
   // the way in, set back between the drum and the wall
-  const E = frame([-474.6, 232.4], [-479.35, 232.4]); T.box(panel(), -479.4, 0, 232.4, -474.6, 6.6, 237.25); T.box(t, -479.4, 6.6, 232.3, -474.5, 6.8, 237.2); B.block(-479.4, 0, 232.4, -472.4, 6.6, 237.3, true, 'stone');
-  E.quad(T, G.iron(), E.L - 1.75, E.L - 0.35, 0, 2.5, 0.02); for (const u of [E.L - 1.75, E.L - 1.05, E.L - 0.35]) E.box(T, m, u - 0.05, u + 0.05, 0, 2.5, 0.02, 0.08); E.box(T, m, E.L - 1.85, E.L - 0.25, 2.5, 2.62, 0, 0.6); E.quad(T, pickGlass('rect', rnd, 1), E.L - 1.7, E.L - 0.4, 2.75, 3.6, 0.02);
+  const E = frame([-474.6, 232.4], [-479.35, 232.4]); cutWall(T, E, panel(), 0, E.L, 0, 6.6); T.box(t, -479.4, 6.6, 232.3, -474.5, 6.8, 237.2); B.block(-479.4, IN - 1.3, 232.4, -472.4, 6.6, 237.3, true, 'stone');
+ for (const u of [E.L - 1.8, E.L - 0.3]) E.box(T, m, u - 0.05, u + 0.05, 0, 2.5, 0.02, 0.08); E.box(T, m, E.L - 1.85, E.L - 0.25, 2.5, 2.62, 0, 0.6); E.quad(T, pickGlass('rect', rnd, 1), E.L - 1.7, E.L - 0.4, 2.75, 3.6, 0.02);
 }
 
 // ------------------------------------ in front of it: the brick walk across the lawn, planting and the sign (`up` is the ground)

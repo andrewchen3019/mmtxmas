@@ -17,6 +17,8 @@ import { buildCircle } from './circle.js';
 import { buildCameron, buildKville, athletics } from './cameron.js';
 import { buildWilson, wilsonGrounds } from './wilson.js';
 import { Interior } from './interiors.js';
+import { FRONTS, extras, gymHall, glazed, tan } from './details.js';
+import { Chapel, chapelSolids } from './chapel.js';
 import { addDoor } from '../doors.js';
 
 // Davison Building closes the east quad. It is missing from the footprint data, so its outline is
@@ -35,6 +37,8 @@ export function groundHeight(x, z) {
   const low = lowGround(x, z); // the storey below the Bryan Center plaza
   if (low !== null) return low;
   if (x > EDGE) return 0;
+  // level ground under Penn Pavilion and Keohane 4A: the slope passes west of them
+  const k = Math.max(0, Math.min(1, z > 200 ? (z - 312) / 10 : (72 - z) / 14)); x += (z > 200 ? 18.5 : 10) * k * k * (3 - 2 * k);
   if ((z > BAND[0] && z < BAND[1]) || x <= RAMP[0]) return UP;
   if (x >= RAMP[1]) return 0;
   const t = (RAMP[1] - x) / (RAMP[1] - RAMP[0]);
@@ -106,9 +110,9 @@ const SPEC = {
     wings: [[-136.3, 256.9, -125.2, 270.2, 'z'], [-139.5, 259, -53.5, 269.5, 'x'], [-111.1, 259, -99.1, 317.5, 'z'], [-64.2, 259, -52.8, 316.8, 'z'], [-111, 301.5, -51, 311.9, 'x']],
   },
   'Allen Building': { eave: 11.5, style: 'big', wings: [[39.4, 214.2, 48.8, 259.2, 'z'], [39.4, 216.3, 71.8, 233, 'x'], [50.3, 258.3, 64, 288.5, 'z'], [46.4, 288.5, 66, 298, 'x'], [50.2, 288.5, 62.3, 304, 'z']], towers: [[39.4, 259.2, 50.3, 272.5, 24.5, { small: true }]] },
-  'Social Sciences Building': { eave: 11.5, style: 'big', wings: [[79.6, 214.8, 145.5, 231, 'x'], [93.4, 214.8, 107.2, 253.1, 'z'], [125.9, 210, 139.3, 248, 'z']] },
+  'Social Sciences Building': { eave: 8.9, style: 'big', wings: [[79.6, 214.8, 145.5, 231, 'x'], [93.4, 214.8, 107.2, 253.1, 'z'], [125.9, 210, 139.3, 248, 'z']] },
   'Rueben-Cooke': { eave: 11.5, style: 'big', wings: [[169.7, 206.4, 182.5, 243.4, 'z'], [182, 211.4, 215.4, 229, 'x'], [212, 203.9, 225, 246, 'z']] },
-  'Old Chemistry Building': { eave: 12.5, style: 'big', wings: [[170, 120.3, 187.3, 150.2, 'z'], [173.2, 150, 182.9, 164.7, 'z'], [216.9, 138.3, 228, 165.1, 'z'], [189.6, 150, 197.65, 162.5, 'z'], [206.8, 150, 212.75, 163.5, 'z'], [180, 140.3, 220, 158.4, 'x']] },
+  'Old Chemistry Building': { eave: 11.4, style: 'big', wings: [[170, 120.3, 187.3, 150.2, 'z'], [173.2, 150, 182.9, 164.7, 'z'], [216.9, 138.3, 228, 165.1, 'z'], [189.6, 150, 197.65, 162.5, 'z'], [206.8, 150, 212.75, 163.5, 'z'], [180, 140.3, 220, 158.4, 'x']] },
   'Davison Building': { eave: 11.5, style: 'big', wings: [[246, 153, 258.8, 219, 'z'], [243.4, 150, 259, 159, 'x'], [243.4, 213, 259, 222, 'x']], towers: [[244, 180, 254, 189.6, 24, { turrets: true, r: 1.75 }]] },
   'Gray Building': { eave: 11, style: 'big', wings: [[32.7, 37.9, 45.4, 90, 'z'], [29.2, 86.2, 48.4, 93.3, 'x'], [40, 77, 66, 86.6, 'x']] },
   'Flowers Building': { eave: 11, style: 'big', wings: [[-46.5, 39.2, -32.3, 91.4, 'z'], [-70, 51, -44, 72.3, 'x']], towers: [[-81.6, 51, -70, 72.3, 15, {}]] },
@@ -118,8 +122,8 @@ const SPEC = {
     eave: 12.5, style: 'hall', wings: [[52.7, 144.5, 86, 157, 'x']], blocks: [[48.5, 104, 82, 141, 18]],
     towers: [[40, 147.1, 52.7, 160.2, 24, { turrets: true }], [86, 146, 98.6, 161.5, 22, { turrets: true }]],
   },
-  'Perkins Library': { eave: 16, style: 'big', blocks: [[100, 82, 134, 118, 19]] },
-  'Bostock Library': { eave: 15, style: 'big', blocks: [[176, 73, 206, 110, 18.5]] },
+  'Perkins Library': { eave: 14.8, style: 'big', blocks: [[100, 82, 134, 118, 18]], towers: [[143.6, 111, 154.1, 122, 25, { turrets: true, ribs: true, r: 1.5 }]] },
+  'Bostock Library': { eave: 15, style: 'big', face: (F) => (F.L > 45 || F.nz < -0.5 || F.nx > 0.5 ? 'glazed' : 'big'), blocks: [[176, 73, 206, 110, 18.5]], towers: [[171.7, 108.4, 179.2, 116.4, 19.5, { turrets: true, r: 1.2 }]] },
   'Westbrook Building': { eave: 12, style: 'big', wings: [[39, -15.5, 73, 0, 'x']] },
   'Thomas A. Langford Building': { eave: 10, style: 'big' },
   'Von Der Heyden Pavilion': { eave: 5.5, style: 'glass' },
@@ -131,8 +135,14 @@ const SPEC = {
   'Hudson Hall': { eave: 11, style: 'brick' },
   'Oit/Telecommunications Building': { eave: 8, style: 'brick' },
   'Bryan Center Parking Garage': { eave: 10, style: 'concrete' },
-  'Rubenstein Hall': { eave: 11, style: 'brick' },
-  'Card Gymnasium': { eave: 8.5, style: 'big', pitch: 0.62, wings: [[-501.2, 135.5, -471.4, 177.4, 'z']] },
+  'Rubenstein Hall': { eave: 11, style: 'tan' },
+  // no photographs of these to go by: footprints from the map, heights by the number of floors
+  'Sanford School of Public Policy': { eave: 11, style: 'tan' }, 'Teer Engineering Building': { eave: 11.6, style: 'brick' },
+  'Keohane 4A': { eave: 13.8, wings: [[-227.6, 324.6, -206.8, 338.3, 'x'], [-219.8, 338, -206.6, 380.1, 'z']] },
+  'Keohane 4B': { eave: 13.8, wings: [[-206.6, 324.9, -124.4, 337.7, 'x'], [-195.2, 317.4, -181.2, 341, 'z']] },
+  'Keohane 4D': { eave: 13.8, wings: [[-114, 339, -100.7, 400, 'z'], [-116.2, 400, -97.6, 417.4, 'x']] },
+  'Keohane 4E': { eave: 13.8, wings: [[-199.6, 389.9, -142.8, 404.4, 'x'], [-156.3, 382, -126.2, 397.4, 'x']] },
+  'Card Gymnasium': { eave: 8.5, style: 'big', plain: true, face: (F) => (F.L > 12 ? 'gymhall' : 'big'), pitch: 0.62, wings: [[-501.2, 135.5, -471.4, 177.4, 'z']] },
   'Krzyzewski Center': { eave: 10, style: 'glass', blocks: [[-528, -8, -482, 22, 13.5]] },
   'Schwartz-Butters Athletic Center': { eave: 9, style: 'big', towers: [[-460, 42.2, -440, 59.8, 19, {}]] },
   'Sheffield Tennis Center': { eave: 9, style: 'concrete' },
@@ -147,12 +157,12 @@ const DOORS = [
   [-60, 214.3], [-228.5, 159], [-165.4, 160], [-122.8, 157.3], [-299.5, 170], [-289, 198], [-270, 215], [-268, 164.5],
   [-268, 204.5], [-250.6, 172], [-41.5, 235], [-262, 270.7], [-131, 270.3], [-105, 317.6],
   [-28.7, 87], [-39, 91.6], [60.5, 157], [36.2, 108], [46.4, 160.3], [92, 161.6], [118, 155.1], [102, 161.6], [202.2, 159.1], [178, 164.9], [222, 165.2],
-  [44, 214.1], [39.3, 240], [112, 214.7], [134.6, 209.9], [196, 211.3], [220, 203.8], [32.6, 79], [48, 93.4], [191.6, 116.6], [145.8, 88], [-60, 72.4],
+  [44, 214.1], [39.3, 240], [39.3, 265.85], [112, 214.7], [134.6, 209.9], [196, 211.3], [220, 203.8], [32.6, 79], [48, 93.4], [191.6, 116.6], [145.8, 88], [-60, 72.4], [-211.9, 324.5], [-219.9, 362],
 ];
 
 export const nearDoor = (x, z, r) => [...DOORS, ...CRAVEN_DOORS, [-71.7, 157], [-56.2, 154], [-47.7, 155], [-41.2, 138.5], [-198.9, 210.4], [-223.5, 210.4], [-241.8, CROWELL_DOOR], [LINK.x, LINK.z0]].some(([a, b]) => Math.hypot(a - x, b - z) < r) || Math.hypot(x - 244, z - 184.8) < 5;
 // Entrances with a projecting porch or a loggia, and faces modelled by hand (matched by a point on them)
-const PORCHES = [[196, 211.4], [112, 214.8]];
+const PORCHES = [[196, 211.4]];
 const near = (F, x, z, e = 0.8) => { const u = (x - F.x) * F.rx + (z - F.z) * F.rz; return Math.abs((x - F.x) * F.nx + (z - F.z) * F.nz) < e && u > 0 && u < F.L; };
 const FACES = [[[202.2, 159.1], oldChemFront], [[244, 184.8], davisonFront], [[29.3, 89.7], grayBay], [[-241.8, 201], crowellEast], [[-238.4, 212.2], linkFront]];
 
@@ -169,16 +179,17 @@ const USE = {
   'Bryan Center': ['union', { halls: [[-140, -92, -118, -62, 'theatre', 0, 2]] }], 'Duke Student Health Center': ['clinic', { name: 'Student Health and Wellness Center' }],
   'Wilkinson Building': ['science'], 'Fitzpatrick Center': ['science'], 'Hudson Hall': ['science'], 'Oit/Telecommunications Building': ['office', { name: 'Telecommunications Building' }],
   'Bryan Center Parking Garage': ['garage'], 'Card Gymnasium': ['gym', { halls: [[-501, 137, -472, 176, 'court', 0, 2]] }],
+  'Sanford School of Public Policy': ['academic'], 'Teer Engineering Building': ['science'], 'Keohane 4A': ['dorm', { name: 'Keohane Quad 4A' }], 'Keohane 4B': ['dorm', { name: 'Keohane Quad 4B' }], 'Keohane 4D': ['dorm', { name: 'Keohane Quad 4D' }], 'Keohane 4E': ['dorm', { name: 'Keohane Quad 4E' }],
   'Krzyzewski Center': ['team', { halls: [[-527, -8, -483, 21, 'court', 0, 9]] }], 'Schwartz-Butters Athletic Center': ['team'],
   'Sheffield Tennis Center': ['sports', { Y: [0.12, 8.65], halls: [[-490, 289, -394, 387, 'tennis', 0, 9]] }], 'Intramural Building': ['sports', { Y: [0.12, 7.65], halls: [[-512, 289, -485, 345, 'court', 0, 9]] }],
 };
 const SKIP = new Set(['craven', 'Cameron Indoor Stadium', 'Wilson Recreation Center']), solo = (n) => SKIP.has(n) || n.includes('West Union');
 const wayPts = () => { const P = []; for (const [, p] of data.ways) for (let i = 0; i < p.length - 1; i++) { const [a, b] = [p[i], p[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let k = 0; k < L; k += 3) P.push([a[0] + (b[0] - a[0]) * k / L, a[1] + (b[1] - a[1]) * k / L]); } return P; };
 // how far one can walk: a little beyond the outermost buildings
-export const LIMITS = [[-592, -194, 282, 322], [-592, 322, -384, 394]];
-const inLimits = (x, z, e) => LIMITS.some((r) => x > r[0] + e && x < r[2] - e && z > r[1] + e && z < r[3] - (r[3] === 322 && x < -384 ? 0 : e));
+export const LIMITS = [[-592, -194, 282, 322], [-592, 322, -384, 394], [-262, 322, -78, 428]];
+const inLimits = (x, z, e) => LIMITS.some((r) => x > r[0] + e && x < r[2] - e && z > r[1] + (r[1] === 322 ? 0 : e) && z < r[3] - (r[3] === 322 && (x < -384 || (x > -260 && x < -80)) ? 0 : e));
 function prepare() {
-  const out = [], P = wayPts(), taken = [[244, 184.8], [-241.8, CROWELL_DOOR]], blocked = (b, x, z) => data.buildings.some((o) => o !== b && inB(o, x, z)) || inB(b, x, z);
+  const out = [], P = wayPts(), taken = [[244, 184.8], [-108.555, 10.95], [-241.8, CROWELL_DOOR]], blocked = (b, x, z) => data.buildings.some((o) => o !== b && inB(o, x, z)) || inB(b, x, z);
   for (const b of data.buildings) {
     b.inside = []; if (solo(b.name)) continue;
     const sp = SPEC[b.name] || {}, style = sp.style || 'house', gothic = ['house', 'big', 'hall'].includes(style), eave = sp.eave ?? 10.5, quads = /^res[12]$/.test(b.name), [kind, o = {}] = USE[b.name] || ['dorm', {}];
@@ -188,7 +199,7 @@ function prepare() {
     for (const base of bases) {
       const other = quads ? (x, z) => (onTerrace(x, z) ? UP : 0) !== base : null;
       if (quads && !F.some((f) => { const p = f.at(f.L / 2, 0, -1); return !other(p[0], p[2]); })) continue;
-      const doors = [], add = (f, u, x, z) => { const p = f.at(u, 0, 0), special = Math.hypot(x - 244, z - 184.8) < 1 ? [2.4, 3.1] : Math.hypot(x + 241.8, z - CROWELL_DOOR) < 1 ? [1.5, 2.45] : PORCHES.some((q) => Math.hypot(q[0] - x, q[1] - z) < 1) ? [1.8, 2.9] : style === 'hall' ? [2.2, 3.1] : gothic ? [1.9, 3] : [2, 2.5]; const d = { x: p[0], z: p[2], nx: f.nx, nz: f.nz, w: special[0], h: special[1], arch: gothic, y: base, style, out: x === 244 ? 0.5 : 0 }; doors.push(d); out.push(d); };
+      const doors = [], add = (f, u, x, z) => { const p = f.at(u, 0, 0), special = Math.hypot(x - 244, z - 184.8) < 1 ? [2.4, 3.1] : Math.hypot(x + 241.8, z - CROWELL_DOOR) < 1 ? [1.5, 2.45] : Math.abs(x + 108.555) < 0.1 && Math.abs(z - 10.95) < 0.1 ? [1.5, 2.5] : PORCHES.some((q) => Math.hypot(q[0] - x, q[1] - z) < 1) ? [1.8, 2.9] : style === 'hall' ? [2.2, 3.1] : gothic ? [1.9, 3] : [2, 2.5]; const d = { x: p[0], z: p[2], nx: f.nx, nz: f.nz, w: special[0], h: special[1], arch: gothic, y: base, style, out: x === 244 ? 0.5 : 0 }; doors.push(d); out.push(d); };
       for (const f of F) for (const [x, z] of [...DOORS, ...taken]) { const u = (x - f.x) * f.rx + (z - f.z) * f.rz, w = (x - f.x) * f.nx + (z - f.z) * f.nz, p = f.at(u, 0, -1); if (Math.abs(w) < 0.7 && u > 1.8 && u < f.L - 1.8 && !other?.(p[0], p[2])) add(f, u, x, z); }
       // buildings whose real entrances were not recorded get theirs where a path comes nearest
       const size = b.pts.reduce((s, a, i) => { const q = b.pts[(i + 1) % b.pts.length]; return s + a[0] * q[1] - q[0] * a[1]; }, 0) / 2, want = quads ? 1 : Math.abs(size) > 3000 ? 3 : Math.abs(size) > 900 ? 2 : 1;
@@ -233,7 +244,7 @@ export function frontDoor(B, F, d) {
     for (const [K, k] of [[frame([0, 0.03], [w, 0.03]), 1], [frame([w, -0.03], [0, -0.03]), -1]]) {
       const x = (v) => (k > 0 ? v : w - v);
       if (d.arch) {
-        const pts = [[0, 0], [w, 0], ...half.map(([p, y]) => [Math.min(w, W - p), y]).reverse()], P = k > 0 ? pts : pts.reverse(); L.poly(G.oak(), P.map(([p, y]) => K.at(x(p), y, 0)), P.map(([p, y]) => [p / w, y / h]));
+        const pts = d.flat ? [[0, 0], [w, 0], [w, h], [0, h]] : [[0, 0], [w, 0], ...half.map(([p, y]) => [Math.min(w, W - p), y]).reverse()], P = k > 0 ? pts : pts.reverse(); L.poly(G.oak(), P.map(([p, y]) => K.at(x(p), y, 0)), P.map(([p, y]) => [p / w, y / h]));
         for (const y of [0.4, 1.15, 1.9]) K.box(L, G.iron(), Math.min(x(0.02), x(w - 0.08)), Math.max(x(0.02), x(w - 0.08)), y, y + 0.06, 0, 0.03);
         K.box(L, G.iron(), Math.min(x(w - 0.16), x(w - 0.08)), Math.max(x(w - 0.16), x(w - 0.08)), 0.95, 1.2, 0, 0.07);
       } else {
@@ -257,12 +268,38 @@ export function buildCampus(B) {
   chapel(B, T);
   buildWestUnion(B, T);
   bryanFront(B, T);
+  extras(B, T);
   grounds(B, T);
   lifted(B, T, UP, () => { buildCameron(B, T, UP); buildWilson(B, T, UP); wilsonGrounds(B, T); buildKville(B, T, UP, surface('asphalt', { color: new THREE.Color(2.3, 2.3, 2.35), snow: 0.18, sparkle: 0.2 })); });
   for (const o of B._lift) o.position.y += UP;
   buildCircle(B, T, paved);
   T.emit(B);
   return T;
+}
+
+// The walk-in version of a building that is drawn by hand: walls that stop Fergs along `pts`, doors that open, rooms
+// inside. o: {name, kind, pts, h (height of the walls), low (how far down they go), Y, halls, posts, doors: [{x, z, nx, nz, w, h, arch}]}
+export function hollow(B, T, o) {
+  const dy = T.dy || 0, H = o.h, doors = (o.doors || []).map((d) => ({ ...d, y: (d.y || 0) + dy }));
+  if (o.pts.reduce((s, a, i) => { const b = o.pts[(i + 1) % o.pts.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0) > 0) o.pts.reverse(); // walls look outwards
+  o.pts.forEach((a, i) => {
+    const F = frame(a, o.pts[(i + 1) % o.pts.length], o.base || 0), D = (o.doors || []).filter((d) => near(F, d.x, d.z, 0.3)).map((d) => ({ ...d, u: (d.x - F.x) * F.rx + (d.z - F.z) * F.rz })).sort((p, q) => p.u - q.u);
+    wallStrip(B, F, 0, F.L, o.low || 0, H, D); for (const d of D) if (!d.bare) frontDoor(B, d.out ? shifted(F, d.out) : F, d);
+  });
+  T.entries.push(...doors);
+  return new Interior({ name: o.name, pts: o.pts, holes: o.holes || [], doors, kind: o.kind, posts: o.posts || [], skip: o.skip || null, wins: o.wins || [], halls: (o.halls || []).map(([a, c, d, e, k, floor, tall, below]) => ({ r: [a, c, d, e], kind: k, floor, tall, below })), Y: o.Y.map((y) => y + dy) });
+}
+const shifted = (F, w) => Object.assign(Object.create(Object.getPrototypeOf(F)), F, { x: F.x + F.nx * w, z: F.z + F.nz * w });
+// the stretches of a wall that are really outside, given the outline of everything that is open behind it; and a wall with its doors left out
+export function outside(F, pts) {
+  const O = []; let u0 = null; const n = Math.ceil(F.L / 0.1);
+  for (let i = 0; i <= n; i++) { const p = F.at((i + 0.5) / n * F.L, 0, 0.15), out = i < n && !inB({ pts, holes: [] }, p[0], p[2]); if (out && u0 === null) u0 = i / n * F.L; if (!out && u0 !== null) { O.push([u0, i / n * F.L]); u0 = null; } }
+  return O;
+}
+export function cutWall(T, F, m, u0, u1, y0, y1) {
+  const D = T.entries.filter((d) => near(F, d.x, d.z, 0.65)).map((d) => ({ ...d, u: (d.x - F.x) * F.rx + (d.z - F.z) * F.rz })).filter((d) => d.u > u0 && d.u < u1).sort((p, q) => p.u - q.u);
+  let u = u0; for (const d of D) { F.quad(T, m, u, d.u - d.w / 2, y0, y1); F.quad(T, m, d.u - d.w / 2, d.u + d.w / 2, d.h, y1); if (y0 < 0) F.quad(T, m, d.u - d.w / 2, d.u + d.w / 2, y0, 0); u = d.u + d.w / 2; }
+  F.quad(T, m, u, u1, y0, y1); return D.map((d) => [d.u - d.w / 2, d.u + d.w / 2]);
 }
 
 // run a builder written for level ground, then raise everything it made
@@ -277,7 +314,7 @@ function lifted(B, T, dy, fn) {
 function building(B, T, b, sp) {
   const eave = sp.eave ?? 10.5, style = sp.style || 'house', mine = (r) => !/^res[12]$/.test(b.name) || inB(b, (r[0] + r[2]) / 2, (r[1] + r[3]) / 2) || (r[1] === 179.6 && b.name === 'res1');
   const wings = (sp.wings || []).filter(mine), towers = (sp.towers || []).filter(mine);
-  const wallM = style === 'brick' ? G.brick() : style === 'concrete' ? G.concrete() : G.stone(), t = G.trim();
+  const wallM = style === 'tan' ? G.tan() : style === 'brick' ? G.brick() : style === 'concrete' ? G.concrete() : G.stone(), t = G.trim();
   const gothic = style === 'house' || style === 'big' || style === 'hall';
   const quads = /^res[12]$/.test(b.name), whole = b.pts.reduce((a, p) => a + p[0], 0) / b.pts.length < -222;
   const baseAt = (x, z) => ((quads ? onTerrace(x, z) : whole) ? UP : 0);
@@ -320,7 +357,9 @@ function building(B, T, b, sp) {
       }
     } else { F.box(T, style === 'glass' ? G.lead() : t, 0, L, eave - 0.1, eave + 0.7, -0.4, 0.25, true); }
     const own = FACES.find(([q]) => near(F, q[0], q[1], 0.3));
-    if (own) own[1](T, F, eave); else windows(T, F, b, sp, sp.face ? sp.face(F) : style, eave);
+    const fr = FRONTS.find(([q]) => near(F, q[0], q[1], 0.3)); if (fr) { if (!fr[2]) for (const { x, z } of holes) doorway(T, F, (x - F.x) * F.rx + (z - F.z) * F.rz); fr[1](T, F, eave); }
+    if (fr && !fr[2]) continue;
+    if (own) own[1](T, F, eave); else windows(T, F, b, sp, sp.face ? sp.face(F) : style, eave, fr?.[2]);
   }
   for (const h of b.inside) h.wins = T.wins;
   T.wins = null;
@@ -335,7 +374,7 @@ function building(B, T, b, sp) {
     const R = gable(T, w, top, { dir: w[4], rnd, pitch: sp.pitch ?? 1.05, attic: w[0] !== -244 });
     // stone wall-dormers and chimneys wherever the long side is an outside wall
     for (const F of [R.S, R.N]) {
-      const n = w[0] === -244 ? 0 : Math.floor(R.len / 7.2); // the link has its own gable
+      const n = w[0] === -244 || sp.plain ? 0 : Math.floor(R.len / 7.2); // the link has its own gable
       for (let k = 0; k < n; k++) {
         const u = ((k + 0.5) / n) * R.len;
         const clear = [-1.8, 0, 1.8].every((d) => { const q = F.at(u + d, 0, 1.2), p = F.at(u + d, 0, -1); return !inB(b, q[0], q[2]) && inB(b, p[0], p[2]) && ![...wings, ...towers].some((v) => v !== w && inR(v, p[0], p[2])); });
@@ -356,9 +395,10 @@ function building(B, T, b, sp) {
   }
 }
 
-function windows(T, F, b, sp, style, eave) {
+function windows(T, F, b, sp, style, eave, bare) {
   const L = F.L;
   if (L < 2.3) return;
+  const clear = (u) => { const p = F.at(u); return bare?.some(([x, z, r]) => Math.hypot(p[0] - x, p[2] - z) < r); };
   const onDoor = (u, r = 2.6) => T.entries.some(({ x, z }) => { const p = F.at(u, 0, 0); return Math.hypot(p[0] - x, p[2] - z) < r; });
   if (style === 'house' || style === 'big') {
     const bayW = style === 'house' ? 3.9 : 4.4, n = Math.max(1, Math.round(L / bayW)), p = L / n;
@@ -372,7 +412,7 @@ function windows(T, F, b, sp, style, eave) {
     for (let i = 0; i < n; i++) {
       const u = (i + 0.5) * p;
       for (let f = 0; f < st; f++) {
-        const y = 1.15 + f * 3.4;
+        const y = 1.15 + f * 3.4; if (clear(u)) continue;
         if (f === 0 && onDoor(u)) continue;
         if (front && n === 3 && i !== 1) { mullioned(T, F, u, y, 0.75, 1.6, 1, glass, { hood: f === 0 }); continue; }
         if (front && style === 'house' && i === (n >> 1) && f === 1) { oriel(T, F, u, y - 0.25, Math.min(3, p * 0.75), 3.4 + 1.9, glass); continue; }
@@ -388,10 +428,13 @@ function windows(T, F, b, sp, style, eave) {
         }
         if (w + 0.9 > p) { const v = Math.max(0.6, p - 1.2); mullioned(T, F, u, y, v, 1.7, Math.max(1, Math.round(v / 0.7)), glass); } else mullioned(T, F, u, y, w, 1.75, lights, glass, { hood: style === 'big' && f === st - 1, cusp: style === 'big' });
       }
-      if (style === 'big' && i > 0 && L > 14 && !onDoor(i * p)) buttress(T, F, i * p, eave, { d: 0.7, w: 0.7 });
+      if (style === 'big' && i > 0 && L > 14 && !onDoor(i * p) && !clear(i * p)) buttress(T, F, i * p, eave, { d: 0.7, w: 0.7 });
     }
     // lead downpipes with hopper heads
     if (L > 12) for (const u of [p * 0.06 + 0.3, L - p * 0.06 - 0.3]) { F.box(T, G.lead(), u - 0.06, u + 0.06, 0.2, eave - 0.9, 0, 0.13); F.box(T, G.lead(), u - 0.2, u + 0.2, eave - 0.9, eave - 0.4, 0, 0.28); }
+  } else if (style === 'gymhall') { for (const d of T.entries) if (near(F, d.x, d.z, 0.5)) doorway(T, F, (d.x - F.x) * F.rx + (d.z - F.z) * F.rz); gymHall(T, F, eave);
+  } else if (style === 'glazed') { for (const d of T.entries) if (near(F, d.x, d.z, 0.5)) doorway(T, F, (d.x - F.x) * F.rx + (d.z - F.z) * F.rz); glazed(T, F, eave, (u) => onDoor(u, 3.2));
+  } else if (style === 'tan') { tan(T, F, eave, (u) => onDoor(u, 2.9));
   } else if (style === 'hall') {
     // great hall / reading room: small windows below, tall traceried ones above, buttresses between
     const n = L > 6 && L < 9.5 ? 1 : Math.max(1, Math.round(L / 5)), p = L / n;                  // one great window in a gabled end
@@ -410,7 +453,9 @@ function windows(T, F, b, sp, style, eave) {
     for (let y = 3; y < eave - 1; y += 3) F.box(T, G.iron(), 0, L, y, y + 0.12, 0, 0.14);
   } else {
     const n = Math.max(1, Math.round(L / 3.6)), p = L / n;
-    for (let y = 1.2; y < eave - 1.8; y += 3.7) for (let i = 0; i < n; i++) { if (y < 3 && onDoor((i + 0.5) * p, 1.1 + p * 0.3)) continue; F.quad(T, glassMat('sheet', '#ffe6bc', rnd() < 0.3), (i + 0.2) * p, (i + 0.8) * p, y, y + 1.9, 0.03); seen(T, F, (i + 0.5) * p, y, p * 0.6, 1.9, 2); }
+    for (let y = 1.2; y < eave - 1.8; y += 3.7) for (let i = 0; i < n; i++) { if (y < 3 && onDoor((i + 0.5) * p, 1.1 + p * 0.3)) continue; F.quad(T, glassMat('sheet', '#ffe6bc', rnd() < 0.3), (i + 0.2) * p, (i + 0.8) * p, y, y + 1.9, 0.03); seen(T, F, (i + 0.5) * p, y, p * 0.6, 1.9, 2);
+      if (style === 'brick') { const [a, c] = [(i + 0.2) * p, (i + 0.8) * p], t = G.trim(), ir = G.iron(); F.box(T, t, a - 0.12, c + 0.12, y - 0.2, y, 0, 0.14); F.box(T, t, a - 0.12, c + 0.12, y + 1.9, y + 2.16, 0, 0.07); for (const q of [a, (a + c) / 2, c]) F.box(T, ir, q - 0.04, q + 0.04, y, y + 1.9, 0, 0.07); F.box(T, ir, a, c, y + 1.25, y + 1.31, 0, 0.06); } }
+    if (style === 'brick') { const t = G.trim(); for (let i = 0; i < n; i++) if (!onDoor((i + 0.5) * p, 1.2 + p / 2)) { F.box(T, t, i * p, (i + 1) * p, 0, 0.8, 0, 0.1); } for (let y = 4.3; y < eave - 1; y += 3.7) F.box(T, t, 0, L, y, y + 0.14, 0, 0.06); for (let i = 0; i <= n; i += 2) { const u = Math.min(L - 0.3, Math.max(0.3, i * p)); if (!onDoor(u, 1.6)) F.box(T, G.brick(), u - 0.3, u + 0.3, 0.8, eave - 0.1, 0, 0.16); } }
     if (style === 'concrete') for (let i = 0; i <= n; i++) F.box(T, G.concrete(), i * p - 0.2, i * p + 0.2, onDoor(i * p, 1.3) ? 3 : 0, eave, 0, 0.5);
   }
 }
@@ -499,7 +544,7 @@ function grayBay(T, F, eave) {
 // The Bryan Center's plaza entrance: a glazed front under a deep canopy, rows of roof lights behind
 function bryanFront(B, T) {
   const x0 = -112.58, x1 = -104.53, F = frame([x0, 10.95], [x1, 10.95]), L = F.L, warm = glassMat('sheet', '#ffdca0', true), ir = G.iron(), c = G.concrete();
-  for (let i = 0; i < 5; i++) for (const [y0, y1] of [[0.1, 2.6], [2.8, 5.2], [5.4, 7.6]]) F.quad(T, warm, i * L / 5 + 0.08, (i + 1) * L / 5 - 0.08, y0, y1, 0.04);
+  for (let i = 0; i < 5; i++) for (const [y0, y1] of [[0.1, 2.6], [2.8, 5.2], [5.4, 7.6]]) if (i !== 2 || y0 > 1) F.quad(T, warm, i * L / 5 + 0.08, (i + 1) * L / 5 - 0.08, y0, y1, 0.04);
   for (let i = 0; i <= 5; i++) F.box(T, ir, i * L / 5 - 0.07, i * L / 5 + 0.07, 0, 7.8, 0, 0.2);
   for (const y of [2.6, 5.2, 7.6]) F.box(T, ir, 0, L, y, y + 0.2, 0, 0.2);
   F.box(T, c, -0.6, L + 0.6, 3.6, 4.1, 0.1, 7, true); F.box(T, glassMat('sheet', '#ffe8c0', true), 0.6, L - 0.6, 3.5, 3.58, 1, 6.2, true);
@@ -689,12 +734,13 @@ function crowellClockTower(B, T) {
 export const TERRACE = [-21.8, 45, 22.3, 97], TY = 0.9; // raised lawn in front, reached by broad steps
 function chapel(B, T) {
   const s = G.stone(), t = G.trim(), st = () => pickGlass('stained'), cx = 0.55;
-  const slab = (pts, y0, y1, m = s) => pts.forEach((a, i) => { const F = frame(a, pts[(i + 1) % pts.length]); F.quad(T, m, 0, F.L, y0, y1); });
-  const rect = (x0, z0, x1, z1) => [[x0, z1], [x1, z1], [x1, z0], [x0, z0]];
   // nave: tall single-tier windows between deep buttresses, a low aisle passage at their feet
   const nz0 = -4, nz1 = 34, naveH = 20, aisle = 5.2, hw = 7.6, aw = 9.8;
-  slab(rect(cx - aw, nz0, cx + aw, nz1), 0, aisle); B.block(cx - aw, 0, nz0, cx + aw, aisle, nz1, true, 'stone');
-  slab(rect(cx - hw, -37, cx + hw, nz1 + 1), aisle - 0.5, naveH);
+  // only the outer faces: whatever lies between the parts is open inside (chapel.js)
+  const faces = (list) => list.forEach(([a, b, y0, y1]) => { const F = frame(a, b); F.quad(T, s, 0, F.L, y0, y1); });
+  faces([[[cx + aw, nz1], [cx + aw, nz0], 0, aisle], [[cx - aw, nz0], [cx - aw, nz1], 0, aisle], [[cx - aw, nz1], [cx - 3.4, nz1], 0, aisle], [[cx + 3.4, nz1], [cx + aw, nz1], 0, aisle]]);
+  faces([[[cx + hw, nz1 + 1], [cx + hw, -37], aisle - 0.5, naveH], [[cx - hw, -37], [cx - hw, nz1 + 1], aisle - 0.5, naveH], [[cx - hw, nz1 + 1], [cx - 3.5, nz1 + 1], aisle - 0.5, naveH], [[cx + 3.5, nz1 + 1], [cx + hw, nz1 + 1], aisle - 0.5, naveH]]);
+  chapelSolids(B, TY); T.house = new Chapel(TY, { x: cx, y: TY, z: 46.2, nx: 0, nz: 1, w: 3.5, h: 3.5 });
   gable(T, [cx - hw, -37, cx + hw, 36, 'z'], naveH, { dir: 'z', pitch: 0.85, attic: false, ends: [true, false] });
   for (const q of [-1, 1]) {
     const F = q > 0 ? frame([cx + aw, nz1], [cx + aw, nz0]) : frame([cx - aw, nz0], [cx - aw, nz1]), up = q > 0 ? frame([cx + hw, nz1], [cx + hw, nz0]) : frame([cx - hw, nz0], [cx - hw, nz1]);
@@ -719,20 +765,20 @@ function chapel(B, T) {
     }
   }
   // transepts with great end windows, choir with flanking chapels
-  slab(rect(-18.6, -18, 19.8, -4.6), 0, naveH); B.block(-18.6, 0, -18, 19.8, naveH, -4.6, true, 'stone');
+  faces([[[-18.6, -18], [-18.6, -4.6], 0, naveH], [[19.8, -4.6], [19.8, -18], 0, naveH], [[-18.6, -4.6], [cx - hw, -4.6], 0, naveH], [[cx + hw, -4.6], [19.8, -4.6], 0, naveH], [[19.8, -18], [cx + hw, -18], 0, naveH], [[cx - hw, -18], [-18.6, -18], 0, naveH]]);
   gable(T, [-18.6, -18, 19.8, -4.6], naveH, { dir: 'x', pitch: 0.85, attic: false });
   for (const F of [frame([-18.6, -18], [-18.6, -4.6]), frame([19.8, -4.6], [19.8, -18])]) {
     traceried(T, F, F.L / 2, 6.8, 6.4, 13.2, 6, st); doorway(T, F, F.L / 2, { w: 2.2, h: 3.8 });
     for (const u of [0.2, F.L - 0.2]) { buttress(T, F, u, naveH, { w: 1.6, d: 1.9 }); const b = F.at(u, 0, 0.3); octagon(T, s, b[0], b[2], 0.95, 0, naveH + 2.5); pinnacle(T, b[0], b[2], 0.85, naveH + 2.5, 5); }
   }
   for (const [a, b] of [[[-18.6, -4.6], [-9.4, -4.6]], [[10.5, -4.6], [19.8, -4.6]]]) { const F = frame(a, b); traceried(T, F, F.L / 2, 7.6, 3.6, 10.4, 4, st); }
-  slab(rect(-17, -34, 18.6, -18), 0, 10.5); B.block(-17, 0, -34, 18.6, 10.5, -18, true, 'stone');
-  T.poly(G.lead(), [[-17, 10.5, -18], [18.6, 10.5, -18], [18.6, 10.5, -34], [-17, 10.5, -34]]);
+  faces([[[18.6, -34], [cx + hw, -34], 0, 10.5], [[cx - hw, -34], [-17, -34], 0, 10.5], [[-17, -34], [-17, -18], 0, 10.5], [[18.6, -18], [18.6, -34], 0, 10.5]]);
+  for (const [a, b] of [[-17, cx - hw], [cx + hw, 18.6]]) T.poly(G.lead(), [[a, 10.5, -18], [b, 10.5, -18], [b, 10.5, -34], [a, 10.5, -34]]);
   for (const [a, b, n] of [[[18.6, -34], [-17, -34], 6], [[-17, -34], [-17, -18], 3], [[18.6, -18], [18.6, -34], 3]]) {
-    const F = frame(a, b); crenels(T, F, 0, F.L, 10.5, { h: 0.5 });
-    for (let i = 0; i < n; i++) { const u = (i + 0.5) * F.L / n; if (n === 6 && (i === 2 || i === 3)) continue; traceried(T, F, u, 3, 2.7, 6.2, 3, st); if (i) { buttress(T, F, i * F.L / n, 10.5, { d: 1.3 }); const c = F.at(i * F.L / n, 0, 0.4); pinnacle(T, c[0], c[2], 0.35, 11, 3.2); } }
+    const F = frame(a, b), mid = (u) => n === 6 && Math.abs(F.at(u)[0] - cx) < hw + 0.8; if (n === 6) { crenels(T, F, 0, 18.05 - hw, 10.5, { h: 0.5 }); crenels(T, F, 18.05 + hw, F.L, 10.5, { h: 0.5 }); } else crenels(T, F, 0, F.L, 10.5, { h: 0.5 });
+    for (let i = 0; i < n; i++) { const u = (i + 0.5) * F.L / n; if (mid(u)) continue; traceried(T, F, u, 3, 2.7, 6.2, 3, st); if (i && !mid(i * F.L / n)) { buttress(T, F, i * F.L / n, 10.5, { d: 1.3 }); const c = F.at(i * F.L / n, 0, 0.4); pinnacle(T, c[0], c[2], 0.35, 11, 3.2); } }
   }
-  slab(rect(cx - hw, -39.5, cx + hw, -34), 0, naveH); B.block(cx - hw, 0, -39.5, cx + hw, naveH, -34, true, 'stone');
+  faces([[[cx + hw, -39.5], [cx - hw, -39.5], 0, naveH], [[cx + hw, -34], [cx + hw, -39.5], 0, naveH], [[cx - hw, -39.5], [cx - hw, -34], 0, naveH]]);
   T.poly(G.lead(), [[cx - hw, naveH, -37], [cx + hw, naveH, -37], [cx + hw, naveH, -39.5], [cx - hw, naveH, -39.5]]);
   const E = frame([cx + hw, -39.5], [cx - hw, -39.5]); traceried(T, E, hw, 6, 7.4, 13, 7, st); crenels(T, E, 0, hw * 2, naveH, { h: 0.6 });
   for (const q of [-1, 1]) {
@@ -744,7 +790,6 @@ function chapel(B, T) {
   // ------------------------------ the tower: clasping buttresses stepping in as they rise, Duke
   // stone to the top with limestone ribs and tracery on the belfry from 42 m, parapet at 56 m, pinnacle tips at 64 m
   const r = 5.8, z0 = 34.6, z1 = 46.2, zc = (z0 + z1) / 2, B0 = 42, top = 56;
-  B.block(cx - r, 0, z0, cx + r, top, z1, true, 'stone');
   const STAGE = [[0, 17, 3.0, 2.3], [17, 23.5, 2.4, 1.9], [23.5, 31, 1.9, 1.5], [31, 37.5, 1.4, 1.1], [37.5, B0, 0.9, 0.7]]; // y0, y1, sideways, forward
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     for (const [a, b, ex, ez] of STAGE) {
@@ -767,7 +812,7 @@ function chapel(B, T) {
   const W = [[[cx - r, z1], [cx + r, z1]], [[cx + r, z1], [cx + r, z0]], [[cx + r, z0], [cx - r, z0]], [[cx - r, z0], [cx - r, z1]]];
   W.forEach(([a, b], i) => {
     const F = frame(a, b), L = F.L, m = L / 2;
-    F.quad(T, s, 0, L, 0, top);
+    if (i === 0) { F.quad(T, s, 0, m - 1.75, 0, top); F.quad(T, s, m + 1.75, L, 0, top); F.quad(T, s, m - 1.75, m + 1.75, TY + 3.5, top); } else F.quad(T, s, 0, L, i === 2 ? 9 : 0, top);
     // pair of lancets above the portal, slits higher up
     for (const q of [-1.65, 1.65]) { traceried(T, F, m + q, 15.6, 1.05, 6.4, 1, st, { thick: 0.28 }); F.quad(T, G.iron(), m + q - 0.1, m + q + 0.1, 28.6, 31, 0.03); F.quad(T, G.iron(), m + q * 0.6 - 0.07, m + q * 0.6 + 0.07, 38, 39.4, 0.03); }
     for (const q of [-3.3, 0, 3.3]) { F.box(T, s, m + q - 0.32, m + q + 0.32, q ? 20 : 23, 36, 0, 0.3); F.box(T, t, m + q - 0.22, m + q + 0.22, 36, top, 0, 0.42); const c = F.at(m + q, 0, 0.35); octagon(T, t, c[0], c[2], 0.26, 35.4, 36.2, 0.32, t); }
@@ -794,14 +839,13 @@ function chapel(B, T) {
   for (let k = 0; k < 5; k++) archBand(T, F, t, u, 0, 3.8 + k * 0.26, 7.4 + k * 0.26, 0.16, 0, 0.3 + k * 0.32);
   archBand(T, F, t, u, 0, 5, 8.6, 0.22, 1.5, 1.82);
   { const P = archPts(5.7, 9.05, 7); for (const [a, y] of P) F.box(T, t, u + a - 0.13, u + a + 0.13, y - 0.13, y + 0.13, 1.6, 1.95); }   // crockets round the arch
-  archFill(T, F, t, u, 0, 3.8, 7.4, 0.04);
+  archFill(T, F, t, u, 3.5, 3.8, 3.9, 0.04); for (const q of [-1, 1]) F.quad(T, t, u + Math.min(q * 1.75, q * 1.9), u + Math.max(q * 1.75, q * 1.9), 0, 3.5, 0.04);
+  frontDoor(B, F, { ...T.house.doors[0], u, arch: true, flat: true });
   for (const q of [-1, 1]) {
-    F.quad(T, G.oak(), u + (q < 0 ? -1.75 : 0.15), u + (q < 0 ? -0.15 : 1.75), 0, 3.5, 0.08);
-    for (const y of [0.6, 1.75, 2.9]) F.box(T, G.iron(), u + (q < 0 ? -1.75 : 0.15), u + (q < 0 ? -0.15 : 1.75), y, y + 0.08, 0.08, 0.12);
     traceried(T, F, u + q * 0.92, 3.95, 1.4, 1.6, 2, st, { thick: 0.12, w: 0.05 });
     const l = F.at(u + q * 4.4, 0, 2.6); T.box(G.lantern(), l[0] - 0.2, 4.0, l[2] - 0.2, l[0] + 0.2, 4.6, l[2] + 0.2); T.box(G.iron(), l[0] - 0.26, 4.6, l[2] - 0.26, l[0] + 0.26, 4.75, l[2] + 0.26); T.box(G.iron(), l[0] - 0.23, 3.92, l[2] - 0.23, l[0] + 0.23, 4.0, l[2] + 0.23); // amber lanterns
   }
-  F.box(T, t, u - 0.15, u + 0.15, 0, 5.4, 0.05, 0.3); F.box(T, t, u - 1.9, u + 1.9, 3.5, 3.8, 0.05, 0.3);
+  F.box(T, t, u - 0.15, u + 0.15, 3.5, 5.4, 0.05, 0.3); F.box(T, t, u - 1.9, u + 1.9, 3.5, 3.8, 0.05, 0.3);
   const figure = (x, y, z) => { octagon(T, t, x, z, 0.2, y - 0.5, y, 0.36, t); octagon(T, t, x, z, 0.29, y, y + 1.2, 0.2, t); octagon(T, t, x, z, 0.14, y + 1.2, y + 1.55, 0.12, t); octagon(T, t, x, z, 0.34, y + 1.85, y + 2.5, 0.34, t); octagon(T, t, x, z, 0.3, y + 2.5, y + 3.3, 0); };
   for (const [q, y] of [[0, 10.6], [-2.3, 9.5], [2.3, 9.5]]) { const p = F.at(u + q, 0, 1.75); figure(p[0], y, p[2]); }
   for (const q of [-1, 1]) { const p = F.at(u + q * 1.5, 0, 0.75); figure(p[0], 5.2, p[2]); const g = F.at(u + q * 3.6, 0, 1.6); octagon(T, t, g[0], g[2], 0.36, 0, 12.4); pinnacle(T, g[0], g[2], 0.34, 12.4, 2.6); }
@@ -875,7 +919,7 @@ function grounds(B, T) {
     for (let i = 0; i < pts.length - 1; i++) {
       const [ax, az] = pts[i], [bx, bz] = pts[i + 1], L = Math.hypot(bx - ax, bz - az); if (L < 0.05) continue;
       const nx = -(bz - az) / L * w / 2, nz = (bx - ax) / L * w / 2;
-      const near = Math.min(ax, bx) < TERRACE[2] + 2 && Math.max(ax, bx) > TERRACE[0] - 2 && Math.min(az, bz) < TERRACE[3] + 2 && Math.max(az, bz) > 40, slope = Math.min(ax, bx) < (az > 60 && az < 92 ? ROAD.ramp[1] : -183) && Math.max(ax, bx) > RAMP[0] - 3, n = near || slope ? Math.ceil(L) : 1;
+      const near = Math.min(ax, bx) < TERRACE[2] + 2 && Math.max(ax, bx) > TERRACE[0] - 2 && Math.min(az, bz) < TERRACE[3] + 2 && Math.max(az, bz) > 40, slope = Math.min(ax, bx) < (az > 60 && az < 92 ? ROAD.ramp[1] : -183) && Math.max(ax, bx) > RAMP[0] - 22, n = near || slope ? Math.ceil(L) : 1;
       for (let k = 0; k < n; k++) {
         const P = (f) => [ax + (bx - ax) * f, az + (bz - az) * f], [px, pz] = P(k / n), [qx, qz] = P((k + 1) / n), mid = rise((px + qx) / 2, (pz + qz) / 2), h = y + mid;
         const lie = (x, z) => { const g = rise(x, z); return y + (Math.abs(g - mid) < 0.4 ? g : mid); }; // follow slopes, but not over a wall
@@ -884,7 +928,7 @@ function grounds(B, T) {
       }
       for (let k = 0; k <= L; k += 0.8) mark(ax + (bx - ax) * k / L, az + (bz - az) * k / L, w / 2 - EDGE, s);
     }
-    for (const [x, z] of pts) { const q = []; for (let k = 0; k < 12; k++) q.push([x + Math.cos(k * Math.PI / 6) * w / 2, y + rise(x, z), z - Math.sin(k * Math.PI / 6) * w / 2]); T.poly(m, q); }
+    for (const [x, z] of pts) { const q = [], c = rise(x, z); for (let k = 0; k < 12; k++) { const a = x + Math.cos(k * Math.PI / 6) * w / 2, b = z - Math.sin(k * Math.PI / 6) * w / 2, g = rise(a, b); q.push([a, y + (Math.abs(g - c) < 0.4 ? g : c), b]); } T.poly(m, q); }
   };
   const axis = (p) => p.every(([x, z]) => Math.abs(x) < 26 && z > 55 && z < 290);
   for (const [c, p] of data.ways) {
