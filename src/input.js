@@ -27,6 +27,7 @@ export const input = {
 
 export function initInput(canvas) {
   window.addEventListener('keydown', (e) => {
+    if (e.target.type === 'range') return; // the arrows move the slider
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
     if (!input.keys.has(e.code)) input.pressed.add(e.code);
     input.keys.add(e.code);

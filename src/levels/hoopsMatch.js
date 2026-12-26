@@ -8,11 +8,28 @@ const CHASE = 4; // Duke Bear's speed after a loose ball
 // Fergs' moves; `poke`: how often he goes for the ball, per second; `grip`: Fergs' chance to steal it; `block`: his chance to
 // block; `bite`: how easily he falls for fakes and moves; `read`, `guess`: seconds and metres he is off on a rebound
 export const LEVELS = {
-  easy: { name: 'Easy', green: 1.4, aim: 0.7, legs: 0.86, lag: 0.24, poke: 0.06, grip: 0.58, block: 0.25, bite: 1.35, read: 0.35, guess: 1.2 },
-  normal: { name: 'Normal', green: 1, aim: 1, legs: 1, lag: 0.12, poke: 0.2, grip: 0.42, block: 0.5, bite: 1, read: 0.12, guess: 0.7 },
-  hard: { name: 'Hard', green: 0.8, aim: 1.14, legs: 1.07, lag: 0.08, poke: 0.4, grip: 0.33, block: 0.62, bite: 0.75, read: 0.07, guess: 0.45 },
-  allstar: { name: 'All-Star', green: 0.62, aim: 1.27, legs: 1.14, lag: 0.05, poke: 0.65, grip: 0.25, block: 0.74, bite: 0.5, read: 0.04, guess: 0.25 },
+  // `gap`: how much room he leaves Fergs; `reject`: Fergs' chance to block him once he is up in the air with him
+  easy: { name: 'Easy', gap: 1.7, reject: 0.72, green: 1.4, aim: 0.7, legs: 0.86, lag: 0.24, poke: 0.06, grip: 0.58, block: 0.25, bite: 1.35, read: 0.35, guess: 1.2 },
+  normal: { name: 'Normal', gap: 1.3, reject: 0.58, green: 1, aim: 1, legs: 1, lag: 0.12, poke: 0.2, grip: 0.42, block: 0.5, bite: 1, read: 0.12, guess: 0.7 },
+  hard: { name: 'Hard', gap: 1.15, reject: 0.48, green: 0.8, aim: 1.14, legs: 1.07, lag: 0.08, poke: 0.4, grip: 0.33, block: 0.62, bite: 0.75, read: 0.07, guess: 0.45 },
+  allstar: { name: 'All-Star', gap: 1.05, reject: 0.4, green: 0.62, aim: 1.27, legs: 1.14, lag: 0.05, poke: 0.65, grip: 0.25, block: 0.74, bite: 0.5, read: 0.04, guess: 0.25 },
 };
+// Each of his skills is rated 0 to 100 and sets these numbers; the four levels are the marks at 30, 50, 70 and 90
+export const SKILLS = {
+  shooting: { name: 'Shooting', sets: ['aim'] }, finishing: { name: 'Finishing at the rim', sets: ['reject'] }, speed: { name: 'Speed', sets: ['legs'] },
+  defence: { name: 'Defence', sets: ['green', 'gap', 'lag', 'bite'] }, stealing: { name: 'Stealing', sets: ['poke', 'grip'] }, blocking: { name: 'Blocking', sets: ['block'] }, rebounding: { name: 'Rebounding', sets: ['read', 'guess'] },
+};
+export const MARK = { easy: 30, normal: 50, hard: 70, allstar: 90 };
+export const rated = (n) => Object.fromEntries(Object.keys(SKILLS).map((k) => [k, n]));
+// the name of a level if all ratings are at its mark, else null
+export const levelOf = (r) => Object.keys(MARK).find((l) => Object.values(r).every((n) => n === MARK[l])) || null;
+export function skilled(r) {
+  const marks = Object.keys(MARK).map((l) => LEVELS[l]), o = { name: LEVELS[levelOf(r)]?.name || 'Custom' };
+  for (const [k, { sets }] of Object.entries(SKILLS)) for (const a of sets) {
+    const x = (r[k] - 30) / 20, i = Math.min(2, Math.max(0, Math.floor(x))); o[a] = Math.max(0, marks[i][a] + (marks[i + 1][a] - marks[i][a]) * (x - i));
+  }
+  return o;
+}
 export const COURT = { back: -1.575, front: 12.4, side: 7.62 };
 const G = 9.8, STEP = 1 / 240, HAND = { F: 1.12, D: 1.42 }, HANG = 0.56, JUMP = 5.4, FALL = 14;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), other = (w) => (w === 'F' ? 'D' : 'F');
@@ -22,20 +39,24 @@ const FLIGHT = { two: 0.55, tomahawk: 0.55, windmill: 0.68, spin360: 0.7, frog: 
 const player = () => ({ twist: 0, move: null, hand: 1, down: 0, u: 0, v: 0, y: 0, vu: 0, vv: 0, vy: 0, face: 0, stun: 0, slam: null, wind: 0 });
 
 export class Match {
-  constructor(level = 'normal', rnd = Math.random) { this.level = LEVELS[level] || LEVELS.normal; this.rnd = rnd; this.events = []; this.F = player(); this.D = player(); this.ball = { u: 0, v: 0, y: 1, vu: 0, vv: 0, vy: 0 }; this.reset(); }
+  // ratings: as made by rated(), or the name of a level
+  constructor(ratings = 'normal', rnd = Math.random) { this.level = skilled(typeof ratings === 'string' ? rated(MARK[ratings] || 50) : ratings); this.rnd = rnd; this.events = []; this.F = player(); this.D = player(); this.ball = { u: 0, v: 0, y: 1, vu: 0, vv: 0, vy: 0 }; this.reset(); }
   reset() { this.fresh = 1; this.score = { F: 0, D: 0 }; this.time = 0; this.winner = null; this.check('F'); }
   say(...e) { this.events.push(e); }
   dist(p) { return Math.hypot(p.u, p.v); }
   apart() { return Math.hypot(this.F.u - this.D.u, this.F.v - this.D.v); }
   // how much the other one is in the way of a shot, 0 to 1
-  contest() { return clamp((2.4 - this.apart()) / 1.4, 0, 1) * (this.D.down > 0 ? 0 : this.charge && this.style === 'fade' ? 0.5 : 1); }
-  // half the width of the green part of the bar
-  window() { return clamp(0.13 - 0.0065 * this.dist(this.F), 0.055, 0.115) * (1 - 0.5 * this.contest()) * (this.style === 'fade' ? 0.85 : 1) * this.level.green; }
+  contest() { return clamp((2.4 - this.apart()) / 1.4, 0, 1) * (this.D.down > 0 ? 0 : this.charge && this.style === 'fade' ? 0.8 : 1); }
+  // half the width of the green part of the bar: narrower from far out, and narrowest for a fadeaway from there
+  window() {
+    const d = this.dist(this.F), deep = Math.max(0, d - 7.7), fade = this.style === 'fade' ? 0.8 - 0.4 * clamp((d - 5) / 3, 0, 1) : 1;
+    return Math.max(0.012, clamp(0.13 - 0.0065 * d, 0.055, 0.115) * Math.max(0.12, 1 - 0.38 * deep) * (1 - 0.48 * this.contest()) * fade * this.level.green);
+  }
 
   // the ball goes to `who` at the top of the arc, the other one in front
   check(who) {
     this.phase = 'check'; this.wait = 0.9; this.has = who; this.clock = CLOCK; this.charge = 0; this.armed = false; this.shot = null; this.stealT = 0; this.clear = null; this.leap = 0; this.style = null; this.moveT = 0; this.stepped = 0; this.hopped = false;
-    for (const w of ['F', 'D']) Object.assign(this[w], player(), { u: w === who ? 8.4 : 5.4, face: w === who ? Math.PI : 0 });
+    for (const w of ['F', 'D']) Object.assign(this[w], player(), { u: w === who ? 8.4 : w === 'D' ? 6.4 : 5.4, face: w === who ? Math.PI : 0 });
     this.seen = { u: this.F.u, v: this.F.v }; this.plan = null; this.from = null;
   }
   points(who) { return this.dist(this[who]) > ARC || Math.abs(this[who].v) > 6.6 ? 3 : 2; }
@@ -50,7 +71,7 @@ export class Match {
     this.shot = { who, points: this.points(who), touched: false, t: 0, style: who === 'F' ? this.style : null }; this.has = null; this.charge = 0; this.say('shoot', who);
     // blocked: the other one is up in the air right in front
     const o = this[other(who)];
-    if (this.apart() < 1.5 && o.y > 0.22 && this.rnd() < (who === 'F' ? (this.style === 'layup' || this.style === 'floater' ? 0.22 : this.style === 'fade' ? 0.3 : 0.5) * 2 * this.level.block : 0.85)) this.swat(who);
+    if (this.apart() < 1.5 && o.y > 0.22 && this.rnd() < (who === 'F' ? (this.style === 'layup' || this.style === 'floater' ? 0.22 : this.style === 'fade' ? 0.42 : 0.5) * 2 * this.level.block * (this.dist(p) > 5 ? 0.55 : 1) : this.level.reject)) this.swat(who);
   }
   swat(who) {
     const p = this[who], d = this.dist(p) || 1, b = this.ball;
@@ -90,7 +111,7 @@ export class Match {
   // a leap to the rim, with the ball in hand
   soar(who, dt) {
     const p = this[who], s = p.slam, o = this[other(who)], L = Math.hypot(s.u, s.v) || 1, off = who === 'D' ? HANG : 0.42, gu = s.u / L * off, gv = s.v / L * off;
-    s.t += dt / FLIGHT[s.style]; const k = Math.min(1, s.t);
+    s.t += dt / (FLIGHT[s.style] + (who === 'D' ? 0.12 : 0)); const k = Math.min(1, s.t);
     if (s.style === 'layup') { // past the side of the rim, and the ball laid up softly
       const a = Math.atan2(s.v, s.u) + s.side * 0.55, k2 = k * k * (3 - 2 * k); p.u = s.u + (Math.cos(a) * 0.95 - s.u) * k2; p.v = s.v + (Math.sin(a) * 0.95 - s.v) * k2; p.y = 1.05 * Math.sin(k * Math.PI * 0.62); p.face = Math.atan2(-p.v, -p.u);
       if (k >= 0.8) { p.slam = null; p.vy = 0.4; p.vu *= 0.3; p.vv *= 0.3; const good = this.rnd() < 0.93 - 0.25 * this.contest(); this.carry(); this.launch(who, good ? 0 : 0.3, good ? 0 : (this.rnd() - 0.5) * 0.3); }
@@ -98,7 +119,10 @@ export class Match {
     }
     if (s.style === 'spin360') p.twist = Math.PI * 2 * Math.min(1, k / 0.8);
     p.u = s.u + (gu - s.u) * k; p.v = s.v + (gv - s.v) * k; p.y = 2.05 * Math.sin(k * Math.PI * 0.55); p.face = Math.atan2(-p.v, -p.u);
-    if (!s.met && s.t > 0.45) { s.met = true; const up = who === 'F' ? this.rnd() < 0.84 * this.level.block : o.y > 0.2; if (this.apart() < 1.35 && up) { this.shot = { who, points: 2, touched: true, t: 0 }; Object.assign(this.ball, { u: p.u, v: p.v, y: p.y + 1.1 }); p.slam = null; if (who === 'F') { o.vy = JUMP; o.y = 0.01; } this.swat(who); return; } }
+    if (who === 'D' && !s.met && s.t > 0.25 && s.t < 0.9 && this.apart() < 1.5 && o.y > 0.2) { // Fergs is up there with him
+      s.met = true; if (this.rnd() < this.level.reject) { this.shot = { who, points: 2, touched: true, t: 0 }; Object.assign(this.ball, { u: p.u, v: p.v, y: p.y + 1.1 }); p.slam = null; this.swat(who); return; }
+    }
+    if (who === 'F' && !s.met && s.t > 0.45) { s.met = true; const up = this.rnd() < 0.84 * this.level.block; if (this.apart() < 1.35 && up) { this.shot = { who, points: 2, touched: true, t: 0 }; Object.assign(this.ball, { u: p.u, v: p.v, y: p.y + 1.1 }); p.slam = null; o.vy = JUMP; o.y = 0.01; this.swat(who); return; } }
     if (s.t >= 1) { p.slam = null; p.twist = 0; p.vy = 0; p.vu = p.vv = 0; this.shot = { who, points: 2, touched: true, t: 0, style: s.style }; this.has = null; Object.assign(this.ball, { u: 0, v: 0, y: RIM_Y - 0.05, vu: 0, vv: 0, vy: -5 }); this.basket(true); }
   }
 
@@ -118,7 +142,7 @@ export class Match {
         if (!this.charge) { const away = (wu * F.u + wv * F.v) / r, lane = this.apart() > 1.5 || this.dist(D) > r || D.down > 0;
           if (F.y === 0 && (r < 2.1 || (r < 3.3 && in_ > 3.4 && lane))) { this.armed = false; this.slam('F', this.finish(r, wu, wv, away, lane)); return; }
           this.style = this.stepped > 0 ? 'step' : away > 0.45 ? 'fade' : in_ > 2.4 && r < 4.7 ? 'floater' : 'jump';
-          this.leap = this.apart() < 1.9 ? 0.16 + this.rnd() * 0.3 : 0; this.say('gather', 'F'); }
+          this.leap = 0.14 + this.rnd() * 0.26; this.say('gather', 'F'); }
         this.charge += dt / 0.85;
         if (this.charge > 0.28 && F.y === 0 && !this.hopped) { F.vy = 4.3; F.y = 0.01; this.hopped = true; }
       }
@@ -129,7 +153,7 @@ export class Match {
         const e = this.charge - IDEAL, w = this.window(), miss = Math.abs(e) - w; this.armed = false; this.hopped = false; this.last = miss <= 0 ? 'good' : e < 0 ? 'early' : 'late';
         this.say('release', this.last);
         if (miss <= 0) this.launch('F', (this.rnd() - 0.5) * 0.05, (this.rnd() - 0.5) * 0.05, this.style === 'floater' ? 0.6 : 0);
-        else this.launch('F', Math.sign(e) * Math.min(0.75, 0.15 + miss * 1.7), (this.rnd() - 0.5) * 0.16);
+        else this.launch('F', Math.sign(e) * Math.min(0.75, 0.15 + miss * 1.7 + 0.05 * clamp(this.dist(F) - 7.9, 0, 3)), (this.rnd() - 0.5) * 0.16);
       }
       return;
     }
@@ -169,9 +193,10 @@ export class Match {
     if (this.has === 'D') {
       if (D.wind) { // going up for a shot
         D.wind += dt; this.body(D, dt, 0, 0, 0); this.turn(D, Math.atan2(-D.v, -D.u), dt);
+        if (D.dunk) { if (D.wind > 0.26) { D.wind = 0; D.dunk = false; this.slam('D'); } return; } // the ball goes up first: time to jump
         if (D.wind > 0.2 && D.y === 0 && !D.up) { D.vy = 4; D.y = 0.01; D.up = true; }
         if (D.wind > 0.48) {
-          const c = this.contest(), base = Math.min(0.96, (r < 2.6 ? 0.88 : r < 5.6 ? 0.72 : 0.56) * this.level.aim), good = this.rnd() < base * (1 - 0.3 * c); D.wind = 0; D.up = false;
+          const c = this.contest(), base = Math.min(0.96, (r < 2.6 ? 0.88 : r < 5.6 ? 0.72 : 0.56) * this.level.aim), good = this.rnd() < base * (1 - (r < 2.6 ? 0.4 : 0.3) * c); D.wind = 0; D.up = false;
           this.launch('D', good ? (this.rnd() - 0.5) * 0.05 : (this.rnd() < 0.5 ? -1 : 1) * (0.24 + this.rnd() * 0.2), good ? 0 : (this.rnd() - 0.5) * 0.3);
         }
         return;
@@ -182,10 +207,11 @@ export class Match {
       const P = this.plan; P.t += dt;
       let gu = P.u - D.u, gv = P.v - D.v; const L = Math.hypot(gu, gv); gu /= L || 1; gv /= L || 1;
       const fu = F.u - D.u, fv = F.v - D.v, fd = Math.hypot(fu, fv) || 1;
+      const wall = fd < 1.35 && F.y < 0.3 && this.dist(F) < r && -(fu * D.u + fv * D.v) / (fd * r) > 0.5; // Fergs stands between him and the basket
       if (fd < 1.7 && (fu * gu + fv * gv) / fd > 0.25) { const k = 1.3 * (1.9 - fd); gu += -fv / fd * P.side * k; gv += fu / fd * P.side * k; const q = Math.hypot(gu, gv) || 1; gu /= q; gv /= q; }
-      this.body(D, dt, L > 0.25 ? gu : 0, L > 0.25 ? gv : 0, 4.2 * this.level.legs); this.turn(D, Math.atan2(-D.v, -D.u) * (L < 0.6) + Math.atan2(gv, gu) * (L >= 0.6), dt);
+      this.body(D, dt, L > 0.25 ? gu : 0, L > 0.25 ? gv : 0, 4.2 * this.level.legs * (wall ? 0.72 : 1)); this.turn(D, Math.atan2(-D.v, -D.u) * (L < 0.6) + Math.atan2(gv, gu) * (L >= 0.6), dt);
       if (D.stun > 0 || this.clear) return;
-      if (r < 1.95) { if (this.rnd() < 0.55 || this.apart() > 1.6) this.slam('D'); else { D.wind = 0.001; this.say('gather', 'D'); } return; }
+      if (r < 1.95) { D.dunk = this.apart() > 1.6 || this.rnd() < (wall ? 0.25 : 0.55); D.wind = 0.001; this.say('gather', 'D'); return; }
       if (L < 0.5) P.there += dt;
       if ((P.there && (this.apart() > 1.7 || P.there > 0.55)) || this.clock < 2.2) { D.wind = 0.001; this.say('gather', 'D'); return; }
       if (P.t > 2.6) this.plan = null; // stopped: try something else
@@ -194,9 +220,9 @@ export class Match {
     if (this.has === 'F') {
       // keeps between Fergs and the rim, a moment behind his moves
       const k = 1 - Math.exp(-dt / this.level.lag); this.seen.u += (F.u - this.seen.u) * k; this.seen.v += (F.v - this.seen.v) * k;
-      const s = this.seen, d = Math.hypot(s.u, s.v) || 1, gap = d > 8.2 ? 2.1 : 1.2, q = Math.max(0.5, d - gap), gu = s.u / d * q - D.u, gv = s.v / d * q - D.v, L = Math.hypot(gu, gv), g = Math.min(1, L * 2.5) / (L || 1);
-      this.body(D, dt, gu * g, gv * g, 4.6 * this.level.legs); this.turn(D, Math.atan2(F.v - D.v, F.u - D.u), dt);
-      if (this.leap > 0 && D.stun <= 0 && this.charge && (this.leap -= dt) <= 0 && D.y === 0) { D.vy = JUMP; D.y = 0.01; }
+      const s = this.seen, d = Math.hypot(s.u, s.v) || 1, gap = this.charge ? 0.95 : d > 10.6 ? 2 : this.level.gap, q = Math.max(0.5, d - gap), gu = s.u / d * q - D.u, gv = s.v / d * q - D.v, L = Math.hypot(gu, gv), g = Math.min(1, L * 2.5) / (L || 1);
+      this.body(D, dt, gu * g, gv * g, (this.charge ? 5 : 4.6) * this.level.legs); // out at him as soon as he goes up this.turn(D, Math.atan2(F.v - D.v, F.u - D.u), dt);
+      if (this.leap > 0 && D.stun <= 0 && this.charge && (this.leap -= dt) <= 0 && D.y === 0 && this.apart() < 1.9) { D.vy = JUMP; D.y = 0.01; }
       if (!this.charge && !F.move && D.stun <= 0 && this.apart() < 0.95 && F.y === 0 && this.rnd() < this.level.poke * dt) this.rob('D');
       return;
     }
@@ -274,7 +300,7 @@ export class Match {
   // the ball is now in the hands of `best`
   take(best) {
     const b = this.ball; this.from = { u: b.u, v: b.v, y: b.y, k: 1 }; this.stealT = 0.9; this.leap = 0; this.stepped = 0;
-    this.has = best; this.shot = null; this.clock = CLOCK; this.charge = 0; this.armed = false; this.style = null; this.hopped = false; this.F.move = null; this.F.twist = 0; this.moveT = 0.15; this.plan = null; this.D.wind = 0; this.D.up = false; this.seen = { u: this.F.u, v: this.F.v };
+    this.has = best; this.shot = null; this.clock = CLOCK; this.charge = 0; this.armed = false; this.style = null; this.hopped = false; this.F.move = null; this.F.twist = 0; this.moveT = 0.15; this.plan = null; this.D.wind = 0; this.D.up = this.D.dunk = false; this.seen = { u: this.F.u, v: this.F.v };
   }
 }
 const F_ = (p) => !!p.slam;
