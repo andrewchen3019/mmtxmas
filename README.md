@@ -140,8 +140,14 @@ Christmas tree is. Press **Start sneaking** when you're ready.
    room in House F of the Craven quad: walk down the long quad towards the clock tower, climb the steps
    to the raised lawn, go in through the gothic doorway marked F on the left and take the stairs at the
    far end of the corridor. Every door is shut until Fergs opens it (`E`). Craven follows its floor plans (`tools/gen_craven.py` turns the plan PDF into
-   `src/levels/duke/craven.json`); the first two floors of houses E and F can be explored. The corridor and room F209 are
+   `src/levels/duke/craven.json`); houses E and F are furnished from them. The corridor and room F209 are
    deliberately roomier than the plans (see the top of `craven.js`), so Fergs and the camera have space.
+   Every building on campus can be entered and explored from the ground floor to the top one: the Chapel
+   (`chapel.js`), the Great Hall of West Union, the libraries, the pool and courts of Wilson, lecture halls, labs, offices and
+   dorm rooms. `src/levels/duke/interiors.js` lays the rooms out inside each surveyed outline when Fergs comes near and
+   `rooms.js` furnishes them; apart from Craven E and F these are invented, not Duke's real floor plans. Fronts picked out
+   from photographs are in `details.js`. No usable photographs were found for Sanford, Teer, Keohane 4, Wilkinson, Fitzpatrick, Hudson, the
+   Telecommunications and Intramural buildings: their outlines are surveyed, their walls and heights estimated.
    Across Towerview Road, past the tents of Krzyzewskiville, stands **Cameron Indoor Stadium** (`cameron.js`), with Card Gymnasium and Wilson Recreation Center (`wilson.js`) next door: surveyed
    footprint, with heights and the inside estimated from photographs. Press `E` next to Duke Bear on the court for a
    game to 11: hold `Space` to shoot and let go in the green, jump with `Space` to block, steal with `E`, stop with `Q`.
@@ -284,7 +290,8 @@ Maps, © OpenStreetMap contributors, Overture Maps Foundation, available under t
 The Davison Building outline is approximate: it was placed by eye from satellite imagery. Google
 Street View was used only as visual reference; no Google imagery is included in this project.
 The elevations of West Union were checked against the photographs in Wikimedia Commons'
-[Brodhead Center category](https://commons.wikimedia.org/wiki/Category:Brodhead_Center); none are included.
+[Brodhead Center category](https://commons.wikimedia.org/wiki/Category:Brodhead_Center), and those of Allen, Card Gymnasium, Old Chemistry,
+Page, the Divinity School, Perkins, Bostock, Rubenstein Hall, Social Sciences and Reuben-Cooke against other photographs there; none are included.
 
 The `.glb` models were exported from the supplied Blender files with Blender's glTF exporter.
 Mini Fergs was decimated to 35% to keep the download small.

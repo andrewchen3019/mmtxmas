@@ -17,7 +17,7 @@ import { buildCircle } from './circle.js';
 import { buildCameron, buildKville, athletics } from './cameron.js';
 import { buildWilson, wilsonGrounds } from './wilson.js';
 import { Interior } from './interiors.js';
-import { FRONTS, extras, gymHall, glazed, tan } from './details.js';
+import { FRONTS, leadDormer, extras, gymHall, glazed, tan } from './details.js';
 import { Chapel, chapelSolids } from './chapel.js';
 import { addDoor } from '../doors.js';
 
@@ -114,8 +114,8 @@ const SPEC = {
   'Rueben-Cooke': { eave: 11.5, style: 'big', wings: [[169.7, 206.4, 182.5, 243.4, 'z'], [182, 211.4, 215.4, 229, 'x'], [212, 203.9, 225, 246, 'z']] },
   'Old Chemistry Building': { eave: 11.4, style: 'big', wings: [[170, 120.3, 187.3, 150.2, 'z'], [173.2, 150, 182.9, 164.7, 'z'], [216.9, 138.3, 228, 165.1, 'z'], [189.6, 150, 197.65, 162.5, 'z'], [206.8, 150, 212.75, 163.5, 'z'], [180, 140.3, 220, 158.4, 'x']] },
   'Davison Building': { eave: 11.5, style: 'big', wings: [[246, 153, 258.8, 219, 'z'], [243.4, 150, 259, 159, 'x'], [243.4, 213, 259, 222, 'x']], towers: [[244, 180, 254, 189.6, 24, { turrets: true, r: 1.75 }]] },
-  'Gray Building': { eave: 11, style: 'big', wings: [[32.7, 37.9, 45.4, 90, 'z'], [29.2, 86.2, 48.4, 93.3, 'x'], [40, 77, 66, 86.6, 'x']] },
-  'Flowers Building': { eave: 11, style: 'big', wings: [[-46.5, 39.2, -32.3, 91.4, 'z'], [-70, 51, -44, 72.3, 'x']], towers: [[-81.6, 51, -70, 72.3, 15, {}]] },
+  'Gray Building': { eave: 8.4, style: 'big', leaded: true, parapet: true, wings: [[32.7, 37.9, 45.4, 88, 'z'], [40, 77, 66, 86.6, 'x']], raised: [[29.28, 86.2, 48.47, 93.3, 11.5, 'x']] },
+  'Flowers Building': { eave: 8.4, style: 'big', leaded: true, raised: [[-45.76, 83.14, -28.79, 91.46, 11, 'x']], wings: [[-46.5, 39.2, -32.3, 84, 'z'], [-70, 51, -44, 72.3, 'x']], towers: [[-81.6, 51, -70, 72.3, 15, {}]] },
   'Languages Building': { eave: 9.5, style: 'big', wings: [[98.5, 142, 106.1, 161.5, 'z'], [130.7, 141.7, 140.6, 158.1, 'z'], [104, 143.7, 132, 155, 'x']] },
   // The library front: two battlemented towers with octagonal turrets either side of the reading room
   'Rubenstein Library': {
@@ -156,7 +156,7 @@ const LINK = { x: -238.4, z0: 212.2, z1: 220.2, w: 2, h: 3.3 }, CROWELL_DOOR = 2
 const DOORS = [
   [-60, 214.3], [-228.5, 159], [-165.4, 160], [-122.8, 157.3], [-299.5, 170], [-289, 198], [-270, 215], [-268, 164.5],
   [-268, 204.5], [-250.6, 172], [-41.5, 235], [-262, 270.7], [-131, 270.3], [-105, 317.6],
-  [-28.7, 87], [-39, 91.6], [60.5, 157], [36.2, 108], [46.4, 160.3], [92, 161.6], [118, 155.1], [102, 161.6], [202.2, 159.1], [178, 164.9], [222, 165.2],
+  [-35.6, 91.46], [60.5, 157], [36.2, 108], [46.4, 160.3], [92, 161.6], [118, 155.1], [102, 161.6], [202.2, 159.1], [178, 164.9], [222, 165.2],
   [44, 214.1], [39.3, 240], [39.3, 265.85], [112, 214.7], [134.6, 209.9], [196, 211.3], [220, 203.8], [32.6, 79], [48, 93.4], [191.6, 116.6], [145.8, 88], [-60, 72.4], [-211.9, 324.5], [-219.9, 362],
 ];
 
@@ -172,7 +172,7 @@ const FACES = [[[202.2, 159.1], oldChemFront], [[244, 184.8], davisonFront], [[2
 const USE = {
   'Allen Building': ['academic'], 'Social Sciences Building': ['academic'], 'Rueben-Cooke': ['academic', { name: 'Reuben-Cooke Building' }], 'Old Chemistry Building': ['academic'],
   'Davison Building': ['clinic'], 'Gray Building': ['divinity'], 'Languages Building': ['academic'], 'Rubenstein Hall': ['academic'],
-  'Flowers Building': ['academic', { name: 'Flowers Building and Page Auditorium', halls: [[-69, 52, -47, 71.5, 'theatre', 0, 3]] }],
+  'Flowers Building': ['academic', { name: 'Flowers Building and Page Auditorium', halls: [[-69, 52, -47, 71.5, 'theatre', 0, 2]] }],
   'Rubenstein Library': ['library', { Y: [0.12, 3.95, 8.05, 12.15], halls: [[53, 145, 85.8, 157, 'gothic', 1, 2, 'reading']] }],
   'Perkins Library': ['library'], 'Bostock Library': ['library'], 'Von Der Heyden Pavilion': ['pavilion', { name: 'von der Heyden Pavilion' }], 'Penn Pavilion': ['pavilion'],
   'Westbrook Building': ['divinity', { name: 'Divinity School, Westbrook Building', halls: [[40, -15, 62, -1, 'chapelroom', 0, 3]] }], 'Thomas A. Langford Building': ['divinity', { name: 'Divinity School, Langford Building' }],
@@ -303,10 +303,10 @@ export function cutWall(T, F, m, u0, u1, y0, y1) {
 }
 
 // run a builder written for level ground, then raise everything it made
-function lifted(B, T, dy, fn) {
+function lifted(B, T, dy, fn) {  // (front doors already stand at their final height)
   const c = B.colliders.length, l = (B._lights || []).length;
   T.dy = dy; fn(); T.dy = 0;
-  for (const k of B.colliders.slice(c)) { k.min.y += dy; k.max.y += dy; }
+  for (const k of B.colliders.slice(c)) if (!k.gate && !k.ajar) { k.min.y += dy; k.max.y += dy; }
   B._lights = (B._lights || []).map((p, i) => (i < l ? p : [p[0], p[1] + dy, p[2]]));
 }
 
@@ -351,7 +351,7 @@ function building(B, T, b, sp) {
       const n = Math.max(1, Math.round(L / 1.2));
       for (let k = 0; k <= n; k++) {
         const u = ((k + 0.5) / n) * L, q = F.at(u, 0, -1.2);
-        const flat = k < n && !wings.some((w) => inR(w, q[0], q[2], 0.4)) && !towers.some((w) => inR(w, q[0], q[2], 0.4));
+        const flat = k < n && (sp.parapet || !wings.some((w) => inR(w, q[0], q[2], 0.4))) && !(sp.raised || []).some((w) => inR(w, q[0], q[2], 0.4)) && !towers.some((w) => inR(w, q[0], q[2], 0.4));
         if (flat && run === null) run = (k / n) * L;
         if (!flat && run !== null) { crenels(T, F, run, (k / n) * L, eave); run = null; }
       }
@@ -359,7 +359,7 @@ function building(B, T, b, sp) {
     const own = FACES.find(([q]) => near(F, q[0], q[1], 0.3));
     const fr = FRONTS.find(([q]) => near(F, q[0], q[1], 0.3)); if (fr) { if (!fr[2]) for (const { x, z } of holes) doorway(T, F, (x - F.x) * F.rx + (z - F.z) * F.rz); fr[1](T, F, eave); }
     if (fr && !fr[2]) continue;
-    if (own) own[1](T, F, eave); else windows(T, F, b, sp, sp.face ? sp.face(F) : style, eave, fr?.[2]);
+    if (own) own[1](T, F, sp.raised && own[1] === grayBay ? sp.raised[0][4] : eave); else windows(T, F, b, sp, sp.face ? sp.face(F) : style, eave, fr?.[2]);
   }
   for (const h of b.inside) h.wins = T.wins;
   T.wins = null;
@@ -377,16 +377,19 @@ function building(B, T, b, sp) {
       const n = w[0] === -244 || sp.plain ? 0 : Math.floor(R.len / 7.2); // the link has its own gable
       for (let k = 0; k < n; k++) {
         const u = ((k + 0.5) / n) * R.len;
-        const clear = [-1.8, 0, 1.8].every((d) => { const q = F.at(u + d, 0, 1.2), p = F.at(u + d, 0, -1); return !inB(b, q[0], q[2]) && inB(b, p[0], p[2]) && ![...wings, ...towers].some((v) => v !== w && inR(v, p[0], p[2])); });
+        const clear = [-1.8, 0, 1.8].every((d) => { const q = F.at(u + d, 0, 1.2), p = F.at(u + d, 0, -1); return !inB(b, q[0], q[2]) && inB(b, p[0], p[2]) && ![...wings, ...towers, ...(sp.raised || [])].some((v) => v !== w && inR(v, p[0], p[2])); });
         if (!clear) continue;
         const D = Object.assign(Object.create(Object.getPrototypeOf(F)), F, { y: 0 });
-        wallDormer(T, D, u, top, 1.05, () => pickGlass('rect', rnd, 0.5), k % 3 === 1 ? 3.3 : 2.6);
+        if (sp.leaded) leadDormer(T, D, u, top, 1.05); else wallDormer(T, D, u, top, 1.05, () => pickGlass('rect', rnd, 0.5), k % 3 === 1 ? 3.3 : 2.6);
       }
     }
     for (let u = 11; u < R.len - 6; u += 19) {
       const q = R.S.at(u, 0, -R.span / 2 + 1.6);
       if (![...wings, ...towers].some((v) => v !== w && inR(v, q[0], q[2], 1))) chimney(T, q[0], q[2], top + R.rise * 0.5, top + R.rise + 1.3, R.alongX);
     }
+  }
+  for (const [x0, z0, x1, z1, h, dir] of sp.raised || []) { // a bay one storey higher than the range, under its own gables
+    T.box(wallM, x0, eave - 0.1, z0, x1, h, z1); gable(T, [x0, z0, x1, z1], h, { dir, rnd, pitch: 1.05 }); T.box(t, x0 - 0.1, h - 0.3, z0 - 0.1, x1 + 0.1, h - 0.08, z1 + 0.1);
   }
   for (const [x0, z0, x1, z1, h, op] of towers) { const b0 = baseAt((x0 + x1) / 2, (z0 + z1) / 2); tower(B, T, x0, z0, x1, z1, eave + b0, h + b0, op); }
   for (const [x0, z0, x1, z1, h] of sp.blocks || []) {

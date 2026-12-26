@@ -41,7 +41,24 @@ function socialFront(T, F, eave) {
   for (const e of [-1, 1]) F.box(T, G.copper(), u + e * 2.9 - 0.07, u + e * 2.9 + 0.07, 0.2, eave - 0.4, 0, 0.14);
   for (const [a, b] of [[0.5, u - door], [u + door, F.L - 0.5]]) { const n = Math.max(1, Math.round((b - a) / 3.6)), p = (b - a) / n; for (let k = 0; k < n; k++) { const c = a + (k + 0.5) * p, w = Math.min(2.9, p - 0.6), top = eave - 0.6; F.box(T, t, c - w / 2 - 0.2, c + w / 2 + 0.2, 1.1, top, 0, 0.08); const K = shifted(F, 0.08); mullioned(T, K, c, 1.4, w, 2.3, 4, lit(0.7), { transom: 0.6 }); mullioned(T, K, c, 4.7, w, top - 5, 4, lit(0.5), { transom: 0.55, cusp: true }); for (let i = 0; i <= 4; i++) K.box(T, t, c - w / 2 + i * w / 4 - 0.06, c - w / 2 + i * w / 4 + 0.06, 3.7, 4.7, 0, 0.1); } }
 }
-export const FRONTS = [[[39.38, 253.6], allenFront, [[39.4, 253.6, 4.4], [39.4, 265.85, 7.2]]], [[112, 214.79], socialFront, null]];
+// Page Auditorium's gable towards the Chapel steps: a stone oriel on corbels between two wide windows
+function pageFront(T, F) {
+  const t = G.trim(), u = uOf(F, -28.79, 87.3), r = 2.3, d = 0.8;
+  mullioned(T, F, u, 1.3, 4, 2.1, 5, lit(0.8), { hood: true, cusp: true });
+  for (let k = 0; k < 4; k++) F.box(T, t, u - 1.5 - k * 0.27, u + 1.5 + k * 0.27, 4.1 + k * 0.28, 4.4 + k * 0.28, 0, 0.2 + k * 0.2);
+  const P = [[-r, 0], [-r + 0.5, d], [r - 0.5, d], [r, 0]].map(([a, w]) => F.at(u + a, 0, w));
+  for (let k = 0; k < 3; k++) { const K = frame([P[k][0], P[k][2]], [P[k + 1][0], P[k + 1][2]], F.y), n = k === 1 ? 4 : 1, w = K.L / n; K.quad(T, t, 0, K.L, 5.2, 8.3); for (let i = 0; i < n; i++) K.quad(T, lit(0.8)(), i * w + 0.1, (i + 1) * w - 0.1, 5.6, 7.8, 0.02); K.box(T, t, 0, K.L, 8.1, 8.4, -0.1, 0.12, true); }
+  T.poly(t, [F.at(u - r, 8.4, 0), F.at(u - r + 0.5, 8.4, d), F.at(u + r - 0.5, 8.4, d), F.at(u + r, 8.4, 0)]);
+  mullioned(T, F, u, 9.2, 2.6, 1.8, 4, lit(0.6)); F.box(T, t, u - 1.6, u + 1.6, 8.75, 9.1, 0, 0.3); F.box(T, t, u - 4, u + 4, 8.5, 8.65, 0, 0.09);
+}
+// a low square dormer clad in lead, set back behind the eaves
+export function leadDormer(T, F, u, eave, slope) {
+  const w = 1.15, d = -0.9, y0 = eave + 0.8 * slope, h = 1.45, m = G.lead(), b = -(y0 + h - eave) / slope, p = (a, y, q) => F.at(u + a, y, q);
+  F.quad(T, m, u - w, u + w, y0, y0 + h, d); T.poly(m, [p(-w, y0, d), p(-w, y0 + h, d), p(-w, y0 + h, b)]); T.poly(m, [p(w, y0 + h, d), p(w, y0, d), p(w, y0 + h, b)]);
+  F.box(T, m, u - w - 0.12, u + w + 0.12, y0 + h, y0 + h + 0.12, b, d + 0.15, true);
+  for (let k = 0; k < 2; k++) F.quad(T, lit(0.5)(), u - w + 0.14 + k * w, u - 0.1 + k * w, y0 + 0.2, y0 + h - 0.12, d + 0.02);
+}
+export const FRONTS = [[[-28.79, 87.3], pageFront, [[-28.79, 87.3, 5.6]]], [[39.38, 253.6], allenFront, [[39.4, 253.6, 4.4], [39.4, 265.85, 7.2]]], [[112, 214.79], socialFront, null]];
 
 // ---------------------------------------------------------------- whole-wall styles
 export function gymHall(T, F, eave) { // a row of tall three-light windows between buttresses
