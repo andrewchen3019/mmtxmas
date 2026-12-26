@@ -139,11 +139,11 @@ Christmas tree is. Press **Start sneaking** when you're ready.
    street-level panoramas. The tree is in a second-floor dorm
    room in House F of the Craven quad: walk down the long quad towards the clock tower, climb the steps
    to the raised lawn, go in through the gothic doorway marked F on the left and take the stairs at the
-   far end of the corridor. Front doors swing open by themselves as Fergs walks up. Each house door carries its quad's shield (`src/levels/duke/shields.js`), and the Bryan Center and West Union are furnished by hand (`union.js`, `westunion.js`). The Bryan Center (`bryan.js` outside, `bryaninside.js` inside) follows photographs and REID Architecture's sections: a glass entrance cube on the plaza, the University Store and It's Thyme on the top floor, the Landing half a storey down with its patio, McDonald's, the vending room and the Gothic Grill below, a basement, an elevator, three theaters, and doors to the plaza, the roundabout and the sunken court on the garage side. The theaters, offices and meeting rooms are a guess. Craven follows its floor plans (`tools/gen_craven.py` turns the plan PDF into
+   far end of the corridor. Front doors swing open by themselves as Fergs walks up. Each house door carries its quad's shield (`src/levels/duke/shields.js`), and the Bryan Center and West Union are built by hand. West Union (`westunion.js` outside, `westinside.js` inside) follows the architects' published floor plans on four levels: a glass core hung with cedar shelves between skylit streets, JB's and the Skillet in the Great Hall, Ginger + Soy and Gyotaku in the Cambridge Inn, Il Forno, Tandoor, Sprout and Farmstead round the core, the Cafe, the Devil's Krafthouse and Panera a floor down with a patio that runs in under the plaza, the Chef's Kitchen, balconies and glass bridges above, the Commons with its terrace on top, and rooms under the south roof and in the tower. Which stall stands where round the core, the back kitchens and the furniture of the meeting rooms are guesses. The Bryan Center (`bryan.js` outside, `bryaninside.js` inside) follows photographs and REID Architecture's sections: a glass entrance cube on the plaza, the University Store and It's Thyme on the top floor, the Landing half a storey down with its patio, McDonald's, the vending room and the Gothic Grill below, a basement, an elevator, three theaters, and doors to the plaza, the roundabout and the sunken court on the garage side. The theaters, offices and meeting rooms are a guess. Craven follows its floor plans (`tools/gen_craven.py` turns the plan PDF into
    `src/levels/duke/craven.json`); houses E and F are furnished from them. The corridor and room F209 are
    deliberately roomier than the plans (see the top of `craven.js`), so Fergs and the camera have space.
    Every building on campus can be entered and explored from the ground floor to the top one: the Chapel
-   (`chapel.js`), the Great Hall of West Union, the libraries, the pool and courts of Wilson, lecture halls, labs, offices and
+   (`chapel.js`), the libraries, the pool and courts of Wilson, lecture halls, labs, offices and
    dorm rooms. `src/levels/duke/interiors.js` lays the rooms out inside each surveyed outline when Fergs comes near and
    `rooms.js` furnishes them; the dormitories follow their floor plans storey by storey (`dorms.json`: rooms, corridors, stairs and door swings on a half-metre grid), Craven E and F are built from theirs by hand with washrooms fixture by fixture (`restroom.js`), and every other building's rooms are invented. Beds, hedges, courtyard trees and garden chairs round the dormitories come from `planting.js`. Fronts picked out
    from photographs are in `details.js`. No usable photographs were found for Sanford, Teer, Keohane 4, Wilkinson, Fitzpatrick, Hudson, the
@@ -289,7 +289,9 @@ three.js examples (MIT).
 Maps, © OpenStreetMap contributors, Overture Maps Foundation, available under the ODbL.
 The Davison Building outline is approximate: it was placed by eye from satellite imagery. Google
 Street View was used only as visual reference; no Google imagery is included in this project.
-The elevations of West Union were checked against the photographs in Wikimedia Commons'
+West Union's rooms follow the floor plans and photographs of Grimshaw's 2016 renovation on [ArchDaily](https://www.archdaily.com/801457/west-campus-union-grimshaw)
+and in [Architectural Record](https://www.architecturalrecord.com/articles/11970-duke-universitys-west-campus-union-by-grimshaw).
+Its elevations were checked against the photographs in Wikimedia Commons'
 [Brodhead Center category](https://commons.wikimedia.org/wiki/Category:Brodhead_Center), and those of Allen, Card Gymnasium, Old Chemistry,
 Page, the Divinity School, Perkins, Bostock, Rubenstein Hall, Social Sciences and Reuben-Cooke against other photographs there; none are included.
 

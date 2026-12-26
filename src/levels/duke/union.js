@@ -1,8 +1,5 @@
-// The great spaces of West Union, furnished by hand, and the furniture it shares with the Bryan Center (bryaninside.js).
-// West Union (the Brodhead Center): the food hall with its named counters, the pub, the dining room upstairs and the
-// lobby under the tower.
-//
-// `c` is what furnish() in rooms.js hands over: the room in local metres and the pieces to put in it.
+// Furniture shared by the two student centres, the Bryan Center (bryaninside.js) and West Union: sofas, booths, counters,
+// planters and signs. `c` is a room in local metres, as Kit.set() makes it.
 import * as THREE from 'three';
 import { mat, glow } from '../../models.js';
 import { surface } from '../../materials.js';
@@ -67,33 +64,3 @@ export const pieces = (c, t) => {
 };
 
 // ---------------------------------------------------------------- West Union
-const VENUES = [['Ginger + Soy', '#7a2a1c'], ['Tandoor', '#8a4a12'], ['The Farmstead', '#2f5a34'], ['Il Forno', '#8c1f28'], ['The Skillet', '#24406e'], ['Sprout', '#4a6e24'], ['Gyotaku', '#20313f'], ["JB's Roasts & Chops", '#5a2618']];
-function pendants(c, t, x0, z0, x1, z1, gap, h) { let n = 0; const nx = Math.max(1, Math.round((x1 - x0) / gap)), nz = Math.max(1, Math.round((z1 - z0) / gap)); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const x = x0 + (i + 0.5) * (x1 - x0) / nx, z = z0 + (j + 0.5) * (z1 - z0) / nz; t.box(t.u.black, x - 0.012, h + 0.3, z - 0.012, x + 0.012, c.top, z + 0.012); octagon(c.T, t.u.brass, x, z, 0.26, h, h + 0.3, 0.08); t.disc(t.u.disc, x, z, 0.22, h + 0.02); if (n++ % 2 === 0) t.lamp(x, h - 0.2, z, 1.2); } }
-function beams(c, t, x0, z0, x1, z1) { for (let z = z0 + 1.6; z < z1; z += 3.1) t.box(c.m.dark, x0, c.top - 0.34, z - 0.14, x1, c.top, z + 0.14); for (const k of [0.33, 0.67]) { const x = x0 + (x1 - x0) * k; t.box(c.m.dark, x - 0.11, c.top - 0.24, z0, x + 0.11, c.top, z1); } }
-function venues(c) {
-  const t = tools(c), p = pieces(c, t), { u, at } = t, V = c.f ? VENUES.slice(4) : VENUES.slice(0, 4);
-  V.forEach(([name, bg], i) => p.counter(-71.35, 113 + i * 6.6, 'e', 5.4, name, bg));
-  for (let z = 112; z < 137; z += 2.7) for (const x of [-65.6, -61.4]) at(x, z - 0.45, 's', 2.4, 0.9, (b, s) => { b(u.oak, -1.2, 0.7, 0, 1.2, 0.77, 0.9); for (const e of [-1, 0.92]) b(u.black, e, 0, 0.12, e + 0.08, 0.7, 0.78); b(u.leaf, -0.1, 0.77, 0.38, 0.1, 0.95, 0.52); s(0.77); }) && [-0.8, 0, 0.8].forEach((k) => { c.chair(...c.H.loc(x + k, z - 1), 0, u.oak); c.chair(...c.H.loc(x + k, z + 1), 2, u.oak); });
-  beams(c, t, -71.5, 109, -58.3, 139.6); pendants(c, t, -67.5, 110, -59.5, 138.5, 4, c.y + 2.75);
-}
-function pub(c) { // the Krafthouse: a long bar with taps and bottles, high tables, brick and dark wood
-  const t = tools(c), { u, at } = t, m = c.m;
-  at(-41.9, 115.4, 'w', 8, 2.7, (b, s) => { b(m.dark, -4, 0, 0, 4, 2.7, 0.08); for (let r = 0; r < 3; r++) { b(u.oak, -3.8, 1.1 + r * 0.45, 0.08, 3.8, 1.14 + r * 0.45, 0.32); for (let k = -3.7; k < 3.7; k += 0.16) if (c.rnd() < 0.85) b([u.leaf, u.brass, u.orange, u.chrome][Math.floor(c.rnd() * 4)], k, 1.14 + r * 0.45, 0.14, k + 0.08, 1.38 + r * 0.45 + c.rnd() * 0.08, 0.22); } b(u.warm, -3.8, 2.5, 0.08, 3.8, 2.54, 0.2); b(m.dark, -4, 0, 1.9, 4, 1.05, 2.5); b(u.oak, -4.05, 1.05, 1.8, 4.05, 1.12, 2.65); for (let k = -1.4; k < 1.4; k += 0.3) { b(u.chrome, k, 1.12, 2.1, k + 0.05, 1.5, 2.15); b(u.navy, k - 0.01, 1.5, 2.09, k + 0.06, 1.72, 2.16); } s(1.12); });
-  t.sign("The Devil's Krafthouse", '#0d1f4a', -44.7, 115.4, 'w', 5, 0.6, c.y + 2.55); t.box(m.dark, -44.66, c.y + 2.5, 112.8, -44.55, c.y + 3.2, 118);
-  for (let z = 111; z < 120.5; z += 1.05) at(-45.5, z, 'w', 0.4, 0.4, (b) => { b(m.dark, -0.18, 0.7, 0, 0.18, 0.76, 0.38); b(u.black, -0.03, 0, 0.16, 0.03, 0.7, 0.22); b(u.black, -0.16, 0, 0.04, 0.16, 0.03, 0.34); });
-  for (const z of [111.6, 114.8, 118]) { for (const x of [-51.6, -48.9]) { t.at(x, z - 0.4, 's', 0.8, 0.8, (b, s) => { b(m.dark, -0.4, 1.02, 0, 0.4, 1.08, 0.8); b(u.black, -0.05, 0, 0.35, 0.05, 1.02, 0.45); s(1.08); }); for (const e of [-0.75, 0.4]) t.at(x, z + e, 's', 0.38, 0.36, (b) => { b(m.dark, -0.18, 0.7, 0, 0.18, 0.76, 0.34); b(u.black, -0.03, 0, 0.14, 0.03, 0.7, 0.2); }); } }
-  beams(c, t, -53.8, 109, -41.5, 122); pendants(c, t, -53, 110, -45, 121, 3.6, c.y + 2.6);
-}
-function commons(c) { // white cloths, candles and brass lamps
-  const t = tools(c), { u, at } = t, m = c.m, up = c.f > 0;
-  for (let x = -51.6; x < -42.4; x += 2.95) for (let z = (up ? 111 : 124.4); z < 135; z += 2.9) { if (at(x, z - 0.55, 's', 1.1, 1.1, (b, s) => { b(u.linen, -0.55, 0.12, 0, 0.55, 0.76, 1.1); for (const [p, q] of [[-0.3, 0.2], [0.1, 0.65]]) { b(u.white, p, 0.76, q, p + 0.22, 0.775, q + 0.22); } b(m.candle, -0.03, 0.76, 0.5, 0.03, 0.96, 0.56); s(0.76); })); for (const [d, a] of [['e', -1.1], ['w', 1.1]]) at(x + a, z, d, 0.46, 0.46, (k) => { k(u.navy, -0.22, 0.4, 0, 0.22, 0.48, 0.44); k(m.dark, -0.22, 0.48, 0, 0.22, 0.98, 0.05); for (const p of [-0.2, 0.16]) for (const e of [0.02, 0.38]) k(m.dark, p, 0, e, p + 0.04, 0.4, e + 0.04); }); }
-  for (const w of [0, 1, 2, 3]) c.along(w, 1.5, 0.02, (x, z, v) => c.piece(x, z, v, 1.5, 0.07, (b) => { b(m.dark, -0.75, 0, 0, 0.75, 1.15, 0.05); b(m.panel, -0.62, 0.15, 0.05, 0.62, 1, 0.07); }));
-  const z0 = up ? 109 : 122.5; beams(c, t, -53.8, z0, -41.5, 136); pendants(c, t, -53, z0 + 1, -42, 135, 3.6, c.y + 2.6);
-}
-function towerhall(c) { // under the tower: flagstones, a ribbed ceiling, oak settles and a great lantern
-  const t = tools(c), { u, box } = t, m = c.m, [x0, z0, x1, z1] = [-50.8, 142.6, -44.6, 154.2], h = c.top;
-  for (let k = 0; k <= 3; k++) { const z = z0 + (z1 - z0) * k / 3; box(m.lime || u.col, x0, h - 0.32, z - 0.14, x1, h, z + 0.14); if (k < 3) for (const [a, b, d, e] of [[x0, z, x1, z + (z1 - z0) / 3], [x1, z, x0, z + (z1 - z0) / 3]]) for (let i = 0; i < 14; i++) { const p = (i + 0.5) / 14, X = a + (d - a) * p, Z = b + (e - b) * p; box(u.col, X - 0.24, h - 0.22, Z - 0.16, X + 0.24, h, Z + 0.16); } }
-  for (const z of [145.5, 151]) for (const [x, d] of [[x0 + 0.02, 'e'], [x1 - 0.02, 'w']]) t.at(x, z, d, 1.9, 0.55, (b, s) => { b(m.dark, -0.95, 0.42, 0, 0.95, 0.48, 0.55); b(m.dark, -0.95, 0.1, 0, 0.95, 1.35, 0.06); for (const e of [-0.95, 0.87]) b(m.dark, e, 0, 0, e + 0.08, 0.75, 0.55); b(u.navy, -0.85, 0.48, 0.06, 0.85, 0.55, 0.53); s(0.55); });
-  const X = (x0 + x1) / 2, Z = 148.4; box(u.black, X - 0.02, h - 1, Z - 0.02, X + 0.02, h, Z + 0.02); octagon(c.T, u.warm, X, Z, 0.24, h - 1.65, h - 1.1, 0.3); octagon(c.T, u.black, X, Z, 0.36, h - 1.1, h - 0.9, 0.06); octagon(c.T, u.black, X, Z, 0.06, h - 1.8, h - 1.65, 0.28); t.lamp(X, h - 1.6, Z, 1.6); t.lamp(X, h - 1, z0 + 1.8, 0.8);
-}
-export const UNION = { venues, pub, commons, towerhall };

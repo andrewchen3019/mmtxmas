@@ -552,14 +552,14 @@ export function keeper() {
         if (!h.stage && d < 45 && (door < 26 || h === here) && !houses.some((o) => o.job && o !== h)) h.start(l);
         if (h.job) { if (h === here || door < 4) h.finish(); else if (h.job.next().done) { h.job = null; h.stage = 2; } }
         if (h.stage === 2 && d > 90) h.drop();
-        if (h.fake) h.fake.visible = !(h.stage === 2 && (h === here || (!here && door < 26)));
+        if (h.fake) h.fake.visible = !(h.stage === 2 && (h === here || (!here && door < (h.reach || 26))));
         if (h.stage !== 2) continue;
         const f = h.level(y), r = h === here && h.rooms[h.labelAt(x, z, y)], tall = r && r.hall && !r.every, well = h === here && (h.stairs || []).some((s) => { const p = s.at(3, 6), q = h.world(h.u0 + p[0] * S, h.w0 + p[1] * S); return Math.hypot(q[0] - x, q[1] - z) < 13; });
-        h.groups.forEach((g, i) => { g.visible = h === here ? tall || !!(r && r.group && r.group !== 'x' && h.floors < 4) || Math.abs(i - f) < (well ? 2 : 1) : !here && (h.fake ? door < 26 : i === 0 && door < 18); });
+        h.groups.forEach((g, i) => { g.visible = h === here ? tall || !!(r && r.group && r.group !== 'x' && h.floors < 4) || Math.abs(i - f) < (well ? 2 : 1) : !here && (h.fake ? door < (h.reach || 26) : i === 0 && door < 18); });
       }
       // indoors the moon does not reach the floor, and the lamps are reflected from all sides
       sun ??= [l.moon.intensity, l.hemi.intensity]; k += Math.sign((here ? 1 : 0) - k) * Math.min(Math.abs((here ? 1 : 0) - k), dt * 3);
-      if (here) lift = here.kind === 'bryan' ? 1.7 : 1.15; // raw concrete swallows the light, and the hall is deep
+      if (here) lift = here.lift || 1.15; // raw concrete swallows the light, and the hall is deep
       if (k !== kk) { kk = k; l.moon.intensity = sun[0] * (1 - k); l.hemi.intensity = sun[1] + (lift - sun[1]) * k; }
       if (here !== was) { was = here; if (here && l.state === 'play') ui.toast(here.name, 1800); }
     },

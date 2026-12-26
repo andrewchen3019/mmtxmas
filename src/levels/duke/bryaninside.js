@@ -28,23 +28,11 @@ const Q = () => (q_ ||= {
   tilef: surface('marble', { color: '#d8d2c4', scale: 0.7 }), parquet: surface('oakfloor', { color: new THREE.Color(1.5, 1.4, 0.95), scale: 0.7 }), beige: mat('#d9cdb4', { roughness: 0.9 }), duct: mat('#a9adb0', { roughness: 0.4, metalness: 0.7 }), pink: mat('#c2307e', { roughness: 0.7 }), lavender: mat('#8f7fc2', { roughness: 0.9 }), ink: mat('#17181a', { roughness: 0.9 }), chalk: mat('#efece2', { roughness: 0.9 }), dim: glow('#ffe0a8', 0.8), exit: glow('#ff4030', 1.6), machine: ['#c01820', '#1a4aa8', '#1d7a4a'].map((c) => glow(c, 0.7)), velvet: mat('#1f2c5c', { roughness: 1 }), curtain: mat('#6a1420', { roughness: 1, side: THREE.DoubleSide }),
 });
 
-export class BryanInside {
-  constructor(B, pts, cube) {
-    Object.assign(this, { B, pts, cube, name: 'Bryan Center', kind: 'bryan', doors: [], walls: [], groups: [], stage: 0, stairs: [], wins: [], floors: 4, Y: [B0, M0, P0, L0], rx: 1, rz: 0, u0: 0, w0: 0, nx: 0, lab: [] });
-    const X = pts.map((p) => p[0]), Z = pts.map((p) => p[1]); this.box = [Math.min(...X), Math.min(...Z), Math.max(...X), Math.max(...Z)];
-    this.rooms = [null, null, { id: 2, hall: true, size: 900, cells: [] }]; // all of it is one space to look through
-    houses.push(this);
-    addElevator(B, { x: -116.15, z: 7, rot: Math.PI, w: 1.9, d: 1.9, name: 'The elevator', speed: 1.6, start: 2, shaft: mat('#4d619a', { roughness: 0.8 }), stops: [{ y: B0, label: 'Lower level' }, { y: M0, label: "McDonald's" }, { y: P0, label: 'Plaza' }], storeyAt: (y) => (y < -6.7 ? '0' : y < -2.2 ? '1' : '2') });
-  }
+// A house drawn by hand, floor by floor: what the keeper in interiors.js needs to know, and its parts built one per frame
+export class HandHouse {
   loc(x, z) { return [x, z]; }
   world(x, z) { return [x, z]; }
   labelAt() { return 2; }
-  level(y) { return y < -5.5 ? 0 : y < -2.75 ? 1 : y < -0.7 ? 3 : 2; }
-  has(x, z, y = null) {
-    const b = this.box, c = this.cube; if (x < b[0] || x > b[2] || z < b[1] || z > b[3] || (y !== null && (y < -10 || y > 5.4))) return false;
-    if (x < -141.31 && y !== null && y < -0.5 && z > -20) return false; // the patio
-    return inPoly(this.pts, x, z) || (x > c.x0 && x < c.x1 && z > 10 && z < c.door);
-  }
   away(x, z) { const b = this.box; return Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - z, 0, z - b[3])); }
   solid(x0, y0, z0, x1, y1, z1, occ = false, surf = 'stone') {
     if (!this.record) return; const B = this.B, n = B.colliders.length; B.block(Math.min(x0, x1), y0, Math.min(z0, z1), Math.max(x0, x1), y1, Math.max(z0, z1), occ, surf); for (const c of B.colliders.splice(n)) this.grid.insert(c);
@@ -53,7 +41,7 @@ export class BryanInside {
   finish() { if (this.job) { while (!this.job.next().done); this.job = null; this.stage = 2; } }
   drop() { for (const g of this.groups) { g.traverse((o) => o.geometry?.dispose()); this.B.scene.remove(g); } this.groups = []; this.stage = 0; }
   *work() {
-    for (const [i, part] of [shell, plazaLevel, landing, foodLevel, basement, offices, theaters].entries()) {
+    for (const [i, part] of this.parts.entries()) {
       const k = new Kit(this); part(k); const g = new THREE.Group(), E = { scene: g }; g.visible = false; k.T.emit(E);
       for (const q of E.prebuilt || []) { q.castShadow = false; q.geometry.computeBoundingSphere(); }
       this.B.scene.add(g); this.groups[i] = g;
@@ -63,8 +51,25 @@ export class BryanInside {
   }
 }
 
+export class BryanInside extends HandHouse {
+  constructor(B, pts, cube) {
+    super();
+    Object.assign(this, { B, pts, cube, name: 'Bryan Center', kind: 'bryan', doors: [], walls: [], groups: [], stage: 0, stairs: [], wins: [], lift: 1.7, parts: [shell, plazaLevel, landing, foodLevel, basement, offices, theaters], floors: 4, Y: [B0, M0, P0, L0], rx: 1, rz: 0, u0: 0, w0: 0, nx: 0, lab: [] });
+    const X = pts.map((p) => p[0]), Z = pts.map((p) => p[1]); this.box = [Math.min(...X), Math.min(...Z), Math.max(...X), Math.max(...Z)];
+    this.rooms = [null, null, { id: 2, hall: true, size: 900, cells: [] }]; // all of it is one space to look through
+    houses.push(this);
+    addElevator(B, { x: -116.15, z: 7, rot: Math.PI, w: 1.9, d: 1.9, name: 'The elevator', speed: 1.6, start: 2, shaft: mat('#4d619a', { roughness: 0.8 }), stops: [{ y: B0, label: 'Lower level' }, { y: M0, label: "McDonald's" }, { y: P0, label: 'Plaza' }], storeyAt: (y) => (y < -6.7 ? '0' : y < -2.2 ? '1' : '2') });
+  }
+  level(y) { return y < -5.5 ? 0 : y < -2.75 ? 1 : y < -0.7 ? 3 : 2; }
+  has(x, z, y = null) {
+    const b = this.box, c = this.cube; if (x < b[0] || x > b[2] || z < b[1] || z > b[3] || (y !== null && (y < -10 || y > 5.4))) return false;
+    if (x < -141.31 && y !== null && y < -0.5 && z > -20) return false; // the patio
+    return inPoly(this.pts, x, z) || (x > c.x0 && x < c.x1 && z > 10 && z < c.door);
+  }
+}
+
 // ---------------------------------------------------------------- tools: everything in campus coordinates
-class Kit {
+export class Kit {
   constructor(H) { this.H = H; this.T = new Batch(); this.lamps = []; this.m = M(); this.q = Q(); this.seed = 7; this.rnd = () => (this.seed = (this.seed * 16807) % 2147483647) / 2147483647; this.box = this.box.bind(this); }
   box(mt, x0, y0, z0, x1, y1, z1, hard = false, occ = false) {
     const p = (x, y, z) => [x, y, z], T = this.T;
