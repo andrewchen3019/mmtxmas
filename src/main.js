@@ -34,6 +34,15 @@ initTouch(renderer.domElement);
 
 const PORTRAIT = `${import.meta.env.BASE_URL}death/funeral_portrait.png`; // of the death screen
 
+// The games that can be played straight from the home screen: the place they are in, and how to begin
+const GAMES = {
+  basketball: { title: 'Basketball', about: 'One-on-one with Duke Bear in Cameron Indoor', wait: 'Walking over to Cameron Indoor…', level: 'uni', begin: (l) => { l.hoops.paid = true; l.hoops.start(l); } },
+  golf: { title: 'Mini golf', about: 'Five snowy holes in the Sky Lobby', wait: 'Taking the elevator to the Sky Lobby…', level: 'city', begin: (l) => { l.golf.paid.fill(9); l.golf.start(l); } },
+  pool: { title: 'Pool', about: 'Pot the colours, then the black', wait: 'Taking the elevator to the Sky Lobby…', level: 'city', begin: (l) => { const t = l.table; t.paid = 99; l.pos.set(t.x - 2, t.floor + 0.04, t.z); t.start(l); } },
+  sled: { title: 'Sled ride', about: "Down the mountain from Pika's Castle" },
+};
+const painted = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+
 const game = {
   mode: null,       // active Overworld or Level
   overworld: null,
@@ -42,6 +51,7 @@ const game = {
   health: HEALTH.max, // full again in every scene
   potions: 0,        // health potions Fergs carries, from scene to scene
   jolly: JOLLY.start, // the Jolly Blaster's ammunition, carried between the sleigh and the scenes
+  mini: null,        // a minigame started from the home screen: { lvl }, and what Fergs had before it
   sledDue: false,    // the present is under Pika's tree, but Fergs still has to get down the mountain
   paused: true,
 
@@ -53,17 +63,56 @@ const game = {
     this.paused = false;
     ui.showHUD(false);
     ui.hideOverlay();
-    ui.home(() => this.startAdventure());
+    ui.home(() => this.startAdventure(), () => this.minigames());
   },
-
-  // For testing: straight onto the court with Duke Bear (?play=basketball in the address)
-  async playBasketball() {
+  minigames() {
     if (this.entering) return;
+    ui.overlay('Minigames', `<div class="help">${Object.values(GAMES).map((g) => `<b>${g.title}</b><span>${g.about}</span>`).join('')}</div>`, [
+      ...Object.entries(GAMES).map(([id, g]) => ({ label: g.title, onClick: () => this.playMinigame(id) })),
+      { label: 'Back', secondary: true, onClick: () => { ui.hideOverlay(); document.getElementById('home-games').focus({ preventScroll: true }); } },
+    ], 'menu');
+  },
+  // Straight into a minigame. Whatever is won or lost there does not count in the adventure
+  async playMinigame(id) {
+    if (this.entering) return;
+    const g = GAMES[id];
     audio.unlock();
-    await this.enterLevel('uni');
-    ui.home(null);
-    this.startLevel(this.mode);
-    this.mode.hoops.start(this.mode);
+    if (phone) fillScreen();
+    this.mini = { lvl: null, health: this.health, potions: this.potions, jolly: this.jolly };
+    if (id === 'sled') { ui.hideOverlay(); await this.rideDown(); return; }
+    this.entering = this.paused = true;
+    ui.overlay(g.title, `<p>${g.wait}</p>`);
+    try {
+      const def = LEVELS[g.level];
+      await Promise.all([painted(), loadPlush([def.resident]).catch((e) => console.error('Somebody is missing:', e))]);
+      const lvl = new Level(renderer, this, def);
+      ui.home(null);
+      this.overworld.exit();
+      this.mode = lvl;
+      lvl.endIntro();
+      lvl.enter();
+      ui.hideOverlay();
+      g.begin(lvl);
+      this.mini.lvl = lvl;
+      lvl.update(0.016);
+    } catch (e) {
+      console.error('The minigame could not start:', e);
+      this.entering = false;
+      this.leaveMinigame();
+      return;
+    }
+    this.paused = this.entering = false;
+  },
+  leaveMinigame() {
+    const { health, potions, jolly } = this.mini;
+    Object.assign(this, { health, potions, jolly, mini: null });
+    if (this.mode !== this.overworld) this.mode.exit();
+    ui.hideInfoBox(); ui.cinema(false); ui.setAlert(0);
+    this.home();
+  },
+  // the way out of a scene, as a button
+  get wayOut() {
+    return this.mini ? { label: 'Back to the home screen', secondary: true, onClick: () => this.leaveMinigame() } : { label: 'Back to the sleigh', secondary: true, onClick: () => this.backToOverworld() };
   },
 
   // Brown Bear's briefing, then up into the sky. Without the intro's files the game simply starts.
@@ -140,14 +189,14 @@ const game = {
     if (document.pointerLockElement) document.exitPointerLock();
     audio.stopMusic();
     await ui.fade(true, 450);
-    ui.hideOverlay(); ui.setLand(null); ui.showHUD(false);
+    ui.home(null); ui.hideOverlay(); ui.setLand(null); ui.showHUD(false);
     this.mode.exit();
     const ride = this.mode = new SledRide(renderer, this);
     ride.update(0.016);
     ui.cinema(true);
     ui.infoBox({
       title: 'Down the mountain!',
-      body: `${this.finished ? '' : 'The present is under the tree! Now ride Pika\'s sled down to the Mew Mew sleigh.<br>'}${touch.on ? 'Steer with the stick: forward to go faster, back to brake. Hop over logs with <b>Hop</b>.' : 'Steer with <kbd>A</kbd> <kbd>D</kbd>, lean forward with <kbd>W</kbd>, brake with <kbd>S</kbd> and hop over logs with <kbd>Space</kbd>.'}`,
+      body: `${this.finished || this.mini ? '' : 'The present is under the tree! Now ride Pika\'s sled down to the Mew Mew sleigh.<br>'}${touch.on ? 'Steer with the stick: forward to go faster, back to brake. Hop over logs with <b>Hop</b>.' : 'Steer with <kbd>A</kbd> <kbd>D</kbd>, lean forward with <kbd>W</kbd>, brake with <kbd>S</kbd> and hop over logs with <kbd>Space</kbd>.'}`,
       buttons: [{ label: 'Ride!', onClick: () => { ui.hideInfoBox(); ui.cinema(false); document.activeElement?.blur(); ride.go(); } }],
     });
     this.paused = this.entering = false;
@@ -156,11 +205,11 @@ const game = {
   // at the foot of the mountain; `id`: the place whose present is now delivered
   rideDone(id, body) {
     this.sledDue = false;
-    if (id) { this.levelComplete(id, body); return; }
+    if (id && !this.mini) { this.levelComplete(id, body); return; }
     this.paused = true;
     ui.overlay('What a ride!', body, [
       { label: 'Ride again', onClick: () => this.rideDown() },
-      { label: 'Back to the sleigh', secondary: true, onClick: () => this.backToOverworld() },
+      this.wayOut,
     ]);
   },
 
@@ -188,11 +237,11 @@ const game = {
   menu() {
     if (this.paused || this.entering || ui.overlayOpen || !touch.kind) return;
     const help = touch.help, m = this.mode, box = audio.jukebox;
-    const games = ['golf', 'pool', 'hoops'].includes(touch.kind);
+    const games = ['golf', 'pool', 'hoops'].includes(touch.kind.split('-')[0]);
     this.paused = true;
     const show = () => ui.overlay('Paused', `<div class="help">${help.map(([a, b]) => `<b>${a}</b><span>${b}</span>`).join('')}</div>`, [
       { label: 'Resume', onClick: () => { ui.hideOverlay(); this.paused = false; } },
-      ...(m === this.overworld || games ? [] : [{ label: 'Back to the sleigh', secondary: true, onClick: () => this.backToOverworld() }]),
+      ...(m === this.overworld || (games && !this.mini) ? [] : [this.wayOut]),
       { label: audio.muted ? 'Sound: off' : 'Sound: on', secondary: true, onClick: () => { audio.toggleMute(); show(); } },
       ...(box.songs.length ? [
         { label: box.on ? 'Music: on' : 'Music: off', secondary: true, onClick: () => { box.toggle(); show(); } },
@@ -208,9 +257,9 @@ const game = {
     const lvl = this.mode;
     this.paused = true;
     if (document.pointerLockElement) document.exitPointerLock();
-    ui.overlay('Leave this place?', '<p>Fly back to the sleigh?</p>', [
+    ui.overlay('Leave this place?', this.mini ? '' : '<p>Fly back to the sleigh?</p>', [
       { label: this.mode.sledding ? 'Keep riding' : this.finished ? 'Keep exploring' : 'Keep sneaking', onClick: () => { ui.hideOverlay(); this.paused = false; } },
-      { label: 'Back to the sleigh', secondary: true, onClick: () => this.backToOverworld() },
+      this.wayOut,
     ]);
   },
 
@@ -288,7 +337,8 @@ async function boot() {
   game.overworld = new Overworld(renderer, game);
   game.mode = game.overworld;
   const play = new URLSearchParams(location.search).get('play'); // for testing
-  if (play === 'basketball') { ui.hideOverlay(); game.playBasketball(); } else if (play === 'sled') game.rideDown(); else game.home();
+  game.home();
+  if (GAMES[play]) game.playMinigame(play);
 }
 
 // Lock the mouse for looking around in the stealth scenes (only from a real click; may be refused)
@@ -326,7 +376,7 @@ function playing() {
   if (!m || game.paused || game.entering || ui.overlayOpen) return null;
   if (m === game.overworld) return m.atHome || m.crash ? null : 'fly';
   if (m.sledding) return m.state === 'ride' ? 'sled' : null;
-  return { play: m.exploring ? 'explore' : 'foot', golf: 'golf', pool: 'pool', hoops: 'hoops' }[m.state] || null;
+  return { play: m.exploring ? 'explore' : 'foot', golf: 'golf', pool: 'pool', hoops: m.hoops?.pad }[m.state] || null;
 }
 document.addEventListener('visibilitychange', () => audio.rest(document.hidden));
 
@@ -338,7 +388,10 @@ function frame() {
   if (m) {
     if (m.camera.aspect !== innerWidth / innerHeight) { m.camera.aspect = innerWidth / innerHeight; m.camera.updateProjectionMatrix(); }
     touch.play(playing());
-    if (!game.paused && !ui.overlayOpen) { m.update(dt); autoQ.tick(dt); }
+    if (!game.paused && !ui.overlayOpen) {
+      m.update(dt); autoQ.tick(dt);
+      if (game.mini?.lvl === m && m.state === 'play') game.leaveMinigame(); // he stopped playing
+    }
     if (input.justPressed('KeyG')) quality.cycle();
     soundKeys();
     if (input.justPressed('KeyI')) ui.toggleInfo();

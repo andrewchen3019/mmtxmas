@@ -16,7 +16,7 @@ const ICON = {
   sneak: '<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><path d="M4 20L20 4"/>',
   eye: '<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.5"/>',
   auto: '<path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/>', stop: '<path d="M6 6l12 12M18 6L6 18"/>', ball: '<circle cx="12" cy="12" r="8"/>',
-  swap: '<path d="M4 9h15l-4-4M20 15H5l4 4"/>',
+  replay: '<path d="M4 5v5h5M4.6 10a8 8 0 1 1-.3 4.5"/>', swap: '<path d="M4 9h15l-4-4M20 15H5l4 4"/>',
 };
 // The buttons of each kind of play, biggest first: [key, word, icon, 'toggle' or 'aim' (dragging it looks around too)]
 const PADS = {
@@ -26,7 +26,9 @@ const PADS = {
   sled: [['Space', 'Hop', 'up']],
   golf: [['Space', 'Putt', 'ball'], ['KeyE', 'Stop', 'stop']],
   pool: [['Space', 'Shoot', 'ball'], ['KeyE', 'Stop', 'stop']],
-  hoops: [['Space', 'Shoot', 'ball'], ['KeyE', 'Move / steal', 'swap'], ['KeyQ', 'Stop', 'stop']],
+  hoops: [['Space', 'Shoot', 'ball'], ['KeyE', 'Move / steal', 'swap'], ['KeyR', 'Replay', 'replay'], ['KeyQ', 'Stop', 'stop']],
+  'hoops-over': [['Space', 'Play again', 'ball'], ['KeyE', 'Difficulty', 'swap'], ['KeyR', 'Replay', 'replay'], ['KeyQ', 'Stop', 'stop']],
+  'hoops-tape': [['KeyR', 'Skip', 'stop']],
 };
 const LOOKING = ['Drag on the right', 'Look around'];
 const USE = ['Red button', 'Tap it to open a door, call an elevator or place the present'];
@@ -39,7 +41,7 @@ export const HELP = {
   golf: [['Stick', 'Aim, or drag on the right'], ['Putt', 'Hold for power, let go to putt']],
   pool: [['Stick', 'Aim; forward and back for spin'], ['Drag on the right', 'Aim finely'], ['Shoot', 'Hold for power, let go to shoot']],
   hoops: [['Stick', 'Move'], ['Shoot', 'Hold, and let go in the green. Tap for a pump fake. Close to the basket: dunk or layup. Without the ball: jump to block'],
-    ['Move / steal', 'With the ball: crossover, spin or step-back. Without it: steal']],
+    ['Move / steal', 'With the ball: crossover, spin or step-back. Without it: steal'], ['Replay', 'See the last big play again']],
 };
 
 export const touch = {
@@ -57,9 +59,10 @@ export const touch = {
     if (!this.on) kind = null;
     if (kind !== this.kind) {
       this.kind = kind;
-      if (kind) this.help = HELP[kind];
+      const base = kind?.split('-')[0] || ''; // 'hoops-over' is still basketball
+      if (kind) this.help = HELP[base];
       letGo();
-      document.body.dataset.play = kind || '';
+      document.body.dataset.play = base;
       root.classList.toggle('hidden', !kind);
       pad.replaceChildren(...(PADS[kind] || []).map(button));
     }

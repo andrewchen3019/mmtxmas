@@ -153,9 +153,11 @@ Christmas tree is. Press **Start sneaking** when you're ready.
    game to 11: hold `Space` to shoot and let go in the green, jump with `Space` to block, steal with `E`, stop with `Q`.
    With the ball, `E` is a dribble move: a crossover, a spin with `W`, a step-back with `S`, behind the back when standing
    still. A tap of `Space` is a pump fake; near the rim he dunks or lays it up. A green ring shows where a rebound comes
-   down, and after taking Duke Bear's miss the ball has to go back out past the arc.
+   down, and after taking Duke Bear's miss or stealing the ball it has to go back out past the arc;
+   a steal does not stop play. Choose Easy, Normal, Hard or All-Star before the game. `R` shows the last big play again in slow motion.
    The first win of a visit earns three health potions.
-   For testing, `?play=basketball` at the end of the address goes straight to the court.
+   It can also be started with **Minigames** on the home screen, like the mini golf, pool and sled ride; nothing won there counts in the adventure.
+   `?play=basketball` (or `golf`, `pool`, `sled`) at the end of the address goes straight there.
 3. **Big Lion's Volcano Observatory.** Climb the volcano, whose summit stands above a moonlit sea of cloud. The
    observatory is a concrete drum under a steel dome with its shutter open: inside are a one-metre reflector on a
    fork mount, the volcanologists' control desk, drum seismographs that are still drawing, and instrument racks. Around it stand
@@ -249,7 +251,7 @@ src/levels/golf.js  The mini golf game on the simulator in the Sky Lobby: five h
 src/levels/skyline.js  The city round Mew Mew Tower: street grid, traffic, buildings and their roofs, harbour, mountains
 src/levels/observatory.js  The volcano observatory: drum, dome, telescope, control room, huts, mast and stations
 src/levels/volcanoscape.js  Round the volcano: broken rock, smoke and steam, lower flanks, sea of cloud, distant peaks
-src/levels/hoops.js  One-on-one basketball with Duke Bear in Cameron Indoor (rules, ball and Duke Bear's play: hoopsMatch.js)
+src/levels/hoops.js  One-on-one basketball with Duke Bear in Cameron Indoor (rules, ball and Duke Bear's play: hoopsMatch.js, instant replay: hoopsReplay.js)
 src/levels/duke/    West Campus: gothic building kit, buildings and Chapel, West Union and its plaza, traffic circle, surveyed footprints
 src/levels/sled/    The sled run down from Pika's Castle: course.js (slope, obstacles, physics), ride.js (the scene), model.js
 src/levels/balintore/  Pika's Castle: geometry kit, exterior, interior, furniture and painted textures
