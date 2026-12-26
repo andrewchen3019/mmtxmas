@@ -115,7 +115,7 @@ export const ui = {
     clearTimeout(this._toastTimer);
     this._toastTimer = setTimeout(() => t.classList.add('hidden'), ms);
   },
-  // Show a modal card. buttons: [{label, secondary, onClick}]
+  // Show a modal card. buttons: [{label, secondary, first (has the focus), onClick}]
   // `look`: optional class for a different style ('died')
   overlay(title, bodyHtml, buttons = [], look = '') {
     $('overlay').className = look;
@@ -127,16 +127,18 @@ export const ui = {
       const el = document.createElement('button');
       el.textContent = b.label;
       if (b.secondary) el.classList.add('secondary');
+      if (b.first) el.dataset.first = '1';
       el.addEventListener('click', (e) => { e.stopPropagation(); b.onClick(); });
       box.appendChild(el);
     }
-    const first = box.querySelector('button');
+    const first = box.querySelector('[data-first]') || box.querySelector('button');
     if (first) setTimeout(() => first.focus(), 30);
   },
   // The home screen; null takes it away
-  home(onStart) {
+  home(onStart, onGames) {
     $('home').classList.toggle('hidden', !onStart);
     $('home-start').onclick = onStart;
+    $('home-games').onclick = onGames;
     if (onStart) $('home-start').focus({ preventScroll: true });
   },
   // The title and buttons over the ending; null takes them away
