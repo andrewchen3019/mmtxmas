@@ -40,6 +40,10 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), other = (w) => (w === 'F
 // Fergs' dribble moves [seconds, speed, chance to put Duke Bear on the floor], and his ways to the rim: seconds in the air
 export const MOVES = { cross: [0.28, 6.6, 0.24], behind: [0.3, 5.4, 0.2], spin: [0.46, 5.2, 0.16], back: [0.26, 6.2, 0.18] };
 const FLIGHT = { two: 0.55, tomahawk: 0.55, windmill: 0.68, spin360: 0.7, frog: 0.72, layup: 0.52 };
+// The glass with its frame, its mount and the clock on top, as boxes [from, to] of u, y, v
+export const BOARD = [[[-0.46, 2.78, -0.94], [-0.35, 3.99, 0.94]], [[-0.82, 3.14, -0.26], [-0.42, 3.66, 0.26]], [[-0.61, 4.04, -0.41], [-0.4, 4.52, 0.41]]];
+const GIRTH = 0.74, TALL = { F: 1.02, D: 1.1 }, WIDE = { F: 0.25, D: 0.4 }; // how near they get to each other, and the size of each one
+const STEEP = { F: 1.05, D: 0.85 }; // how far round the side of the rim, in radians, a dunk can end
 const player = () => ({ twist: 0, move: null, hand: 1, down: 0, u: 0, v: 0, y: 0, vu: 0, vv: 0, vy: 0, face: 0, stun: 0, slam: null, wind: 0 });
 
 export class Match {
@@ -47,6 +51,29 @@ export class Match {
   constructor(ratings = 'normal', rnd = Math.random) { this.level = skilled(typeof ratings === 'string' ? rated(MARK[ratings] ?? 50) : ratings); this.rnd = rnd; this.events = []; this.F = player(); this.D = player(); this.ball = { u: 0, v: 0, y: 1, vu: 0, vv: 0, vy: 0 }; this.reset(); }
   reset() { this.fresh = 1; this.score = { F: 0, D: 0 }; this.time = 0; this.winner = null; this.check('F'); }
   say(...e) { this.events.push(e); }
+  // out of the backboard: the way out of `box` for a ball at b, or null
+  hit(b, [lo, hi]) {
+    const q = [b.u, b.y, b.v], c = q.map((x, i) => clamp(x, lo[i], hi[i])), d = q.map((x, i) => x - c[i]), l = Math.hypot(...d);
+    if (l >= BALL_R) return null; if (l > 1e-6) return { n: d.map((x) => x / l), push: BALL_R - l };
+    const f = b.u > (lo[0] + hi[0]) / 2; return { n: [f ? 1 : -1, 0, 0], push: (f ? hi[0] - b.u : b.u - lo[0]) + BALL_R };
+  }
+  // a body high enough to reach the glass stays on its own side of it
+  offGlass(w) {
+    const p = this[w], [lo, hi] = BOARD[0], r = WIDE[w]; if (p.y + TALL[w] < lo[1] || p.y > hi[1] || Math.abs(p.v) > hi[2] + r) return;
+    if (p.u > (lo[0] + hi[0]) / 2) p.u = Math.max(p.u, hi[0] + r); else p.u = Math.min(p.u, lo[0] - r);
+  }
+  // they are solid: neither walks, jumps or lands through the other
+  apartFrom(dt) {
+    const { F, D } = this, share = F.slam ? 0 : D.slam ? 1 : F.post ? 0.1 : F.move ? 0.3 : 0.7; // how much of it Fergs gives way
+    for (let i = 0; i < 6; i++) {
+      for (const w of ['F', 'D']) { const p = this[w]; p.u = clamp(p.u, COURT.back + 0.3, COURT.front - 0.3); p.v = clamp(p.v, -COURT.side + 0.3, COURT.side - 0.3); this.offGlass(w); }
+      const gap = this.apart(), dy = Math.abs(F.y - D.y); if (gap >= GIRTH - 1e-4 || dy > 1.7) return;
+      const k = dy > 1.12 ? Math.min(GIRTH - gap, i ? 0 : dt * 5) : GIRTH - gap; // one comes down on the other: he is eased aside in time
+      let nu = (F.u - D.u) / (gap || 1), nv = (F.v - D.v) / (gap || 1); if (gap < 1e-3) { nu = 0; nv = 1; }
+      const f = i < 2 ? share : i < 4 ? 1 - share : 0.5; if (i > 1) { const t = 0.5 * (this.F.v >= this.D.v ? 1 : -1); nv += t; const l = Math.hypot(nu, nv) || 1; nu /= l; nv /= l; } // against the glass or a line: slide along it
+      F.u += nu * k * f; F.v += nv * k * f; D.u -= nu * k * (1 - f); D.v -= nv * k * (1 - f);
+    }
+  }
   dist(p) { return Math.hypot(p.u, p.v); }
   apart() { return Math.hypot(this.F.u - this.D.u, this.F.v - this.D.v); }
   // how much the other one is in the way of a shot, 0 to 1
@@ -91,17 +118,14 @@ export class Match {
     if (this.phase === 'check') { if ((this.wait -= dt) <= 0) this.phase = 'play'; this.carry(); return; }
     if (this.phase === 'over') return;
     if (this.phase === 'scored') {
-      this.fly(dt); this.body(F, dt, 0, 0, 4); this.body(D, dt, 0, 0, 4);
+      this.fly(dt); this.body(F, dt, 0, 0, 4); this.body(D, dt, 0, 0, 4); this.apartFrom(dt);
       if ((this.wait -= dt) <= 0) { if (Math.max(this.score.F, this.score.D) >= WIN) { this.phase = 'over'; this.winner = this.score.F > this.score.D ? 'F' : 'D'; this.say('over', this.winner); } else this.check(other(this.scorer)); }
       return;
     }
     if (this.has && (this.clock -= dt) <= 0 && !F.slam && !D.slam && !D.wind && !this.charge) { this.say('clock', this.has); this.check(other(this.has)); return; }
     this.fergs(dt, inp); if (this.phase !== 'play') return;
     this.duke(dt); if (this.phase !== 'play') return;
-    // they can't walk through each other
-    const gap = this.apart(), need = F.move ? 0.5 : 0.8;
-    if (gap < need && !F.slam && !D.slam && Math.abs(F.y - D.y) < 0.8) { const nu = (F.u - D.u) / (gap || 1), nv = (F.v - D.v) / (gap || 1), k = need - gap; const f = F.post ? 0.1 : 0.7; F.u += nu * k * f; F.v += nv * k * f; D.u -= nu * k * (1 - f); D.v -= nv * k * (1 - f); } // in the post it is Duke Bear who gives way
-    for (const p of [F, D]) { p.u = clamp(p.u, COURT.back + 0.3, COURT.front - 0.3); p.v = clamp(p.v, -COURT.side + 0.3, COURT.side - 0.3); }
+    this.apartFrom(dt);
     if (this.clear && (this.has !== this.clear || this.points(this.clear) === 3)) { if (this.has === this.clear) { this.say('cleared', this.clear); this.clock = CLOCK; } this.clear = null; this.plan = null; }
     if (this.has) this.carry(dt); else { this.fly(dt); if (this.phase === 'play') this.loose(); }
   }
@@ -114,15 +138,15 @@ export class Match {
   turn(p, to, dt) { p.face += Math.atan2(Math.sin(to - p.face), Math.cos(to - p.face)) * Math.min(1, dt * 11); }
   // a leap to the rim, with the ball in hand
   soar(who, dt) {
-    const p = this[who], s = p.slam, o = this[other(who)], L = Math.hypot(s.u, s.v) || 1, off = who === 'D' ? HANG : 0.42, gu = s.u / L * off, gv = s.v / L * off;
+    const p = this[who], s = p.slam, o = this[other(who)], L = Math.hypot(s.u, s.v) || 1, side = clamp(Math.atan2(s.v, s.u), -STEEP[who], STEEP[who]), off = who === 'D' ? HANG : 0.42, gu = Math.cos(side) * off, gv = Math.sin(side) * off;
     s.t += dt / (FLIGHT[s.style] + (who === 'D' ? 0.12 : 0)); const k = Math.min(1, s.t);
     if (s.style === 'layup') { // past the side of the rim, and the ball laid up softly
-      const a = Math.atan2(s.v, s.u) + s.side * 0.55, k2 = k * k * (3 - 2 * k); p.u = s.u + (Math.cos(a) * 0.95 - s.u) * k2; p.v = s.v + (Math.sin(a) * 0.95 - s.v) * k2; p.y = 1.05 * Math.sin(k * Math.PI * 0.62); p.face = Math.atan2(-p.v, -p.u);
+      const a = clamp(Math.atan2(s.v, s.u) + s.side * 0.55, -1.3, 1.3), k2 = k * k * (3 - 2 * k); p.u = s.u + (Math.cos(a) * 0.95 - s.u) * k2; p.v = s.v + (Math.sin(a) * 0.95 - s.v) * k2; p.y = 1.05 * Math.sin(k * Math.PI * 0.62); p.face = Math.atan2(-p.v, -p.u);
       if (k >= 0.8) { p.slam = null; p.vy = 0.4; p.vu *= 0.3; p.vv *= 0.3; const good = this.rnd() < 0.93 - 0.25 * this.contest(); this.carry(); this.launch(who, good ? 0 : 0.3, good ? 0 : (this.rnd() - 0.5) * 0.3); }
       return;
     }
     if (s.style === 'spin360') p.twist = Math.PI * 2 * Math.min(1, k / 0.8);
-    p.u = s.u + (gu - s.u) * k; p.v = s.v + (gv - s.v) * k; p.y = 2.05 * Math.sin(k * Math.PI * 0.55); p.face = Math.atan2(-p.v, -p.u);
+    const h = s.u < 0.5 ? Math.min(1, k / 0.5) : k; p.u = s.u + (gu - s.u) * h; p.v = s.v + (gv - s.v) * h; /* from behind the glass: under it first, then up */ p.y = 2.05 * Math.sin(k * Math.PI * 0.55); p.face = Math.atan2(-p.v, -p.u);
     if (who === 'D' && !s.met && s.t > 0.25 && s.t < 0.9 && this.apart() < 1.5 && o.y > 0.2) { // Fergs is up there with him
       s.met = true; if (this.rnd() < this.level.reject) { this.shot = { who, points: 2, touched: true, t: 0 }; Object.assign(this.ball, { u: p.u, v: p.v, y: p.y + 1.1 }); p.slam = null; this.swat(who); return; }
     }
@@ -228,6 +252,7 @@ export class Match {
       if (fd < 1.7 && (fu * gu + fv * gv) / fd > 0.25) { const k = 1.3 * (1.9 - fd); gu += -fv / fd * P.side * k; gv += fu / fd * P.side * k; const q = Math.hypot(gu, gv) || 1; gu /= q; gv /= q; }
       this.body(D, dt, L > 0.25 ? gu : 0, L > 0.25 ? gv : 0, 4.2 * this.level.legs * (wall ? 0.72 : 1)); this.turn(D, Math.atan2(-D.v, -D.u) * (L < 0.6) + Math.atan2(gv, gu) * (L >= 0.6), dt);
       if (D.stun > 0 || this.clear) return;
+      if (r < 1.95 && D.u < -0.05) { this.plan = { u: 1.4, v: Math.sign(D.v || 1) * 1.1, side: P.side, t: P.t, there: 0 }; return; } // behind the glass: round to the front first
       if (r < 1.95) { D.dunk = this.apart() > 1.6 || this.rnd() < (wall ? 0.25 : 0.55); D.wind = 0.001; this.say('gather', 'D'); return; }
       if (L < 0.5) P.there += dt;
       if ((P.there && (this.apart() > 1.7 || P.there > 0.55)) || this.clock < 2.2) { D.wind = 0.001; this.say('gather', 'D'); return; }
@@ -254,9 +279,9 @@ export class Match {
   landing(h = 1.2) { const b = this.ball, t = b.y > h ? (b.vy + Math.sqrt(b.vy * b.vy + 2 * G * (b.y - h))) / G : 0; return { u: b.u + b.vu * t, v: b.v + b.vv * t, t }; }
   // in somebody's hands; it takes a moment to get there from where it was caught or knocked away
   carry(dt = 0) {
-    this.hold(); const f = this.from, b = this.ball; if (!f) return;
-    if ((f.k -= dt / 0.16) <= 0) { this.from = null; return; }
-    for (const a of ['u', 'v', 'y']) b[a] += (f[a] - b[a]) * f.k;
+    this.hold(); const f = this.from, b = this.ball;
+    if (f) { if ((f.k -= dt / 0.16) <= 0) this.from = null; else for (const a of ['u', 'v', 'y']) b[a] += (f[a] - b[a]) * f.k; }
+    const g = this[this.has].u > -0.4; for (const box of BOARD) if (this.hit(b, box)) b.u = g ? box[1][0] + BALL_R : box[0][0] - BALL_R; // on his side of the glass
   }
   // dribbled, or held high for a shot
   hold() {
@@ -295,7 +320,7 @@ export class Match {
         const ru = b.u / d * RIM_R, rv = b.v / d * RIM_R, eu = b.u - ru, ev = b.v - rv, ey = b.y - RIM_Y, q = Math.hypot(eu, ev, ey);
         if (q < BALL_R + 0.01 && q > 1e-6) { const v = knock(eu / q, ey / q, ev / q, BALL_R + 0.01 - q, 0.5); if (s) s.touched = true; if (v > 0.6) this.say('rim', v); }
       }
-      if (b.y > 2.82 && b.y < 4.0 && Math.abs(b.v) < 0.97 && b.u < -0.375 + BALL_R && b.u > -0.6) { const v = knock(1, 0, 0, -0.375 + BALL_R - b.u, 0.6); if (s) s.touched = true; if (v > 0.6) this.say('board', v); }
+      for (const box of BOARD) { const h = this.hit(b, box); if (h) { const v = knock(h.n[0], h.n[1], h.n[2], h.push, 0.6); if (s) s.touched = true; if (v > 0.6) this.say('board', v); } }
       if (this.phase === 'play' && s && was >= RIM_Y && b.y < RIM_Y && Math.hypot(b.u, b.v) < RIM_R - 0.02) { this.basket(false); }
       if (this.phase === 'scored' && b.y > 2.4 && b.y < RIM_Y) { b.vu *= 0.97; b.vv *= 0.97; b.vy = Math.max(b.vy, -3.2); } // the net holds it back
       if (b.y < BALL_R) { b.y = BALL_R; if (b.vy < -0.5) this.say('bounce', -b.vy); b.vy = -b.vy * 0.72; b.vu *= 0.86; b.vv *= 0.86; if (s) s.touched = true; }
