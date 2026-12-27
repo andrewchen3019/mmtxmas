@@ -230,6 +230,7 @@ kbd {
 #hoops .score i { font-style: normal; font-size: 16px; min-width: 30px; text-align: center; background: #000; border-radius: 6px; padding: 3px 5px; color: #ff6a5a; }
 #hoops .score i:empty { visibility: hidden; }
 #hoops .score .f { color: #9dff9f; } #hoops .score .d { color: #a8c6ff; }
+#hoops .score em { position: absolute; left: 12px; width: 38%; bottom: -13px; height: 7px; border-radius: 4px; background: rgba(0, 0, 0, 0.6); overflow: hidden; opacity: 0; transition: opacity 0.3s; } #hoops .score em.on { opacity: 1; } #hoops .score em u { display: block; height: 100%; background: #6fe07a; } #hoops .score em.out u { background: #ff6a5a; }
 #hoops .say { white-space: pre-line; position: absolute; top: 88px; left: 50%; transform: translateX(-50%); width: max-content; max-width: 86vw; text-align: center; font-size: 27px; font-weight: 900; text-shadow: 0 2px 6px #000, 0 0 14px #000; opacity: 0; }
 #hoops .say.on { opacity: 1; animation: hoops-say 0.25s ease-out; }
 #hoops .say.good { color: #a5ffab; } #hoops .say.bad { color: #ffb3a8; }
@@ -291,6 +292,8 @@ body.touch #touch { display: block; position: fixed; inset: 0; z-index: 2; point
 #pad .b2 { right: calc(var(--r) + 98px); bottom: var(--b); width: 64px; height: 64px; }
 #pad .b3 { right: calc(var(--r) + 82px); bottom: calc(var(--b) + 78px); width: 60px; height: 60px; }
 #pad .b4 { right: calc(var(--r) + 6px); bottom: calc(var(--b) + 100px); width: 60px; height: 60px; }
+#pad .b5 { right: calc(var(--r) + 150px); bottom: calc(var(--b) + 70px); width: 60px; height: 60px; }
+#pad .b6 { right: calc(var(--r) + 170px); bottom: calc(var(--b) + 2px); width: 60px; height: 60px; }
 #pad .b1.held { background: #ffd76a; }
 #menu { right: var(--r); top: var(--t); width: 46px; height: 46px; }
 
