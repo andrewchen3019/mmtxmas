@@ -156,7 +156,7 @@ Christmas tree is. Press **Start sneaking** when you're ready.
    down, and after taking Duke Bear's miss or stealing the ball it has to go back out past the arc;
    a steal does not stop play. `Shift` sprints until he is out of breath. Hold `C` to post up: Fergs turns his back and pushes Duke Bear towards
    the basket, then `Space` is a hook shot or a dunk and `E` rolls off him. Before the game choose Worst ever, Easy, Normal, Hard, All-Star or Best ever, or rate each of his skills
-   (shooting, finishing, speed, defence, stealing, blocking, rebounding) from 0 to 100. Fadeaways from far out have a tiny green zone, and jumping as he goes up at the rim can block him. `R` shows the last big play again in slow motion.
+   (finishing, mid-range, three-point, ball handling, strength, on-ball defense, steal, block, speed, stamina) from 0 to 100. The blue bar is his energy: with little stamina his other skills fade. Fadeaways from far out have a tiny green zone, and jumping as he goes up at the rim can block him. `R` shows the last big play again in slow motion.
    The first win of a visit earns three health potions.
    It can also be started with **Minigames** on the home screen, like the mini golf, pool and sled ride; nothing won there counts in the adventure.
    `?play=basketball` (or `golf`, `pool`, `sled`) at the end of the address goes straight there.

@@ -230,7 +230,7 @@ kbd {
 #hoops .score i { font-style: normal; font-size: 16px; min-width: 30px; text-align: center; background: #000; border-radius: 6px; padding: 3px 5px; color: #ff6a5a; }
 #hoops .score i:empty { visibility: hidden; }
 #hoops .score .f { color: #9dff9f; } #hoops .score .d { color: #a8c6ff; }
-#hoops .score em { position: absolute; left: 12px; width: 38%; bottom: -13px; height: 7px; border-radius: 4px; background: rgba(0, 0, 0, 0.6); overflow: hidden; opacity: 0; transition: opacity 0.3s; } #hoops .score em.on { opacity: 1; } #hoops .score em u { display: block; height: 100%; background: #6fe07a; } #hoops .score em.out u { background: #ff6a5a; }
+#hoops .score em { position: absolute; left: 12px; width: 38%; bottom: -13px; height: 7px; border-radius: 4px; background: rgba(0, 0, 0, 0.6); overflow: hidden; opacity: 0; transition: opacity 0.3s; } #hoops .score em.on { opacity: 1; } #hoops .score em u { display: block; height: 100%; background: #6fe07a; } #hoops .score em.his { left: auto; right: 12px; } #hoops .score em.his u { background: #8fb8ff; } #hoops .score em.out u { background: #ff6a5a; }
 #hoops .say { white-space: pre-line; position: absolute; top: 88px; left: 50%; transform: translateX(-50%); width: max-content; max-width: 86vw; text-align: center; font-size: 27px; font-weight: 900; text-shadow: 0 2px 6px #000, 0 0 14px #000; opacity: 0; }
 #hoops .say.on { opacity: 1; animation: hoops-say 0.25s ease-out; }
 #hoops .say.good { color: #a5ffab; } #hoops .say.bad { color: #ffb3a8; }
@@ -247,7 +247,8 @@ kbd {
 body.touch #hoops .tape { top: var(--t); padding: 5px 14px; font-size: 17px; }
 #overlay .levels { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; } #overlay .levels button { font: inherit; font-size: 15px; font-weight: 700; color: #fff; cursor: pointer; padding: 7px 18px; border-radius: 20px; border: 2px solid rgba(255, 255, 255, 0.5); background: none; }
 #overlay .levels button:hover { border-color: #fff; } #overlay .levels button[aria-pressed="true"] { background: #1f5fd0; border-color: #fff; }
-#overlay .skills { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 28px; text-align: left; } #overlay .skills label { display: grid; grid-template-columns: minmax(0, 1fr) 120px 30px; align-items: center; gap: 10px; min-height: 30px; font-size: 14px; line-height: 1.15; }
+#overlay .skills { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 28px; text-align: left; } #overlay .skills fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } #overlay .skills legend { padding: 0; font-size: 15px; font-weight: 800; color: #ffd76a; }
+#overlay .skills label { display: grid; grid-template-columns: minmax(0, 1fr) 110px 30px; align-items: center; gap: 10px; min-height: 32px; font-size: 15px; line-height: 1.15; }
 #overlay .skills input { width: 100%; margin: 0; height: 28px; accent-color: #ffd76a; cursor: pointer; } #overlay .skills b { color: #ffd76a; text-align: right; font-variant-numeric: tabular-nums; }
 @media (max-width: 600px) { #overlay .skills { grid-template-columns: 1fr; } }
 @media (max-width: 760px) { #hoops .score { top: 76px; } #hoops .say { top: 140px; } #hoops .meter { top: 240px; } }
