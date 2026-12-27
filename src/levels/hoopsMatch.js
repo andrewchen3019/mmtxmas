@@ -7,27 +7,30 @@ const DASH = 1.3, TIRE = 2.2, REST = 4.5; // Fergs' sprint: how much faster, sec
 const CHASE = 4; // Duke Bear's speed after a loose ball
 // How good Duke Bear is. `green`: how wide Fergs' green part is; `aim`, `legs`: his shooting and speed; `lag`: seconds behind
 // Fergs' moves; `poke`: how often he goes for the ball, per second; `grip`: Fergs' chance to steal it; `block`: his chance to
-// block; `bite`: how easily he falls for fakes and moves; `read`, `guess`: seconds and metres he is off on a rebound
+// block; `bite`: how easily he falls for fakes and moves; `read`, `guess`: seconds and metres he is off on a rebound, `reach` how far he gets to it;
+// `calm`: how much Fergs in his face spoils his shot; `fumble`: how often he loses the ball on a dunk
 export const LEVELS = {
+  worst: { name: 'Worst ever', gap: 4, push: 4.5, reject: 1, green: 2.6, aim: 0, legs: 0.3, lag: 1.5, poke: 0, grip: 1, block: 0, bite: 4, read: 2.5, guess: 4, calm: 1.5, fumble: 1, reach: 0.35 },
   // `push`: how fast Fergs can back him down in the post; `gap`: how much room he leaves Fergs; `reject`: Fergs' chance to block him once he is up in the air with him
-  easy: { name: 'Easy', gap: 1.7, push: 2.5, reject: 0.72, green: 1.4, aim: 0.7, legs: 0.86, lag: 0.24, poke: 0.06, grip: 0.58, block: 0.25, bite: 1.35, read: 0.35, guess: 1.2 },
-  normal: { name: 'Normal', gap: 1.3, push: 2.1, reject: 0.58, green: 1, aim: 1, legs: 1, lag: 0.12, poke: 0.2, grip: 0.42, block: 0.5, bite: 1, read: 0.12, guess: 0.7 },
-  hard: { name: 'Hard', gap: 1.15, push: 1.7, reject: 0.48, green: 0.8, aim: 1.14, legs: 1.07, lag: 0.08, poke: 0.4, grip: 0.33, block: 0.62, bite: 0.75, read: 0.07, guess: 0.45 },
-  allstar: { name: 'All-Star', gap: 1.05, push: 1.35, reject: 0.4, green: 0.62, aim: 1.27, legs: 1.14, lag: 0.05, poke: 0.65, grip: 0.25, block: 0.74, bite: 0.5, read: 0.04, guess: 0.25 },
+  easy: { name: 'Easy', gap: 1.7, push: 2.5, reject: 0.72, green: 1.4, aim: 0.7, legs: 0.86, lag: 0.24, poke: 0.06, grip: 0.58, block: 0.25, bite: 1.35, read: 0.35, guess: 1.2, calm: 1, fumble: 0, reach: 0.85 },
+  normal: { name: 'Normal', gap: 1.3, push: 2.1, reject: 0.58, green: 1, aim: 1, legs: 1, lag: 0.12, poke: 0.2, grip: 0.42, block: 0.5, bite: 1, read: 0.12, guess: 0.7, calm: 1, fumble: 0, reach: 0.85 },
+  hard: { name: 'Hard', gap: 1.15, push: 1.7, reject: 0.48, green: 0.8, aim: 1.14, legs: 1.07, lag: 0.08, poke: 0.4, grip: 0.33, block: 0.62, bite: 0.75, read: 0.07, guess: 0.45, calm: 1, fumble: 0, reach: 0.85 },
+  allstar: { name: 'All-Star', gap: 1.05, push: 1.35, reject: 0.4, green: 0.62, aim: 1.27, legs: 1.14, lag: 0.05, poke: 0.65, grip: 0.25, block: 0.74, bite: 0.5, read: 0.04, guess: 0.25, calm: 1, fumble: 0, reach: 0.85 },
+  best: { name: 'Best ever', gap: 0.9, push: 0.3, reject: 0, green: 0.3, aim: 1.78, legs: 1.4, lag: 0.01, poke: 3, grip: 0.03, block: 1, bite: 0, read: 0, guess: 0, calm: 0, fumble: 0, reach: 1.3 },
 };
-// Each of his skills is rated 0 to 100 and sets these numbers; the four levels are the marks at 30, 50, 70 and 90
+// Each of his skills is rated 0 to 100 and sets these numbers; the levels are the marks at 0, 30, 50, 70, 90 and 100
 export const SKILLS = {
-  shooting: { name: 'Shooting', sets: ['aim'] }, finishing: { name: 'Finishing at the rim', sets: ['reject'] }, speed: { name: 'Speed', sets: ['legs'] },
-  defence: { name: 'Defence', sets: ['green', 'push', 'gap', 'lag', 'bite'] }, stealing: { name: 'Stealing', sets: ['poke', 'grip'] }, blocking: { name: 'Blocking', sets: ['block'] }, rebounding: { name: 'Rebounding', sets: ['read', 'guess'] },
+  shooting: { name: 'Shooting', sets: ['aim', 'calm'] }, finishing: { name: 'Finishing at the rim', sets: ['reject', 'fumble'] }, speed: { name: 'Speed', sets: ['legs'] },
+  defence: { name: 'Defence', sets: ['green', 'push', 'gap', 'lag', 'bite'] }, stealing: { name: 'Stealing', sets: ['poke', 'grip'] }, blocking: { name: 'Blocking', sets: ['block'] }, rebounding: { name: 'Rebounding', sets: ['read', 'guess', 'reach'] },
 };
-export const MARK = { easy: 30, normal: 50, hard: 70, allstar: 90 };
+export const MARK = { worst: 0, easy: 30, normal: 50, hard: 70, allstar: 90, best: 100 };
 export const rated = (n) => Object.fromEntries(Object.keys(SKILLS).map((k) => [k, n]));
 // the name of a level if all ratings are at its mark, else null
 export const levelOf = (r) => Object.keys(MARK).find((l) => Object.values(r).every((n) => n === MARK[l])) || null;
 export function skilled(r) {
-  const marks = Object.keys(MARK).map((l) => LEVELS[l]), o = { name: LEVELS[levelOf(r)]?.name || 'Custom' };
+  const at = Object.values(MARK), marks = Object.keys(MARK).map((l) => LEVELS[l]), o = { name: LEVELS[levelOf(r)]?.name || 'Custom' };
   for (const [k, { sets }] of Object.entries(SKILLS)) for (const a of sets) {
-    const x = (r[k] - 30) / 20, i = Math.min(2, Math.max(0, Math.floor(x))); o[a] = Math.max(0, marks[i][a] + (marks[i + 1][a] - marks[i][a]) * (x - i));
+    let i = 0; while (i < at.length - 2 && r[k] >= at[i + 1]) i++; const x = (r[k] - at[i]) / (at[i + 1] - at[i]); o[a] = marks[i][a] + (marks[i + 1][a] - marks[i][a]) * x;
   }
   return o;
 }
@@ -41,7 +44,7 @@ const player = () => ({ twist: 0, move: null, hand: 1, down: 0, u: 0, v: 0, y: 0
 
 export class Match {
   // ratings: as made by rated(), or the name of a level
-  constructor(ratings = 'normal', rnd = Math.random) { this.level = skilled(typeof ratings === 'string' ? rated(MARK[ratings] || 50) : ratings); this.rnd = rnd; this.events = []; this.F = player(); this.D = player(); this.ball = { u: 0, v: 0, y: 1, vu: 0, vv: 0, vy: 0 }; this.reset(); }
+  constructor(ratings = 'normal', rnd = Math.random) { this.level = skilled(typeof ratings === 'string' ? rated(MARK[ratings] ?? 50) : ratings); this.rnd = rnd; this.events = []; this.F = player(); this.D = player(); this.ball = { u: 0, v: 0, y: 1, vu: 0, vv: 0, vy: 0 }; this.reset(); }
   reset() { this.fresh = 1; this.score = { F: 0, D: 0 }; this.time = 0; this.winner = null; this.check('F'); }
   say(...e) { this.events.push(e); }
   dist(p) { return Math.hypot(p.u, p.v); }
@@ -124,6 +127,10 @@ export class Match {
       s.met = true; if (this.rnd() < this.level.reject) { this.shot = { who, points: 2, touched: true, t: 0 }; Object.assign(this.ball, { u: p.u, v: p.v, y: p.y + 1.1 }); p.slam = null; this.swat(who); return; }
     }
     if (who === 'F' && !s.met && s.t > 0.45) { s.met = true; const up = this.rnd() < 0.84 * this.level.block * (s.post ? 0.55 : 1); if (this.apart() < 1.35 && up) { this.shot = { who, points: 2, touched: true, t: 0 }; Object.assign(this.ball, { u: p.u, v: p.v, y: p.y + 1.1 }); p.slam = null; o.vy = JUMP; o.y = 0.01; this.swat(who); return; } }
+    if (s.t >= 1 && who === 'D' && this.rnd() < this.level.fumble) { // off the back of the rim, and away
+      p.slam = null; p.vy = p.vu = p.vv = 0; this.shot = { who, points: 2, touched: true, t: 0 }; this.has = null; this.say('rim', 5);
+      Object.assign(this.ball, { u: 0.5, v: 0, y: RIM_Y + 0.3, vu: 2 + this.rnd() * 2.5, vv: (this.rnd() - 0.5) * 4, vy: 2.5 }); return;
+    }
     if (s.t >= 1) { p.slam = null; p.twist = 0; p.vy = 0; p.vu = p.vv = 0; this.shot = { who, points: 2, touched: true, t: 0, style: s.style }; this.has = null; Object.assign(this.ball, { u: 0, v: 0, y: RIM_Y - 0.05, vu: 0, vv: 0, vy: -5 }); this.basket(true); }
   }
 
@@ -206,8 +213,8 @@ export class Match {
         if (D.dunk) { if (D.wind > 0.26) { D.wind = 0; D.dunk = false; this.slam('D'); } return; } // the ball goes up first: time to jump
         if (D.wind > 0.2 && D.y === 0 && !D.up) { D.vy = 4; D.y = 0.01; D.up = true; }
         if (D.wind > 0.48) {
-          const c = this.contest(), base = Math.min(0.96, (r < 2.6 ? 0.88 : r < 5.6 ? 0.72 : 0.56) * this.level.aim), good = this.rnd() < base * (1 - (r < 2.6 ? 0.4 : 0.3) * c); D.wind = 0; D.up = false;
-          this.launch('D', good ? (this.rnd() - 0.5) * 0.05 : (this.rnd() < 0.5 ? -1 : 1) * (0.24 + this.rnd() * 0.2), good ? 0 : (this.rnd() - 0.5) * 0.3);
+          const c = this.contest(), base = Math.min(0.99, (r < 2.6 ? 0.88 : r < 5.6 ? 0.72 : 0.56) * this.level.aim), good = this.rnd() < base * (1 - (r < 2.6 ? 0.4 : 0.3) * this.level.calm * c); D.wind = 0; D.up = false;
+          this.launch('D', good ? (this.rnd() - 0.5) * 0.05 : (this.rnd() < 0.5 ? -1 : 1) * (0.24 + this.rnd() * 0.2 + Math.max(0, 0.7 - this.level.aim) * 1.6), good ? 0 : (this.rnd() - 0.5) * 0.3);
         }
         return;
       }
@@ -300,7 +307,7 @@ export class Match {
     if (b.u < COURT.back || b.u > COURT.front || Math.abs(b.v) > COURT.side) { this.say('out'); this.check(other(s.who)); return; }
     if (!(s.touched || (b.y < 2.3 && b.vy < 0)) || s.t < 0.3) return;
     let best = null, bd = 9;
-    for (const w of ['F', 'D']) { const p = this[w], d = Math.hypot(p.u - b.u, p.v - b.v), reach = w === 'F' ? [p.y > 0.1 ? 1.2 : 0.95, p.y > 0.1 ? 1.7 : 1.4] : [0.85, 1.4], q = d - (w === 'F' ? (p.y > 0.1 ? 0.45 : 0.1) : 0); if (p.stun <= 0 && d < reach[0] && b.y < p.y + reach[1] && q < bd) { best = w; bd = q; } }
+    for (const w of ['F', 'D']) { const p = this[w], d = Math.hypot(p.u - b.u, p.v - b.v), reach = w === 'F' ? [p.y > 0.1 ? 1.2 : 0.95, p.y > 0.1 ? 1.7 : 1.4] : [this.level.reach, 1.4], q = d - (w === 'F' ? (p.y > 0.1 ? 0.45 : 0.1) : this.level.reach - 0.85); if (p.stun <= 0 && d < reach[0] && b.y < p.y + reach[1] && q < bd) { best = w; bd = q; } }
     if (!best) return;
     if (best !== s.who) this.clear = best; // it has to go back out past the arc before he may shoot
     this.take(best); this.say('catch', best);
