@@ -159,7 +159,7 @@ export class Hoops {
   pose(dt, m = this.match, t = this.t) {
     const { lvl } = this, F = lvl.fergs, L = F.userData.limbs, yaw = (p) => Math.PI / 2 - p.face, over = m.phase === 'over';
     lvl.pos.copy(this.at(m.F.u, m.F.y, m.F.v)); lvl.yaw = yaw(m.F); F.visible = true; F.position.copy(lvl.pos); const mv = m.F.move, sl = m.F.slam; F.rotation.set(m.F.stun > 0 ? 0.25 : m.charge && m.style === 'fade' && m.F.y > 0 ? -0.3 : m.F.post && !m.charge ? -0.16 : m.F.sprint ? 0.16 : mv && mv.name === 'back' ? -0.18 : 0, lvl.yaw - m.F.twist, 0);
-    const sp = Math.hypot(m.F.vu, m.F.vv) / 4.6; animateFergs(F, t, m.F.y > 0 ? 0.2 : sp); F.position.y += m.F.y ? 0 : Math.abs(Math.sin(t * 11)) * 0.05 * Math.min(1, sp); F.scale.y = lerp(F.scale.y, m.charge && !m.F.y ? 0.86 : 1, Math.min(1, dt * 14));
+    const sp = Math.hypot(m.F.vu, m.F.vv) / 4.6; for (const a of ['armL', 'armR']) L[a]?.rotation.set(0, 0, 0); animateFergs(F, t, m.F.y > 0 ? 0.2 : sp); F.position.y += m.F.y ? 0 : Math.abs(Math.sin(t * 11)) * 0.05 * Math.min(1, sp); F.scale.y = lerp(F.scale.y, m.charge && !m.F.y ? 0.86 : 1, Math.min(1, dt * 14));
     const mine = m.has === 'F', air = m.F.y > 0.05, cheer = over && m.winner === 'F'; let l = null, r = null;
     if (mine && (m.charge || m.F.slam)) l = r = -2.75; else if (mine && m.phase === 'play') r = -0.7 - 0.5 * Math.abs(Math.sin(m.time * 7.5)); else if (mine) l = r = -1.1; else if (air || cheer) l = r = -2.9; else if (m.has === 'D') l = r = -1.2;
     // which arm has the ball, and the arm and legs of each move
@@ -168,7 +168,10 @@ export class Hoops {
     if (sl) { const a = -m.F.arm; l = a; r = sl.style === 'two' ? a : -0.5; const tuck = sl.style === 'frog' ? 1.25 : sl.style === 'layup' ? 0 : 0.7; if (L.legL) L.legL.rotation.x = tuck ? tuck : -1.1; if (L.legR) L.legR.rotation.x = tuck ? tuck * (sl.style === 'frog' ? 1 : 0.4) : 0.35; }
     if (m.charge && (m.style === 'floater' || m.style === 'hook')) r = -0.8;
     const long = (a, on) => a?.scale.setScalar(lerp(a.scale.x, on ? 1.55 : 1, Math.min(1, dt * 14))); long(L.armL, sl); long(L.armR, sl?.style === 'two'); // frogs can stretch
-    if (l !== null && L.armL) L.armL.rotation.x = l; if (r !== null && L.armR) L.armR.rotation.x = r; if (cheer) F.position.y += Math.abs(Math.sin(this.t * 7)) * 0.3;
+    if (l !== null && L.armL) L.armL.rotation.x = l; if (r !== null && L.armR) L.armR.rotation.x = r; if (mine && (sl || m.charge)) { // his hands are on the ball all the way up
+      const one = sl ? sl.style !== 'two' : m.style === 'floater' || m.style === 'hook', ball = this.at(m.ball.u, m.ball.y, m.ball.v); this.grip('armL', ball, one ? 0 : 1); if (!one) this.grip('armR', ball, -1);
+    }
+    if (cheer) F.position.y += Math.abs(Math.sin(this.t * 7)) * 0.3;
     const D = this.bear; if (D) {
       const q = m.D, u = D.userData, v = Math.hypot(q.vu, q.vv); D.position.copy(this.at(q.u, q.y, q.v)); D.rotation.set(0, yaw(q), 0);
       const air = q.y > 0.05, step = air ? 0 : Math.min(1, v / 2.6), glad = over && m.winner === 'D'; this.stride = (this.stride || 0) + v * dt * 4.2; this.up = clamp((this.up || 0) + dt * (q.down > 0.35 ? -6 : 2.6), 0, 1);
@@ -190,6 +193,18 @@ export class Hoops {
     const b = m.ball, spot = !m.has && m.phase === 'play' && m.shot?.touched && b.y > 0.5; this.ring.visible = spot; // where a missed shot comes down
     if (spot) { const l = m.landing(); this.ring.position.copy(this.at(l.u, 0.02, l.v)); this.ring.scale.setScalar(1 + Math.min(1, l.t) * 0.9); }
     this.ball.position.copy(this.at(b.u, b.y, b.v)); this.ball.rotation.z -= (b.vu * dt) / BALL_R * 0.6; this.ball.rotation.x += (b.vv * dt) / BALL_R * 0.6;
+  }
+
+  // one of Fergs' arms reaches for the ball, until the hand is on it; `side`: 1 or -1 for that side of it, 0 for the middle
+  grip(name, ball, side) {
+    const F = this.lvl.fergs, arm = F.userData.limbs[name]; if (!arm) return; this.hands ??= {};
+    const H = this.hands[name] ??= (() => { // where the hand is on the arm: the points farthest from the shoulder
+      const pts = [], v = new THREE.Vector3(), up = new THREE.Matrix4(); arm.updateWorldMatrix(true, true); const inv = new THREE.Matrix4().copy(arm.matrixWorld).invert();
+      arm.traverse((o) => { const p = o.geometry?.attributes.position; if (p) { up.multiplyMatrices(inv, o.matrixWorld); for (let i = 0; i < p.count; i++) pts.push(v.fromBufferAttribute(p, i).applyMatrix4(up).clone()); } });
+      pts.sort((a, b) => b.length() - a.length()); const n = Math.max(1, Math.round(pts.length * 0.04)), c = new THREE.Vector3(); for (let i = 0; i < n; i++) c.addScaledVector(pts[i], 1 / n); return { dir: c.clone().normalize(), len: c.length() };
+    })();
+    F.updateWorldMatrix(true, true); const k = arm.parent.getWorldScale(new THREE.Vector3()).x, to = ball.clone(); if (side) to.addScaledVector(new THREE.Vector3(1, 0, 0).transformDirection(F.matrixWorld), side * BALL_R * 0.8);
+    arm.parent.worldToLocal(to).sub(arm.position); const d = Math.max(0.1, to.length() - (side ? 0.3 : 0.92) * BALL_R / k); arm.quaternion.setFromUnitVectors(H.dir, to.normalize()); arm.scale.setScalar(d / H.len);
   }
 
   // the camera stays behind Fergs, looking at the basket, and backs off to keep everybody in the picture
